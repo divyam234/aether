@@ -1,13 +1,13 @@
-import { useEffect } from "react";
 import {
   createRootRoute,
   createRoute,
   createRouter,
   Outlet,
 } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
 import { useStore } from "@tanstack/react-store";
 import { api } from "@/api/client";
-import { appStore, clearSession } from "@/state/store";
+import { appStore, clearSession, setUser } from "@/state/store";
 import { useAetherSSE } from "@/hooks/useSSE";
 import { SilkyRailShell } from "@/components/shell/SilkyRailShell";
 import { CommandPalette } from "@/components/shell/CommandPalette";
@@ -30,38 +30,26 @@ import { SettingsPage } from "@/pages/SettingsPage";
 
 function RootLayout() {
   const accessToken = useStore(appStore, (s) => s.accessToken);
-  const accent = useStore(appStore, (s) => s.accent);
-  const glowIntensity = useStore(appStore, (s) => s.glowIntensity);
-  const tvMode = useStore(appStore, (s) => s.tvMode);
 
   useAetherSSE();
 
-  useEffect(() => {
-    document.documentElement.style.setProperty("--aether-accent", accent);
-    document.documentElement.style.setProperty(
-      "--aether-glow-intensity",
-      String(glowIntensity),
-    );
-    document.documentElement.dataset.tvMode = tvMode ? "true" : "false";
-  }, [accent, glowIntensity, tvMode]);
-
-  useEffect(() => {
-    if (!accessToken) return;
-    let cancelled = false;
-    void api.GET("/auth/me").then(({ data, response }) => {
-      if (cancelled) return;
+  useQuery({
+    queryKey: ["auth", "me", accessToken],
+    queryFn: async () => {
+      const { data, response } = await api.GET("/auth/me");
       if (response.status === 401) {
         clearSession();
-        return;
+        return null;
       }
       if (data) {
-        appStore.setState((prev) => ({ ...prev, user: data }));
+        setUser(data);
       }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [accessToken]);
+      return data ?? null;
+    },
+    enabled: !!accessToken,
+    staleTime: 60_000,
+    retry: false,
+  });
 
   if (!accessToken) {
     return <AuthPage />;
@@ -76,6 +64,24 @@ function RootLayout() {
       <AetherPlayerOverlay />
     </>
   );
+}
+
+function MoviesRoutePage() {
+  return <BrowsePage kind="movie" />;
+}
+
+function TvRoutePage() {
+  return <BrowsePage kind="series" />;
+}
+
+function MovieDetailRoutePage() {
+  const { mediaId } = movieDetailRoute.useParams();
+  return <MovieDetailPage mediaId={mediaId} />;
+}
+
+function SeriesDetailRoutePage() {
+  const { mediaId } = seriesDetailRoute.useParams();
+  return <SeriesDetailPage mediaId={mediaId} />;
 }
 
 const rootRoute = createRootRoute({
@@ -97,13 +103,13 @@ const discoverRoute = createRoute({
 const moviesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/movies",
-  component: () => <BrowsePage kind="movie" />,
+  component: MoviesRoutePage,
 });
 
 const tvRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/tv",
-  component: () => <BrowsePage kind="series" />,
+  component: TvRoutePage,
 });
 
 const libraryRoute = createRoute({
@@ -115,19 +121,13 @@ const libraryRoute = createRoute({
 const movieDetailRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/movie/$mediaId",
-  component: function MovieDetailWrapper() {
-    const { mediaId } = movieDetailRoute.useParams();
-    return <MovieDetailPage mediaId={mediaId} />;
-  },
+  component: MovieDetailRoutePage,
 });
 
 const seriesDetailRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/series/$mediaId",
-  component: function SeriesDetailWrapper() {
-    const { mediaId } = seriesDetailRoute.useParams();
-    return <SeriesDetailPage mediaId={mediaId} />;
-  },
+  component: SeriesDetailRoutePage,
 });
 
 const searchRoute = createRoute({

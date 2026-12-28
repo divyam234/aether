@@ -9,11 +9,13 @@ import {
 } from "@gravity-ui/icons";
 import { toast } from "sonner";
 import { api, extractErrorMessage } from "@/api/client";
+import { cn } from "@/lib/cn";
 import {
   ACCENT_PRESETS,
   appStore,
   clearSession,
   setAccent,
+  setActiveProfile,
   setGlowIntensity,
   setRailPinned,
   setSubtitleSettings,
@@ -22,8 +24,13 @@ import {
 import {
   AmoledSlider,
   AmoledSwitch,
+  Badge,
+  BaseButton,
   Button,
+  HoldToConfirmButton,
   Input,
+  PageHeader,
+  Surface,
 } from "@/components/ui/primitives";
 
 export function SettingsPage() {
@@ -78,7 +85,7 @@ export function SettingsPage() {
         },
       });
       if (error || !data) throw new Error(extractErrorMessage(error));
-      appStore.setState((prev) => ({ ...prev, activeProfile: data }));
+      setActiveProfile(data);
     },
     onSuccess: () => toast.success("Preferences saved"),
     onError: (err) => toast.error(extractErrorMessage(err)),
@@ -152,75 +159,79 @@ export function SettingsPage() {
 
   return (
     <div className="p-6 sm:p-10 space-y-8 max-w-4xl">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2.5">
-            <Gear className="w-5 h-5" style={{ color: accent }} /> Settings
-          </h1>
-          <p className="text-xs text-white/45 mt-1">
-            AMOLED appearance, playback preferences, subtitle styling, and
-            account security
-          </p>
-        </div>
-        <Button variant="danger" size="sm" onClick={() => void handleLogout()}>
-          <ArrowRightFromSquare className="w-4 h-4" /> Sign Out
-        </Button>
-      </div>
+      <PageHeader
+        icon={Gear}
+        title="Settings"
+        subtitle="AMOLED appearance, playback preferences, subtitle styling, and account security"
+        actions={
+          <Button
+            variant="danger"
+            size="sm"
+            onClick={() => void handleLogout()}
+          >
+            <ArrowRightFromSquare className="w-4 h-4" /> Sign Out
+          </Button>
+        }
+      />
 
       {/* AMOLED APPEARANCE */}
-      <section className="p-6 rounded-3xl bg-[#09090B] border border-white/[0.09] space-y-6">
+      <Surface variant="card" radius="3xl" padding="lg" className="space-y-6">
         <h2 className="text-sm font-semibold">
           AMOLED Appearance &amp; Navigation
         </h2>
 
         <div className="space-y-2">
-          <div className="text-xs text-white/60">Accent Color</div>
+          <div className="text-xs text-ink-muted">Accent Color</div>
           <div className="flex flex-wrap gap-2.5">
             {ACCENT_PRESETS.map((preset) => (
-              <button
-                key={preset.hex}
+              <BaseButton
+                key={preset.id}
                 type="button"
-                data-testid={`accent-preset-${preset.name.toLowerCase().replace(/\s+/g, "-")}`}
+                data-testid={`accent-preset-${preset.id}`}
                 onClick={() => {
-                  setAccent(preset.hex);
+                  setAccent(preset.value);
                   if (activeProfile)
-                    saveProfilePrefs.mutate({ accentColor: preset.hex });
+                    saveProfilePrefs.mutate({ accentColor: preset.value });
                 }}
-                className={`px-3.5 py-2 rounded-full bg-black border flex items-center gap-2 text-xs cursor-pointer transition-all ${
-                  accent === preset.hex
-                    ? "border-white text-white"
-                    : "border-white/[0.1] text-white/60"
-                }`}
+                className={cn(
+                  "px-3.5 py-2 rounded-full bg-canvas border flex items-center gap-2 text-xs transition-[border-color,color,transform] duration-150 ease-[var(--ease-silky)] aether-press cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
+                  accent === preset.value
+                    ? "border-focus text-ink"
+                    : "border-line text-ink-muted hover:text-ink",
+                )}
               >
                 <span
-                  style={{ backgroundColor: preset.hex }}
+                  style={{ backgroundColor: preset.value }}
                   className="w-3.5 h-3.5 rounded-full shrink-0"
                 />
                 {preset.name}
-              </button>
+              </BaseButton>
             ))}
           </div>
         </div>
 
         <div className="space-y-1">
           <div className="flex items-center justify-between text-xs">
-            <span className="text-white/75">Poster Underglow Intensity</span>
-            <span className="font-mono text-white/55">{glowIntensity}%</span>
+            <span className="text-ink-secondary">
+              Poster Underglow Intensity
+            </span>
+            <span className="font-mono tabular-nums text-ink-muted">
+              {glowIntensity}%
+            </span>
           </div>
           <AmoledSlider
             value={glowIntensity}
             min={0}
             max={100}
-            accent={accent}
             ariaLabel="Poster Underglow Intensity"
             onValueChange={setGlowIntensity}
           />
         </div>
 
-        <div className="flex items-center justify-between pt-2 border-t border-white/[0.06]">
+        <div className="flex items-center justify-between pt-2 border-t border-line-subtle">
           <div>
             <div className="text-xs font-medium">Pin Silky Rail Expanded</div>
-            <div className="text-[11px] text-white/45">
+            <div className="text-[11px] text-ink-subtle">
               Keep the floating navigation rail open at 232px instead of
               auto-collapsing
             </div>
@@ -232,10 +243,10 @@ export function SettingsPage() {
           />
         </div>
 
-        <div className="flex items-center justify-between pt-2 border-t border-white/[0.06]">
+        <div className="flex items-center justify-between pt-2 border-t border-line-subtle">
           <div>
             <div className="text-xs font-medium">10-Foot TV Focus Mode</div>
-            <div className="text-[11px] text-white/45">
+            <div className="text-[11px] text-ink-subtle">
               Enlarges focus rings and keeps navigation rail expanded for D-pad
               / remote control
             </div>
@@ -246,10 +257,10 @@ export function SettingsPage() {
             ariaLabel="TV Mode"
           />
         </div>
-      </section>
+      </Surface>
 
       {/* PLAYBACK PREFERENCES */}
-      <section className="p-6 rounded-3xl bg-[#09090B] border border-white/[0.09] space-y-4">
+      <Surface variant="card" radius="3xl" padding="lg" className="space-y-4">
         <h2 className="text-sm font-semibold">Playback Preferences</h2>
         {(
           [
@@ -281,11 +292,11 @@ export function SettingsPage() {
         ).map((item) => (
           <div
             key={item.key}
-            className="flex items-center justify-between py-2 border-b last:border-b-0 border-white/[0.06]"
+            className="flex items-center justify-between py-2 border-b last:border-b-0 border-line-subtle"
           >
             <div>
               <div className="text-xs font-medium">{item.label}</div>
-              <div className="text-[11px] text-white/45">{item.desc}</div>
+              <div className="text-[11px] text-ink-subtle">{item.desc}</div>
             </div>
             <AmoledSwitch
               checked={item.val}
@@ -296,18 +307,18 @@ export function SettingsPage() {
             />
           </div>
         ))}
-      </section>
+      </Surface>
 
       {/* SUBTITLES LIVE PREVIEW */}
-      <section className="p-6 rounded-3xl bg-[#09090B] border border-white/[0.09] space-y-4">
+      <Surface variant="card" radius="3xl" padding="lg" className="space-y-4">
         <h2 className="text-sm font-semibold">Subtitles Appearance</h2>
-        <div className="p-6 rounded-2xl bg-black border border-white/[0.08] flex items-center justify-center">
+        <div className="aether-subtitle-preview relative overflow-hidden p-8 rounded-2xl border border-line flex items-end justify-center min-h-[112px]">
           <span
             style={{
               fontSize: `${subtitleSettings.size}px`,
-              backgroundColor: `rgba(0, 0, 0, ${subtitleSettings.bgOpacity / 100})`,
+              backgroundColor: `oklch(0 0 0 / ${(subtitleSettings.bgOpacity / 100).toFixed(2)})`,
             }}
-            className="px-3 py-1 rounded-lg text-white font-medium"
+            className="px-3 py-1 rounded-lg text-ink font-medium text-center"
           >
             &ldquo;The spice must flow.&rdquo;
           </span>
@@ -315,8 +326,8 @@ export function SettingsPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <div className="flex justify-between text-xs mb-1">
-              <span className="text-white/65">Font Size</span>
-              <span className="font-mono text-white/50">
+              <span className="text-ink-muted">Font Size</span>
+              <span className="font-mono tabular-nums text-ink-subtle">
                 {subtitleSettings.size}px
               </span>
             </div>
@@ -324,15 +335,14 @@ export function SettingsPage() {
               value={subtitleSettings.size}
               min={12}
               max={32}
-              accent={accent}
               ariaLabel="Subtitle Font Size"
               onValueChange={(size) => setSubtitleSettings({ size })}
             />
           </div>
           <div>
             <div className="flex justify-between text-xs mb-1">
-              <span className="text-white/65">Backdrop Opacity</span>
-              <span className="font-mono text-white/50">
+              <span className="text-ink-muted">Backdrop Opacity</span>
+              <span className="font-mono tabular-nums text-ink-subtle">
                 {subtitleSettings.bgOpacity}%
               </span>
             </div>
@@ -340,21 +350,20 @@ export function SettingsPage() {
               value={subtitleSettings.bgOpacity}
               min={0}
               max={100}
-              accent={accent}
               ariaLabel="Subtitle Backdrop Opacity"
               onValueChange={(bgOpacity) => setSubtitleSettings({ bgOpacity })}
             />
           </div>
         </div>
-      </section>
+      </Surface>
 
       {/* ACCOUNT & PASSWORD */}
-      <section className="p-6 rounded-3xl bg-[#09090B] border border-white/[0.09] space-y-4">
+      <Surface variant="card" radius="3xl" padding="lg" className="space-y-4">
         <h2 className="text-sm font-semibold">Account Security</h2>
-        <div className="font-mono text-xs text-white/55">
-          Signed in as <span className="text-white">{user?.username}</span> (
+        <div className="font-mono text-xs text-ink-muted">
+          Signed in as <span className="text-ink">{user?.username}</span> (
           {user?.email}) · Role:{" "}
-          <span className="uppercase text-emerald-400">{user?.role}</span>
+          <span className="uppercase text-success">{user?.role}</span>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <Input
@@ -382,29 +391,32 @@ export function SettingsPage() {
         >
           Update Password
         </Button>
-      </section>
+      </Surface>
 
       {/* ADMIN USERS */}
       {user?.role === "admin" && users.length > 0 && (
-        <section className="p-6 rounded-3xl bg-[#09090B] border border-white/[0.09] space-y-3">
+        <Surface variant="card" radius="3xl" padding="lg" className="space-y-3">
           <div className="flex items-center gap-2">
-            <Shield className="w-4 h-4 text-emerald-400" />
+            <Shield className="w-4 h-4 text-success" />
             <h2 className="text-sm font-semibold">Server Users</h2>
           </div>
           <div className="space-y-2">
             {users.map((u) => (
-              <div
+              <Surface
                 key={u.id}
-                className="p-3 rounded-xl bg-black border border-white/[0.07] flex items-center justify-between text-xs"
+                variant="inset"
+                radius="xl"
+                padding="none"
+                className="p-3 flex items-center justify-between text-xs"
               >
                 <div>
                   <span className="font-semibold">{u.username}</span>
-                  <span className="text-white/45 ml-2">{u.email}</span>
+                  <span className="text-ink-subtle ml-2">{u.email}</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="px-2 py-0.5 rounded-md bg-white/[0.07] font-mono text-[10px] uppercase">
+                  <Badge tone="neutral" shape="tag" mono className="uppercase">
                     {u.role}
-                  </span>
+                  </Badge>
                   {u.id !== user.id && (
                     <>
                       <Button
@@ -419,21 +431,21 @@ export function SettingsPage() {
                       >
                         Make {u.role === "admin" ? "Member" : "Admin"}
                       </Button>
-                      <Button
-                        variant="danger"
-                        size="xs"
-                        aria-label={`Delete ${u.username}`}
-                        onClick={() => deleteUser.mutate(u.id)}
+                      <HoldToConfirmButton
+                        ariaLabel={`Delete ${u.username}`}
+                        disabled={deleteUser.isPending}
+                        onConfirm={() => deleteUser.mutate(u.id)}
+                        hint="Hold to delete user"
                       >
                         <TrashBin className="w-3.5 h-3.5" />
-                      </Button>
+                      </HoldToConfirmButton>
                     </>
                   )}
                 </div>
-              </div>
+              </Surface>
             ))}
           </div>
-        </section>
+        </Surface>
       )}
     </div>
   );

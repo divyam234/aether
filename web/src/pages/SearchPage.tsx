@@ -1,27 +1,49 @@
 import { useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useStore } from "@tanstack/react-store";
 import { Magnifier } from "@gravity-ui/icons";
-import { api, type MediaItem } from "@/api/client";
-import { appStore } from "@/state/store";
+import { api } from "@/api/client";
+import { cn } from "@/lib/cn";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { useOpenMedia } from "@/hooks/useOpenMedia";
 import { usePlaybackLauncher } from "@/hooks/usePlaybackLauncher";
 import { PosterCard } from "@/components/media/PosterCard";
-import { Input, Select } from "@/components/ui/primitives";
+import {
+  EmptyState,
+  Input,
+  PageHeader,
+  PosterGridSkeleton,
+  Select,
+} from "@/components/ui/primitives";
+
+type KindFilter = "" | "movie" | "series";
+
+const KIND_OPTIONS = [
+  { value: "", label: "All Types" },
+  { value: "movie", label: "Movies" },
+  { value: "series", label: "Series" },
+] as const;
+
+const RATING_OPTIONS = [
+  { value: "0", label: "Any Rating" },
+  { value: "7", label: "★ 7.0+" },
+  { value: "8", label: "★ 8.0+" },
+  { value: "8.5", label: "★ 8.5+" },
+] as const;
 
 export function SearchPage() {
-  const navigate = useNavigate();
-  const accent = useStore(appStore, (s) => s.accent);
+  const openMedia = useOpenMedia();
   const { launchMedia } = usePlaybackLauncher();
 
   const [query, setQuery] = useState("");
-  const [kind, setKind] = useState<"" | "movie" | "series">("");
-  const [minRating, setMinRating] = useState<number>(0);
+  const debouncedQuery = useDebouncedValue(query.trim(), 180);
+  const [kind, setKind] = useState<KindFilter>("");
+  const [minRatingStr, setMinRatingStr] = useState("0");
+  const minRating = Number(minRatingStr);
 
-  const { data, isFetching } = useQuery({
-    queryKey: ["search", query.trim(), kind],
+  const { data, isFetching, isLoading } = useQuery({
+    queryKey: ["search", debouncedQuery, kind],
     queryFn: async () => {
-      if (!query.trim()) {
+      if (!debouncedQuery) {
         const { data: recent } = await api.GET("/media", {
           params: {
             query: { kind: kind || undefined, sort: "newest", limit: 24 },
@@ -31,11 +53,12 @@ export function SearchPage() {
       }
       const { data: res } = await api.GET("/search", {
         params: {
-          query: { q: query.trim(), kind: kind || undefined, limit: 48 },
+          query: { q: debouncedQuery, kind: kind || undefined, limit: 48 },
         },
       });
       return { items: res?.items ?? [], total: res?.total ?? 0 };
     },
+    placeholderData: (prev) => prev,
   });
 
   const filtered = (data?.items ?? []).filter(
@@ -44,23 +67,20 @@ export function SearchPage() {
       (typeof item.rating === "number" && item.rating >= minRating),
   );
 
-  const openMedia = (item: MediaItem) => {
-    void navigate({
-      to: item.kind === "series" ? "/series/$mediaId" : "/movie/$mediaId",
-      params: { mediaId: item.id },
-    });
-  };
-
   return (
     <div className="p-6 sm:p-10 space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2.5">
-          <Magnifier className="w-5 h-5" style={{ color: accent }} /> Search
-        </h1>
-        <p className="text-xs text-white/45 mt-1">
-          Full-text search across movies, TV series, anime, genres, and metadata
-        </p>
-      </div>
+      <PageHeader
+        icon={Magnifier}
+        title="Search"
+        subtitle="Full-text search across movies, TV series, anime, genres, and metadata"
+        actions={
+          isFetching && !isLoading ? (
+            <span className="font-mono text-[11px] text-ink-subtle">
+              Updating…
+            </span>
+          ) : undefined
+        }
+      />
 
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex-1 min-w-[220px]">
@@ -72,34 +92,30 @@ export function SearchPage() {
           />
         </div>
         <Select
-          aria-label="Filter media type"
+          ariaLabel="Filter media type"
           value={kind}
-          onChange={(e) => setKind(e.target.value as "" | "movie" | "series")}
-        >
-          <option value="">All Types</option>
-          <option value="movie">Movies</option>
-          <option value="series">Series</option>
-        </Select>
+          onValueChange={setKind}
+          options={KIND_OPTIONS}
+        />
         <Select
-          aria-label="Minimum rating"
-          value={String(minRating)}
-          onChange={(e) => setMinRating(Number(e.target.value))}
-        >
-          <option value="0">Any Rating</option>
-          <option value="7">★ 7.0+</option>
-          <option value="8">★ 8.0+</option>
-          <option value="8.5">★ 8.5+</option>
-        </Select>
+          ariaLabel="Minimum rating"
+          value={minRatingStr}
+          onValueChange={setMinRatingStr}
+          options={RATING_OPTIONS}
+        />
       </div>
 
-      {isFetching ? (
-        <div className="text-xs text-white/45 font-mono">Searching…</div>
+      {isLoading ? (
+        <PosterGridSkeleton count={12} />
       ) : filtered.length === 0 ? (
-        <div className="p-12 rounded-3xl bg-[#09090B] border border-white/[0.08] text-center text-xs text-white/45">
-          No matching titles found.
-        </div>
+        <EmptyState message="No matching titles found." />
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+        <div
+          className={cn(
+            "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 transition-opacity duration-150 ease-[var(--ease-silky)]",
+            isFetching ? "opacity-60" : "opacity-100",
+          )}
+        >
           {filtered.map((item) => (
             <PosterCard
               key={item.id}

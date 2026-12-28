@@ -1,6 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useStore } from "@tanstack/react-store";
+import { useQuery } from "@tanstack/react-query";
 import {
   Bookmark,
   BookmarkFill,
@@ -9,19 +8,28 @@ import {
   PlayFill,
   Sparkles,
 } from "@gravity-ui/icons";
-import { toast } from "sonner";
-import { api, extractErrorMessage, type MediaItem } from "@/api/client";
-import { appStore } from "@/state/store";
+import { api } from "@/api/client";
+import { useOpenMedia } from "@/hooks/useOpenMedia";
 import { usePlaybackLauncher } from "@/hooks/usePlaybackLauncher";
+import { useWatchlist } from "@/hooks/useWatchlist";
 import { MediaArt } from "@/components/media/MediaArt";
 import { PosterCard } from "@/components/media/PosterCard";
-import { Button } from "@/components/ui/primitives";
+import {
+  Badge,
+  BaseButton,
+  Button,
+  PosterGridSkeleton,
+  ProgressBar,
+  Skeleton,
+  Surface,
+} from "@/components/ui/primitives";
+import { surfaceVariants } from "@/components/ui/variants";
 
 export function HomePage() {
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const accent = useStore(appStore, (s) => s.accent);
+  const openMedia = useOpenMedia();
   const { launchMedia } = usePlaybackLauncher();
+  const { watchlistIds, toggleWatchlist } = useWatchlist();
 
   const { data: home, isLoading } = useQuery({
     queryKey: ["home"],
@@ -31,76 +39,6 @@ export function HomePage() {
       return data;
     },
   });
-
-  const { data: collectionsData } = useQuery({
-    queryKey: ["collections"],
-    queryFn: async () => {
-      const { data } = await api.GET("/collections");
-      return data?.items ?? [];
-    },
-  });
-
-  const watchlistCol = collectionsData?.find((c) => c.kind === "watchlist");
-
-  const { data: watchlistDetail } = useQuery({
-    queryKey: ["collections", watchlistCol?.id],
-    queryFn: async () => {
-      if (!watchlistCol) return null;
-      const { data } = await api.GET("/collections/{collectionId}", {
-        params: { path: { collectionId: watchlistCol.id } },
-      });
-      return data ?? null;
-    },
-    enabled: !!watchlistCol?.id,
-  });
-
-  const watchlistIds = new Set((watchlistDetail?.items ?? []).map((i) => i.id));
-
-  const toggleWatchlist = useMutation({
-    mutationFn: async (item: MediaItem) => {
-      let targetId = watchlistCol?.id;
-      if (!targetId) {
-        const created = await api.POST("/collections", {
-          body: { name: "Watchlist", kind: "watchlist" },
-        });
-        if (created.error || !created.data) {
-          throw new Error(
-            extractErrorMessage(created.error, "Could not create Watchlist"),
-          );
-        }
-        targetId = created.data.id;
-      }
-      if (watchlistIds.has(item.id)) {
-        const { error } = await api.DELETE(
-          "/collections/{collectionId}/items/{mediaItemId}",
-          {
-            params: { path: { collectionId: targetId, mediaItemId: item.id } },
-          },
-        );
-        if (error) throw new Error(extractErrorMessage(error));
-        return { added: false };
-      }
-      const { error } = await api.POST("/collections/{collectionId}/items", {
-        body: { mediaItemId: item.id },
-        params: { path: { collectionId: targetId } },
-      });
-      if (error) throw new Error(extractErrorMessage(error));
-      return { added: true };
-    },
-    onSuccess: ({ added }) => {
-      toast.success(added ? "Added to Watchlist" : "Removed from Watchlist");
-      void queryClient.invalidateQueries({ queryKey: ["collections"] });
-    },
-    onError: (err) => toast.error(extractErrorMessage(err)),
-  });
-
-  const openMedia = (item: MediaItem) => {
-    if (item.kind === "series") {
-      void navigate({ to: "/series/$mediaId", params: { mediaId: item.id } });
-    } else {
-      void navigate({ to: "/movie/$mediaId", params: { mediaId: item.id } });
-    }
-  };
 
   const hero = home?.hero;
   const continueWatching = home?.continueWatching ?? [];
@@ -120,13 +58,9 @@ export function HomePage() {
 
   if (isLoading) {
     return (
-      <div className="p-6 md:p-10 space-y-8 animate-pulse">
-        <div className="h-[340px] md:h-[460px] rounded-3xl bg-[#09090B] border border-white/[0.06]" />
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="aspect-[2/3] rounded-2xl bg-[#09090B]" />
-          ))}
-        </div>
+      <div className="p-6 md:p-10 space-y-8">
+        <Skeleton shape="hero" />
+        <PosterGridSkeleton count={6} />
       </div>
     );
   }
@@ -134,16 +68,18 @@ export function HomePage() {
   if (isEmpty) {
     return (
       <div className="min-h-[75vh] flex items-center justify-center p-6 md:p-10">
-        <div className="max-w-lg w-full p-8 rounded-3xl bg-[#09090B] border border-white/[0.1] text-center space-y-5">
-          <div
-            style={{ backgroundColor: accent }}
-            className="w-12 h-12 mx-auto rounded-2xl text-black flex items-center justify-center"
-          >
+        <Surface
+          variant="card"
+          radius="3xl"
+          padding="none"
+          className="aether-enter max-w-lg w-full p-8 text-center space-y-5"
+        >
+          <div className="w-12 h-12 mx-auto rounded-2xl bg-accent text-on-accent flex items-center justify-center">
             <Sparkles className="w-6 h-6" />
           </div>
           <div className="space-y-1.5">
             <h1 className="text-xl font-bold">Your AETHER Library is Ready</h1>
-            <p className="text-xs text-white/55 leading-relaxed">
+            <p className="text-xs text-ink-muted leading-relaxed">
               Add a local media folder under Library Management or install a
               Stremio-compatible manifest add-on under Sources to start
               streaming in pure OLED black.
@@ -152,7 +88,6 @@ export function HomePage() {
           <div className="flex flex-wrap items-center justify-center gap-3">
             <Button
               variant="accent"
-              accentBg={accent}
               onClick={() => void navigate({ to: "/library-mgmt" })}
             >
               <FolderPlus className="w-4 h-4" /> Add Media Library
@@ -164,7 +99,7 @@ export function HomePage() {
               Configure Add-ons
             </Button>
           </div>
-        </div>
+        </Surface>
       </div>
     );
   }
@@ -181,26 +116,31 @@ export function HomePage() {
             aspect="backdrop"
             className="w-full h-full"
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-black via-black/65 to-transparent" />
-          <div className="absolute inset-0 bg-gradient-to-t from-black via-black/25 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-r from-canvas via-canvas/65 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-canvas via-canvas/25 to-transparent" />
 
           <div className="absolute inset-0 flex flex-col justify-end p-6 sm:p-10 lg:p-12 max-w-2xl">
             <div className="flex items-center flex-wrap gap-2 mb-3">
-              <span className="px-2.5 py-0.5 rounded-full bg-white/10 backdrop-blur-md border border-white/15 font-mono text-[10px] uppercase tracking-wider text-white">
+              <Badge
+                tone="glass"
+                shape="pill"
+                mono
+                className="uppercase tracking-wider"
+              >
                 Featured · {hero.kind === "movie" ? "Movie" : "Series"}
-              </span>
+              </Badge>
               {hero.contentRating && (
-                <span className="px-2 py-0.5 rounded-full bg-black/70 border border-white/15 font-mono text-[10px] text-white/80">
+                <Badge tone="canvas" shape="pill" mono>
                   {hero.contentRating}
-                </span>
+                </Badge>
               )}
               {typeof hero.rating === "number" && hero.rating > 0 && (
-                <span className="font-mono text-xs text-white/85">
+                <span className="font-mono tabular-nums text-xs text-ink-secondary">
                   ★ {hero.rating.toFixed(1)}
                 </span>
               )}
               {hero.releaseYear && (
-                <span className="font-mono text-xs text-white/55">
+                <span className="font-mono tabular-nums text-xs text-ink-muted">
                   {hero.releaseYear}
                 </span>
               )}
@@ -210,7 +150,7 @@ export function HomePage() {
               {hero.title}
             </h1>
             {hero.overview && (
-              <p className="text-xs sm:text-sm text-white/70 line-clamp-2 max-w-xl mb-6 leading-relaxed">
+              <p className="text-xs sm:text-sm text-ink-secondary line-clamp-2 max-w-xl mb-6 leading-relaxed">
                 {hero.overview}
               </p>
             )}
@@ -218,7 +158,6 @@ export function HomePage() {
             <div className="flex flex-wrap items-center gap-3">
               <Button
                 variant="accent"
-                accentBg={accent}
                 size="lg"
                 onClick={() => void launchMedia(hero)}
               >
@@ -235,10 +174,10 @@ export function HomePage() {
                     ? "Remove from Watchlist"
                     : "Add to Watchlist"
                 }
-                onClick={() => toggleWatchlist.mutate(hero)}
+                onClick={() => toggleWatchlist.mutate(hero.id)}
               >
                 {watchlistIds.has(hero.id) ? (
-                  <BookmarkFill className="w-4 h-4" style={{ color: accent }} />
+                  <BookmarkFill className="w-4 h-4 text-accent" />
                 ) : (
                   <Bookmark className="w-4 h-4" />
                 )}
@@ -256,13 +195,14 @@ export function HomePage() {
               <h2 className="text-sm font-semibold tracking-tight">
                 Continue Watching
               </h2>
-              <button
+              <BaseButton
                 type="button"
                 onClick={() => void navigate({ to: "/continue" })}
-                className="text-xs text-white/45 hover:text-white flex items-center gap-1 cursor-pointer"
+                className="group text-xs text-ink-subtle hover:text-ink flex items-center gap-1 transition-colors duration-150 aether-press cursor-pointer"
               >
-                View All <ChevronRight className="w-3.5 h-3.5" />
-              </button>
+                View All{" "}
+                <ChevronRight className="w-3.5 h-3.5 aether-nudge-right" />
+              </BaseButton>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {continueWatching.slice(0, 6).map((cw) => {
@@ -286,15 +226,23 @@ export function HomePage() {
                   ),
                 );
                 return (
-                  <div
+                  <BaseButton
                     key={`${cw.media.id}-${cw.episode?.id ?? "movie"}`}
+                    type="button"
                     onClick={() =>
                       void launchMedia(cw.media, {
                         episode: cw.episode,
                         startPositionSeconds: cw.progress.positionSeconds,
                       })
                     }
-                    className="group relative rounded-2xl overflow-hidden bg-[#09090B] border border-white/[0.08] hover:border-white/[0.22] transition-all duration-300 cursor-pointer"
+                    className={surfaceVariants({
+                      variant: "card",
+                      radius: "2xl",
+                      padding: "none",
+                      interactive: true,
+                      className:
+                        "group relative text-left overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus cursor-pointer",
+                    })}
                   >
                     <div className="relative aspect-[16/9] overflow-hidden">
                       <MediaArt
@@ -306,11 +254,11 @@ export function HomePage() {
                         alt={cw.media.title}
                         accentColor={cw.media.accentColor}
                         aspect="backdrop"
-                        className="w-full h-full group-hover:scale-105 transition-transform duration-500"
+                        className="aether-media-zoom w-full h-full"
                       />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black via-black/30 to-transparent" />
-                      <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                        <div className="w-11 h-11 rounded-full bg-white text-black flex items-center justify-center shadow-2xl">
+                      <div className="absolute inset-0 bg-gradient-to-t from-canvas via-canvas/30 to-transparent" />
+                      <div className="aether-play-overlay absolute inset-0 flex items-center justify-center">
+                        <div className="aether-play-badge w-11 h-11 rounded-full bg-ink text-canvas flex items-center justify-center shadow-elevated">
                           <PlayFill className="w-4 h-4 ml-0.5" />
                         </div>
                       </div>
@@ -319,24 +267,23 @@ export function HomePage() {
                           <div className="text-xs font-semibold truncate">
                             {cw.media.title}
                           </div>
-                          <div className="font-mono text-[10px] text-white/60 truncate">
+                          <div className="font-mono tabular-nums text-[10px] text-ink-muted truncate">
                             {cw.episode
                               ? `S${String(cw.episode.seasonNumber).padStart(2, "0")}E${String(cw.episode.episodeNumber).padStart(2, "0")} · ${cw.episode.title}`
                               : `${remainingMin}m remaining`}
                           </div>
                         </div>
-                        <span className="font-mono text-[10px] text-white/75 shrink-0">
+                        <span className="font-mono tabular-nums text-[10px] text-ink-secondary shrink-0">
                           {pct}%
                         </span>
                       </div>
                     </div>
-                    <div className="h-1 w-full bg-white/10">
-                      <div
-                        style={{ width: `${pct}%`, backgroundColor: accent }}
-                        className="h-full transition-all"
-                      />
-                    </div>
-                  </div>
+                    <ProgressBar
+                      value={pct}
+                      size="sm"
+                      ariaLabel={`${cw.media.title} progress`}
+                    />
+                  </BaseButton>
                 );
               })}
             </div>
@@ -349,13 +296,20 @@ export function HomePage() {
             <h2 className="text-sm font-semibold tracking-tight">Next Up</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               {nextUp.slice(0, 8).map((n) => (
-                <button
+                <BaseButton
                   key={n.episode.id}
                   type="button"
                   onClick={() =>
                     void launchMedia(n.media, { episode: n.episode })
                   }
-                  className="group text-left rounded-2xl overflow-hidden bg-[#09090B] border border-white/[0.08] hover:border-white/[0.22] transition-all cursor-pointer"
+                  className={surfaceVariants({
+                    variant: "card",
+                    radius: "2xl",
+                    padding: "none",
+                    interactive: true,
+                    className:
+                      "group text-left overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus cursor-pointer",
+                  })}
                 >
                   <div className="relative aspect-[16/9] overflow-hidden">
                     <MediaArt
@@ -363,23 +317,28 @@ export function HomePage() {
                       alt={n.episode.title}
                       accentColor={n.media.accentColor}
                       aspect="still"
-                      className="w-full h-full group-hover:scale-105 transition-transform duration-500"
+                      className="aether-media-zoom w-full h-full"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
-                    <span className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-black/80 font-mono text-[10px]">
+                    <div className="absolute inset-0 bg-gradient-to-t from-canvas/80 via-transparent to-transparent" />
+                    <Badge
+                      tone="canvas"
+                      shape="tag"
+                      mono
+                      className="absolute top-2 left-2"
+                    >
                       S{String(n.episode.seasonNumber).padStart(2, "0")}E
                       {String(n.episode.episodeNumber).padStart(2, "0")}
-                    </span>
+                    </Badge>
                   </div>
                   <div className="p-3">
                     <div className="text-xs font-semibold truncate">
                       {n.media.title}
                     </div>
-                    <div className="text-[11px] text-white/50 truncate">
+                    <div className="text-[11px] text-ink-muted truncate">
                       {n.episode.title}
                     </div>
                   </div>
-                </button>
+                </BaseButton>
               ))}
             </div>
           </section>
@@ -392,13 +351,14 @@ export function HomePage() {
               <h2 className="text-sm font-semibold tracking-tight">
                 Recently Added Movies
               </h2>
-              <button
+              <BaseButton
                 type="button"
                 onClick={() => void navigate({ to: "/movies" })}
-                className="text-xs text-white/45 hover:text-white flex items-center gap-1 cursor-pointer"
+                className="group text-xs text-ink-subtle hover:text-ink flex items-center gap-1 transition-colors duration-150 aether-press cursor-pointer"
               >
-                All Movies <ChevronRight className="w-3.5 h-3.5" />
-              </button>
+                All Movies{" "}
+                <ChevronRight className="w-3.5 h-3.5 aether-nudge-right" />
+              </BaseButton>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
               {recentMovies.slice(0, 12).map((item) => (
@@ -420,13 +380,14 @@ export function HomePage() {
               <h2 className="text-sm font-semibold tracking-tight">
                 Recently Added Series
               </h2>
-              <button
+              <BaseButton
                 type="button"
                 onClick={() => void navigate({ to: "/tv" })}
-                className="text-xs text-white/45 hover:text-white flex items-center gap-1 cursor-pointer"
+                className="group text-xs text-ink-subtle hover:text-ink flex items-center gap-1 transition-colors duration-150 aether-press cursor-pointer"
               >
-                All TV &amp; Anime <ChevronRight className="w-3.5 h-3.5" />
-              </button>
+                All TV &amp; Anime{" "}
+                <ChevronRight className="w-3.5 h-3.5 aether-nudge-right" />
+              </BaseButton>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
               {recentSeries.slice(0, 12).map((item) => (

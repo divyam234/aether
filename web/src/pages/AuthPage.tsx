@@ -1,15 +1,34 @@
-import React, { useEffect, useState } from "react";
-import { useStore } from "@tanstack/react-store";
-import { Display, Lock, Shield, Sparkles } from "@gravity-ui/icons";
+import React, { useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import {
+  Check,
+  Copy,
+  Display,
+  Lock,
+  Shield,
+  Sparkles,
+} from "@gravity-ui/icons";
 import { toast } from "sonner";
 import { api, extractErrorMessage } from "@/api/client";
-import { appStore, setSession } from "@/state/store";
-import { Button, Input } from "@/components/ui/primitives";
+import { setSession } from "@/state/store";
+import {
+  Button,
+  Form,
+  FormField,
+  Input,
+  SegmentedTabs,
+  Surface,
+} from "@/components/ui/primitives";
 
 type AuthMode = "login" | "register" | "device";
 
+const AUTH_TABS = [
+  { value: "login", label: "Sign In", testId: "auth-tab-login" },
+  { value: "register", label: "Register", testId: "auth-tab-register" },
+  { value: "device", label: "TV Code", testId: "auth-tab-device" },
+] as const;
+
 export function AuthPage() {
-  const accent = useStore(appStore, (s) => s.accent);
   const [mode, setMode] = useState<AuthMode>("login");
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
@@ -19,9 +38,38 @@ export function AuthPage() {
   // TV Device Code Flow
   const [deviceCode, setDeviceCode] = useState<string | null>(null);
   const [userCode, setUserCode] = useState<string | null>(null);
-  const [deviceStatus, setDeviceStatus] = useState<
-    "idle" | "pending" | "expired"
-  >("idle");
+  const [deviceExpired, setDeviceExpired] = useState(false);
+  const [copiedCode, setCopiedCode] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
+
+  useQuery({
+    queryKey: ["auth", "device-poll", deviceCode],
+    queryFn: async () => {
+      if (!deviceCode) return null;
+      const { data } = await api.POST("/auth/device/poll", {
+        body: { deviceCode },
+      });
+      if (!data) return null;
+      if (data.status === "authorized" && data.auth) {
+        setSession(data.auth);
+        toast.success("Device authorized");
+      } else if (data.status === "expired") {
+        setDeviceExpired(true);
+      }
+      return data;
+    },
+    enabled: mode === "device" && !!deviceCode && !deviceExpired,
+    refetchInterval: 3000,
+    retry: false,
+  });
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -78,85 +126,65 @@ export function AuthPage() {
       }
       setDeviceCode(data.deviceCode);
       setUserCode(data.userCode);
-      setDeviceStatus("pending");
+      setDeviceExpired(false);
+      setCopiedCode(false);
     } finally {
       setSubmitting(false);
     }
   };
 
-  useEffect(() => {
-    if (mode !== "device" || !deviceCode || deviceStatus !== "pending") return;
-    const timer = window.setInterval(async () => {
-      const { data } = await api.POST("/auth/device/poll", {
-        body: { deviceCode },
-      });
-      if (!data) return;
-      if (data.status === "authorized" && data.auth) {
-        setSession(data.auth);
-        toast.success("Device authorized");
-      } else if (data.status === "expired") {
-        setDeviceStatus("expired");
+  const handleCopyCode = async () => {
+    if (!userCode) return;
+    try {
+      await navigator.clipboard.writeText(userCode);
+      setCopiedCode(true);
+      toast.success("TV code copied", { duration: 1500 });
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
       }
-    }, 3000);
-    return () => window.clearInterval(timer);
-  }, [mode, deviceCode, deviceStatus]);
+      copyTimerRef.current = window.setTimeout(() => {
+        copyTimerRef.current = null;
+        setCopiedCode(false);
+      }, 1800);
+    } catch {
+      toast.error("Could not copy code");
+    }
+  };
 
   return (
-    <div className="min-h-screen w-full bg-black text-white flex items-center justify-center p-6">
-      <div className="w-full max-w-md space-y-6">
+    <div className="min-h-screen w-full bg-canvas text-ink flex items-center justify-center p-6">
+      <div className="aether-enter w-full max-w-md space-y-6">
         <div className="flex flex-col items-center text-center space-y-3">
-          <div
-            style={{ backgroundColor: accent }}
-            className="w-12 h-12 rounded-2xl text-black font-extrabold text-lg flex items-center justify-center shadow-[0_0_32px_rgba(255,255,255,0.2)]"
-          >
+          <div className="w-12 h-12 rounded-2xl bg-accent text-on-accent font-extrabold text-lg flex items-center justify-center shadow-accent-glow">
             A
           </div>
           <div>
             <h1 className="text-2xl font-bold tracking-[0.22em]">AETHER</h1>
-            <p className="text-xs text-white/45 mt-1">
+            <p className="text-xs text-ink-subtle mt-1">
               Self-hosted AMOLED media server &amp; streaming platform
             </p>
           </div>
         </div>
 
-        <div className="p-6 rounded-3xl bg-[#09090B] border border-white/[0.1] shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_24px_80px_rgba(0,0,0,0.9)] space-y-5">
+        <Surface
+          variant="card"
+          radius="3xl"
+          padding="lg"
+          className="shadow-modal space-y-5"
+        >
           {/* Mode Tabs */}
-          <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-black border border-white/[0.08]">
-            {(
-              [
-                { id: "login", label: "Sign In" },
-                { id: "register", label: "Register" },
-                { id: "device", label: "TV Code" },
-              ] as const
-            ).map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                data-testid={`auth-tab-${t.id}`}
-                onClick={() => setMode(t.id)}
-                style={
-                  mode === t.id
-                    ? { backgroundColor: accent, color: "#000000" }
-                    : undefined
-                }
-                className={`py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                  mode === t.id ? "" : "text-white/55 hover:text-white"
-                }`}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
+          <SegmentedTabs
+            items={AUTH_TABS}
+            value={mode}
+            onChange={setMode}
+            layout="grid"
+            size="md"
+            className="w-full bg-canvas"
+          />
 
           {mode === "login" && (
-            <form onSubmit={handleLogin} className="space-y-4">
-              <div className="space-y-1.5">
-                <label
-                  className="text-[11px] font-medium text-white/60"
-                  htmlFor="login-username"
-                >
-                  Username
-                </label>
+            <Form onSubmit={(e) => void handleLogin(e)}>
+              <FormField label="Username" htmlFor="login-username">
                 <Input
                   id="login-username"
                   data-testid="auth-username"
@@ -166,14 +194,8 @@ export function AuthPage() {
                   placeholder="admin"
                   required
                 />
-              </div>
-              <div className="space-y-1.5">
-                <label
-                  className="text-[11px] font-medium text-white/60"
-                  htmlFor="login-password"
-                >
-                  Password
-                </label>
+              </FormField>
+              <FormField label="Password" htmlFor="login-password">
                 <Input
                   id="login-password"
                   data-testid="auth-password"
@@ -184,35 +206,33 @@ export function AuthPage() {
                   placeholder="••••••••"
                   required
                 />
-              </div>
+              </FormField>
               <Button
                 type="submit"
                 variant="accent"
-                accentBg={accent}
+                fullWidth
                 disabled={submitting}
                 data-testid="auth-submit"
-                className="w-full py-2.5"
               >
                 <Lock className="w-3.5 h-3.5" />{" "}
                 {submitting ? "Signing in…" : "Sign In"}
               </Button>
-            </form>
+            </Form>
           )}
 
           {mode === "register" && (
-            <form onSubmit={handleRegister} className="space-y-4">
-              <div className="p-3 rounded-2xl bg-black border border-white/[0.08] flex items-center gap-2.5 text-[11px] text-white/60">
-                <Shield className="w-4 h-4 text-emerald-400 shrink-0" />
+            <Form onSubmit={(e) => void handleRegister(e)}>
+              <Surface
+                variant="inset"
+                radius="2xl"
+                padding="none"
+                className="p-3 border-line flex items-center gap-2.5 text-[11px] text-ink-muted"
+              >
+                <Shield className="w-4 h-4 text-success shrink-0" />
                 First registered account automatically receives server Admin
                 role.
-              </div>
-              <div className="space-y-1.5">
-                <label
-                  className="text-[11px] font-medium text-white/60"
-                  htmlFor="reg-username"
-                >
-                  Username
-                </label>
+              </Surface>
+              <FormField label="Username" htmlFor="reg-username">
                 <Input
                   id="reg-username"
                   data-testid="auth-username"
@@ -222,14 +242,8 @@ export function AuthPage() {
                   placeholder="alex"
                   required
                 />
-              </div>
-              <div className="space-y-1.5">
-                <label
-                  className="text-[11px] font-medium text-white/60"
-                  htmlFor="reg-email"
-                >
-                  Email
-                </label>
+              </FormField>
+              <FormField label="Email" htmlFor="reg-email">
                 <Input
                   id="reg-email"
                   data-testid="auth-email"
@@ -240,14 +254,8 @@ export function AuthPage() {
                   placeholder="alex@local.aether"
                   required
                 />
-              </div>
-              <div className="space-y-1.5">
-                <label
-                  className="text-[11px] font-medium text-white/60"
-                  htmlFor="reg-password"
-                >
-                  Password (min 8 chars)
-                </label>
+              </FormField>
+              <FormField label="Password (min 8 chars)" htmlFor="reg-password">
                 <Input
                   id="reg-password"
                   data-testid="auth-password"
@@ -259,53 +267,73 @@ export function AuthPage() {
                   minLength={8}
                   required
                 />
-              </div>
+              </FormField>
               <Button
                 type="submit"
                 variant="accent"
-                accentBg={accent}
+                fullWidth
                 disabled={submitting}
                 data-testid="auth-submit"
-                className="w-full py-2.5"
               >
                 <Sparkles className="w-3.5 h-3.5" />{" "}
                 {submitting ? "Creating account…" : "Create Account"}
               </Button>
-            </form>
+            </Form>
           )}
 
           {mode === "device" && (
             <div className="space-y-4 text-center">
-              <p className="text-xs text-white/55">
+              <p className="text-xs text-ink-muted">
                 Generate a 4-character TV pairing code and authorize it from any
                 signed-in AETHER session under{" "}
-                <span className="text-white font-semibold">Profiles</span>.
+                <span className="text-ink font-semibold">Profiles</span>.
               </p>
-              {userCode ? (
-                <div className="p-5 rounded-2xl bg-black border border-white/[0.12] space-y-2">
-                  <div className="font-mono text-3xl font-bold tracking-[0.35em] text-white">
-                    {userCode}
+              {userCode && (
+                <Surface
+                  variant="inset"
+                  radius="2xl"
+                  padding="md"
+                  className="border-line-strong space-y-2.5"
+                >
+                  <div className="flex items-center justify-center gap-3">
+                    <div className="font-mono tabular-nums text-3xl font-bold tracking-[0.35em] text-ink pl-[0.35em]">
+                      {userCode}
+                    </div>
+                    <Button
+                      variant="subtle"
+                      size="iconSm"
+                      onClick={() => void handleCopyCode()}
+                      aria-label={
+                        copiedCode ? "Copied TV code" : "Copy TV code"
+                      }
+                      className="p-2 rounded-xl"
+                    >
+                      {copiedCode ? (
+                        <Check className="w-4 h-4 text-success" />
+                      ) : (
+                        <Copy className="w-4 h-4" />
+                      )}
+                    </Button>
                   </div>
-                  <div className="font-mono text-[11px] text-white/45">
-                    {deviceStatus === "pending"
+                  <div className="font-mono text-[11px] text-ink-subtle">
+                    {!deviceExpired
                       ? "Waiting for authorization…"
                       : "Code expired — generate a new one"}
                   </div>
-                </div>
-              ) : null}
+                </Surface>
+              )}
               <Button
                 variant="accent"
-                accentBg={accent}
+                fullWidth
                 onClick={() => void startDeviceFlow()}
                 disabled={submitting}
-                className="w-full py-2.5"
               >
                 <Display className="w-3.5 h-3.5" />{" "}
                 {userCode ? "Generate New Code" : "Generate TV Code"}
               </Button>
             </div>
           )}
-        </div>
+        </Surface>
       </div>
     </div>
   );

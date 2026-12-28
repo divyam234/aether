@@ -22,7 +22,6 @@
           default = pkgs.mkShell {
             packages = with pkgs; [
               go
-              go-task
               sqlc
               goose
               postgresql

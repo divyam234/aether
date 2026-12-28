@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef } from "react";
 import { toast } from "sonner";
 import {
   api,
@@ -10,7 +10,7 @@ import {
 import { openPlayer } from "@/state/store";
 
 export function usePlaybackLauncher() {
-  const [launchingId, setLaunchingId] = useState<string | null>(null);
+  const launchingRef = useRef(false);
 
   const launchMedia = useCallback(
     async (
@@ -22,7 +22,8 @@ export function usePlaybackLauncher() {
         watchPartyCode?: string;
       },
     ) => {
-      setLaunchingId(opts?.episode?.id ?? media.id);
+      if (launchingRef.current) return;
+      launchingRef.current = true;
       try {
         const { data, error } = await api.GET("/media/{mediaId}/streams", {
           params: {
@@ -53,11 +54,11 @@ export function usePlaybackLauncher() {
       } catch (err) {
         toast.error(extractErrorMessage(err, "Failed to start playback"));
       } finally {
-        setLaunchingId(null);
+        launchingRef.current = false;
       }
     },
     [],
   );
 
-  return { launchMedia, launchingId };
+  return { launchMedia };
 }

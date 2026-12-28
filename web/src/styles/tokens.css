@@ -7,16 +7,98 @@
   --font-mono:
     "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace;
   --ease-silky: cubic-bezier(0.22, 1, 0.36, 1);
-  --color-oled: #000000;
-  --color-surface: #09090b;
-  --color-glass: rgba(14, 14, 17, 0.74);
+
+  /* Canvas & Surfaces */
+  --color-canvas: oklch(0 0 0);
+  --color-surface: oklch(0.141 0.005 285.823);
+  --color-surface-elevated: oklch(0.165 0.007 285.8);
+  --color-surface-hover: oklch(1 0 0 / 0.06);
+  --color-surface-active: oklch(1 0 0 / 0.1);
+  --color-surface-subtle: oklch(1 0 0 / 0.03);
+  --color-scrim: oklch(0 0 0 / 0.82);
+
+  /* Ink / Foreground */
+  --color-ink: oklch(1 0 0);
+  --color-ink-secondary: oklch(1 0 0 / 0.78);
+  --color-ink-muted: oklch(1 0 0 / 0.56);
+  --color-ink-subtle: oklch(1 0 0 / 0.44);
+  --color-ink-faint: oklch(1 0 0 / 0.32);
+  --color-on-accent: oklch(0 0 0);
+
+  /* Lines / Borders / Focus */
+  --color-line-subtle: oklch(1 0 0 / 0.06);
+  --color-line: oklch(1 0 0 / 0.09);
+  --color-line-strong: oklch(1 0 0 / 0.15);
+  --color-line-hover: oklch(1 0 0 / 0.28);
+  --color-line-focus: oklch(1 0 0 / 0.45);
+  --color-focus: oklch(1 0 0);
+
+  /* Dynamic User Accent */
+  --color-accent: var(--aether-accent);
+
+  /* Semantic Status & Telemetry Palette (Pure OKLCH) */
+  --color-success: oklch(0.765 0.177 163.223);
+  --color-success-solid: oklch(0.696 0.17 162.48);
+  --color-success-soft: oklch(0.696 0.17 162.48 / 0.15);
+  --color-success-border: oklch(0.765 0.177 163.223 / 0.3);
+
+  --color-warning: oklch(0.879 0.169 91.605);
+  --color-warning-solid: oklch(0.769 0.188 70.08);
+  --color-warning-soft: oklch(0.769 0.188 70.08 / 0.14);
+  --color-warning-border: oklch(0.828 0.189 84.429 / 0.3);
+
+  --color-danger: oklch(0.81 0.117 11.638);
+  --color-danger-solid: oklch(0.645 0.246 16.439);
+  --color-danger-soft: oklch(0.645 0.246 16.439 / 0.15);
+  --color-danger-hover: oklch(0.645 0.246 16.439 / 0.24);
+  --color-danger-border: oklch(0.645 0.246 16.439 / 0.32);
+
+  --color-info: oklch(0.746 0.16 232.661);
+  --color-info-solid: oklch(0.685 0.169 237.323);
+  --color-info-soft: oklch(0.685 0.169 237.323 / 0.15);
+  --color-info-border: oklch(0.746 0.16 232.661 / 0.3);
+
+  /* Accent Presets */
+  --color-preset-pure: oklch(1 0 0);
+  --color-preset-cyan: oklch(0.7535 0.139 232.66);
+  --color-preset-amber: oklch(0.7686 0.1647 70.08);
+  --color-preset-emerald: oklch(0.6959 0.1491 162.48);
+  --color-preset-crimson: oklch(0.645 0.2154 16.44);
+
+  /* Specular & Elevation Shadows */
+  --shadow-specular: inset 0 1px 0 oklch(1 0 0 / 0.07);
+  --shadow-specular-strong: inset 0 1px 0 oklch(1 0 0 / 0.14);
+  --shadow-accent-glow: 0 0 24px oklch(1 0 0 / 0.16);
+  --shadow-rail:
+    inset 0 1px 0 oklch(1 0 0 / 0.14), 0 20px 50px oklch(0 0 0 / 0.9);
+  --shadow-modal:
+    inset 0 1px 0 oklch(1 0 0 / 0.12), 0 24px 80px oklch(0 0 0 / 0.95);
+  --shadow-popover:
+    inset 0 1px 0 oklch(1 0 0 / 0.12), 0 20px 50px oklch(0 0 0 / 0.92);
+  --shadow-tooltip:
+    inset 0 1px 0 oklch(1 0 0 / 0.12), 0 10px 28px oklch(0 0 0 / 0.85);
+  --shadow-toast:
+    inset 0 1px 0 oklch(1 0 0 / 0.12), 0 16px 40px oklch(0 0 0 / 0.85);
+  --shadow-thumb: 0 0 12px oklch(1 0 0 / 0.5);
+  --shadow-elevated: 0 20px 50px oklch(0 0 0 / 0.85);
 }
 
 :root {
   color-scheme: dark;
-  --aether-accent: #ffffff;
+  --aether-accent: var(--color-preset-pure);
   --aether-glow-intensity: 75;
-  --aether-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --aether-glow-opacity: 0.75;
+  --aether-toast-bg: oklch(0.165 0.007 285.8 / 0.92);
+  --aether-ease: var(--ease-silky);
+  --ease-out: var(--ease-silky);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --duration-press: 150ms;
+  --duration-fast: 160ms;
+  --duration-ui: 200ms;
+  --duration-modal: 220ms;
+  --duration-rail: 280ms;
+  --duration-drawer: 320ms;
 }
 
 html,
@@ -24,13 +106,30 @@ body,
 #root {
   height: 100%;
   width: 100%;
-  background-color: #000000;
-  color: #ffffff;
+  background-color: var(--color-canvas);
+  color: var(--color-ink);
   font-family: var(--font-sans);
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
 
-.font-mono {
+button,
+a,
+[role="button"] {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+h1,
+h2 {
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+.font-mono,
+.tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
@@ -42,25 +141,507 @@ body,
   display: none;
 }
 
+/* Subtle dark scrollbars on scrollable surfaces */
+main,
+[data-aether-scroll] {
+  scrollbar-width: thin;
+  scrollbar-color: oklch(1 0 0 / 0.16) transparent;
+}
+
 /* Silky Rail AMOLED Glass & Specular Surface Helpers */
 .aether-rail-glass {
-  background: rgba(14, 14, 17, 0.75);
+  background: oklch(0.165 0.007 285.8 / 0.75);
   backdrop-filter: blur(28px) saturate(180%);
   -webkit-backdrop-filter: blur(28px) saturate(180%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    0 20px 50px rgba(0, 0, 0, 0.9);
+  box-shadow: var(--shadow-rail);
 }
 
 .aether-dock-glass {
-  background: rgba(14, 14, 17, 0.95);
+  background: oklch(0.165 0.007 285.8 / 0.95);
   backdrop-filter: blur(28px) saturate(180%);
   -webkit-backdrop-filter: blur(28px) saturate(180%);
+}
+
+/* Media Art & Subtitle Preview (Pure OKLCH + color-mix) */
+.aether-media-art-bg {
+  background: radial-gradient(
+    circle at var(--art-x, 72%) var(--art-y, 32%),
+    color-mix(in oklch, var(--art-accent, var(--color-info)) 38%, transparent)
+      0%,
+    color-mix(in oklch, var(--art-accent, var(--color-info)) 14%, transparent)
+      44%,
+    var(--color-canvas) 88%
+  );
+}
+
+.aether-subtitle-preview {
+  background:
+    radial-gradient(
+      circle at 28% 35%,
+      oklch(0.746 0.16 232.661 / 0.22) 0%,
+      oklch(0.208 0.042 265.755 / 0.5) 45%,
+      oklch(0 0 0 / 0.92) 100%
+    ),
+    linear-gradient(
+      125deg,
+      oklch(0.769 0.188 70.08 / 0.12) 0%,
+      oklch(0 0 0 / 0.95) 60%
+    );
+}
+
+/* Scoped WebVTT cue styling driven by CSS variables on the player root */
+[data-testid="aether-player-overlay"] video::cue {
+  font-size: var(--cue-font-size, 18px);
+  background-color: var(--cue-bg, oklch(0 0 0 / 0.65));
+  color: var(--color-ink);
+}
+
+/* Tactile Press Feedback */
+.aether-press {
+  transition: transform var(--duration-press) var(--ease-silky);
+}
+.aether-press:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.aether-press-subtle {
+  transition: transform var(--duration-press) var(--ease-silky);
+}
+.aether-press-subtle:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+/* Floating Silky Rail */
+.aether-rail {
+  width: 68px;
+  transition:
+    width var(--duration-rail) var(--ease-silky),
+    border-color var(--duration-ui) ease,
+    box-shadow var(--duration-ui) ease;
+}
+.aether-rail[data-expanded="true"] {
+  width: 232px;
+}
+
+.aether-rail-label {
+  opacity: 0;
+  transition: opacity 200ms var(--ease-silky);
+}
+.aether-rail[data-expanded="true"] .aether-rail-label {
+  opacity: 1;
+}
+
+/* Base UI Dialog (Modal — centered transform-origin exempt) */
+.aether-dialog-backdrop {
+  opacity: 1;
+  transition: opacity var(--duration-modal) var(--ease-silky);
+}
+.aether-dialog-backdrop[data-starting-style],
+.aether-dialog-backdrop[data-ending-style] {
+  opacity: 0;
+}
+.aether-dialog-backdrop[data-ending-style] {
+  transition: opacity 160ms var(--ease-silky);
+}
+
+.aether-dialog-popup {
+  transform-origin: center;
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+  transition:
+    opacity var(--duration-modal) var(--ease-silky),
+    transform var(--duration-modal) var(--ease-silky);
+}
+.aether-dialog-popup[data-starting-style],
+.aether-dialog-popup[data-ending-style] {
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.96);
+}
+.aether-dialog-popup[data-ending-style] {
+  transition:
+    opacity 160ms var(--ease-silky),
+    transform 160ms var(--ease-silky);
+}
+
+/* Base UI Popover (anchored to trigger) */
+.aether-popover {
+  transform-origin: var(--transform-origin);
+  opacity: 1;
+  transform: scale(1);
+  transition:
+    opacity 180ms var(--ease-silky),
+    transform 180ms var(--ease-silky);
+}
+.aether-popover[data-starting-style],
+.aether-popover[data-ending-style] {
+  opacity: 0;
+  transform: scale(0.95);
+}
+.aether-popover[data-ending-style] {
+  transition:
+    opacity 140ms var(--ease-silky),
+    transform 140ms var(--ease-silky);
+}
+
+/* Base UI Tooltip (fast, instant neighbor switching) */
+.aether-tooltip {
+  transform-origin: var(--transform-origin);
+  opacity: 1;
+  transform: scale(1);
+  transition:
+    transform 125ms var(--ease-silky),
+    opacity 125ms var(--ease-silky);
+}
+.aether-tooltip[data-starting-style],
+.aether-tooltip[data-ending-style] {
+  opacity: 0;
+  transform: scale(0.97);
+}
+.aether-tooltip[data-instant] {
+  transition-duration: 0ms;
+}
+
+/* Mobile Bottom Capsule Sheet (Base UI Dialog) */
+.aether-sheet-backdrop {
+  opacity: 1;
+  transition: opacity 220ms var(--ease-silky);
+}
+.aether-sheet-backdrop[data-starting-style],
+.aether-sheet-backdrop[data-ending-style] {
+  opacity: 0;
+}
+.aether-sheet-backdrop[data-ending-style] {
+  transition: opacity 150ms var(--ease-silky);
+}
+
+.aether-sheet-popup {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  transition:
+    transform var(--duration-drawer) var(--ease-drawer),
+    opacity 220ms var(--ease-silky);
+}
+.aether-sheet-popup[data-starting-style],
+.aether-sheet-popup[data-ending-style] {
+  opacity: 0;
+  transform: translateY(14px) scale(0.98);
+}
+.aether-sheet-popup[data-ending-style] {
+  transition:
+    transform 180ms var(--ease-silky),
+    opacity 150ms var(--ease-silky);
+}
+
+/* Segmented clip-path Tabs */
+.aether-segmented-active[data-ready="true"] {
+  transition: clip-path 220ms var(--ease-in-out);
+}
+
+/* Hold-to-Confirm Button */
+.aether-hold-btn {
+  transition:
+    transform 160ms var(--ease-silky),
+    background-color 150ms ease,
+    border-color 150ms ease;
+}
+.aether-hold-btn[data-holding="true"] {
+  transform: scale(0.97);
+}
+.aether-hold-fill {
+  clip-path: inset(0 100% 0 0);
+  transition: clip-path 200ms var(--ease-silky);
+}
+.aether-hold-btn[data-holding="true"] .aether-hold-fill {
+  clip-path: inset(0 0 0 0);
+  transition: clip-path 900ms linear;
+}
+
+/* Poster Card & Media Hover Targets */
+.aether-poster-frame {
+  transition:
+    transform var(--duration-ui) var(--ease-silky),
+    border-color var(--duration-ui) ease;
+}
+.aether-poster-glow {
+  box-shadow: 0 20px 44px -12px
+    color-mix(
+      in oklch,
+      var(--poster-accent, var(--color-info)) 48%,
+      transparent
+    );
+  opacity: 0;
+  transition: opacity 240ms var(--ease-silky);
+}
+.aether-media-zoom {
+  transition: transform 260ms var(--ease-silky);
+}
+.aether-play-overlay {
+  opacity: 0;
+  transition: opacity 180ms var(--ease-silky);
+}
+.aether-play-badge {
+  transform: scale(0.94);
+  transition: transform 180ms var(--ease-silky);
+}
+.aether-nudge-right,
+.aether-nudge-left {
+  transition: transform 160ms var(--ease-silky);
+}
+
+/* Gate all hover movement/glow behind fine pointers */
+@media (hover: hover) and (pointer: fine) {
+  .aether-rail:hover {
+    width: 232px;
+  }
+  .aether-rail:hover .aether-rail-label {
+    opacity: 1;
+  }
+  .group:hover .aether-poster-frame {
+    transform: translateY(-2px);
+    border-color: var(--color-line-hover);
+  }
+  .group:hover .aether-poster-glow {
+    opacity: var(--aether-glow-opacity);
+  }
+  .group:hover .aether-media-zoom {
+    transform: scale(1.03);
+  }
+  .group:hover .aether-play-overlay {
+    opacity: 1;
+  }
+  .group:hover .aether-play-badge {
+    transform: scale(1);
+  }
+  .group:hover .aether-nudge-right {
+    transform: translateX(2px);
+  }
+  .group:hover .aether-nudge-left {
+    transform: translateX(-2px);
+  }
+  .aether-accent-btn:hover {
+    filter: brightness(1.05);
+    box-shadow: 0 0 28px oklch(1 0 0 / 0.24);
+  }
+}
+
+/* Player Overlay & HUD */
+.aether-player-overlay {
+  opacity: 1;
+  transition: opacity 200ms var(--ease-silky);
+  @starting-style {
+    opacity: 0;
+  }
+}
+
+.aether-player-hud {
+  opacity: 1;
+  transform: translateY(0);
+  visibility: visible;
+  transition:
+    opacity 220ms var(--ease-silky),
+    transform 220ms var(--ease-silky),
+    visibility 0ms linear 0ms;
+}
+.aether-player-hud[data-hidden="true"] {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 180ms var(--ease-silky),
+    transform 180ms var(--ease-silky),
+    visibility 0ms linear 180ms;
+}
+.aether-player-hud-top[data-hidden="true"] {
+  transform: translateY(-4px);
+}
+.aether-player-hud-bottom[data-hidden="true"] {
+  transform: translateY(6px);
+}
+
+.aether-player-chip {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  transition:
+    opacity 200ms var(--ease-silky),
+    transform 200ms var(--ease-silky);
+  @starting-style {
+    opacity: 0;
+    transform: translateY(6px) scale(0.96);
+  }
+}
+
+/* Rare/first-time entrance, AMOLED skeleton, and live indicator */
+@keyframes aether-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes aether-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.aether-enter {
+  animation: aether-enter 260ms var(--ease-silky) both;
+}
+
+@keyframes aether-skeleton-breathe {
+  0%,
+  100% {
+    background-color: oklch(1 0 0 / 0.035);
+  }
+  50% {
+    background-color: oklch(1 0 0 / 0.07);
+  }
+}
+
+.aether-skeleton {
+  background-color: oklch(1 0 0 / 0.045);
+  animation: aether-skeleton-breathe 1.8s ease-in-out infinite;
+}
+
+@keyframes aether-live-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.aether-live-dot {
+  animation: aether-live-pulse 2.2s ease-in-out infinite;
 }
 
 /* TV 10-ft focus highlight */
 [data-tv-mode="true"] :focus-visible {
-  outline: 2px solid #ffffff;
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
-  box-shadow: 0 0 24px rgba(255, 255, 255, 0.35);
+  box-shadow: 0 0 24px oklch(1 0 0 / 0.35);
+}
+
+/* Reduced motion: gentler opacity fades, drop positional movement */
+@media (prefers-reduced-motion: reduce) {
+  .aether-press:active:not(:disabled),
+  .aether-press-subtle:active:not(:disabled),
+  .aether-hold-btn[data-holding="true"] {
+    transform: none;
+  }
+
+  .aether-dialog-popup {
+    transform: translate(-50%, -50%);
+    transition: opacity 180ms var(--ease-silky);
+  }
+  .aether-dialog-popup[data-starting-style],
+  .aether-dialog-popup[data-ending-style] {
+    opacity: 0;
+    transform: translate(-50%, -50%);
+  }
+  .aether-dialog-popup[data-ending-style] {
+    transition: opacity 140ms var(--ease-silky);
+  }
+
+  .aether-popover {
+    transform: none;
+    transition: opacity 160ms var(--ease-silky);
+  }
+  .aether-popover[data-starting-style],
+  .aether-popover[data-ending-style] {
+    opacity: 0;
+    transform: none;
+  }
+  .aether-popover[data-ending-style] {
+    transition: opacity 120ms var(--ease-silky);
+  }
+
+  .aether-tooltip {
+    transform: none;
+    transition: opacity 100ms var(--ease-silky);
+  }
+  .aether-tooltip[data-starting-style],
+  .aether-tooltip[data-ending-style] {
+    opacity: 0;
+    transform: none;
+  }
+
+  .aether-sheet-popup {
+    transform: none;
+    transition: opacity 180ms var(--ease-silky);
+  }
+  .aether-sheet-popup[data-starting-style],
+  .aether-sheet-popup[data-ending-style] {
+    opacity: 0;
+    transform: none;
+  }
+  .aether-sheet-popup[data-ending-style] {
+    transition: opacity 140ms var(--ease-silky);
+  }
+
+  .aether-segmented-active[data-ready="true"] {
+    transition-duration: 0ms;
+  }
+
+  .aether-poster-frame,
+  .aether-media-zoom,
+  .aether-play-badge,
+  .aether-nudge-right,
+  .aether-nudge-left {
+    transform: none;
+  }
+  .group:hover .aether-poster-frame,
+  .group:hover .aether-media-zoom,
+  .group:hover .aether-play-badge,
+  .group:hover .aether-nudge-right,
+  .group:hover .aether-nudge-left {
+    transform: none;
+  }
+
+  .aether-player-hud {
+    transform: none;
+    transition:
+      opacity 180ms var(--ease-silky),
+      visibility 0ms linear 0ms;
+  }
+  .aether-player-hud[data-hidden="true"] {
+    opacity: 0;
+    transform: none;
+    visibility: hidden;
+    transition:
+      opacity 150ms var(--ease-silky),
+      visibility 0ms linear 150ms;
+  }
+  .aether-player-hud-top[data-hidden="true"],
+  .aether-player-hud-bottom[data-hidden="true"] {
+    transform: none;
+  }
+
+  .aether-player-chip {
+    transform: none;
+    transition: opacity 160ms var(--ease-silky);
+    @starting-style {
+      opacity: 0;
+      transform: none;
+    }
+  }
+
+  .aether-enter {
+    animation-name: aether-fade;
+    animation-duration: 180ms;
+  }
+
+  .aether-skeleton,
+  .aether-live-dot {
+    animation: none;
+  }
 }

@@ -11,28 +11,186 @@ import {
 } from "@gravity-ui/icons";
 import { toast } from "sonner";
 import { api, extractErrorMessage, type Profile } from "@/api/client";
+import { cn } from "@/lib/cn";
 import { ACCENT_PRESETS, appStore, setSession } from "@/state/store";
+import { toSafeCssColor } from "@/styles/color";
 import {
   AmoledDialog,
   AmoledSwitch,
+  AmoledTooltip,
+  Badge,
+  BaseButton,
   Button,
+  FormField,
+  HoldToConfirmButton,
   Input,
+  PageHeader,
+  ProfileAvatar,
+  Skeleton,
+  Surface,
+  TooltipProvider,
 } from "@/components/ui/primitives";
 
-export function ProfilesPage() {
+function CreateProfileDialog({ onClose }: { onClose: () => void }) {
   const queryClient = useQueryClient();
-  const accent = useStore(appStore, (s) => s.accent);
-  const activeProfile = useStore(appStore, (s) => s.activeProfile);
-
-  const [createOpen, setCreateOpen] = useState(false);
   const [name, setName] = useState("");
-  const [color, setColor] = useState<string>(ACCENT_PRESETS[0].hex);
+  const [color, setColor] = useState(ACCENT_PRESETS[0].value);
   const [pin, setPin] = useState("");
   const [isKids, setIsKids] = useState(false);
 
-  const [pinTarget, setPinTarget] = useState<Profile | null>(null);
+  const createProfile = useMutation({
+    mutationFn: async () => {
+      const { data, error } = await api.POST("/profiles", {
+        body: {
+          name: name.trim(),
+          accentColor: color,
+          pin: pin.trim() || undefined,
+          isKids,
+        },
+      });
+      if (error || !data) throw new Error(extractErrorMessage(error));
+      return data;
+    },
+    onSuccess: (created) => {
+      toast.success(`Profile "${created.name}" created`);
+      onClose();
+      void queryClient.invalidateQueries({ queryKey: ["profiles"] });
+    },
+    onError: (err) => toast.error(extractErrorMessage(err)),
+  });
+
+  return (
+    <AmoledDialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      title="New Profile"
+      description="Create a dedicated household or kids profile."
+    >
+      <div className="space-y-4">
+        <FormField label="Profile Name" htmlFor="prof-name">
+          <Input
+            id="prof-name"
+            data-testid="profile-name-input"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Cinema Room"
+          />
+        </FormField>
+        <div className="space-y-1.5">
+          <div className="text-[11px] font-medium text-ink-muted">
+            Accent Color
+          </div>
+          <div className="flex items-center gap-2">
+            {ACCENT_PRESETS.map((preset) => (
+              <AmoledTooltip key={preset.id} content={preset.name}>
+                <BaseButton
+                  type="button"
+                  aria-label={preset.name}
+                  onClick={() => setColor(preset.value)}
+                  style={{ backgroundColor: preset.value }}
+                  className={cn(
+                    "w-7 h-7 rounded-full cursor-pointer transition-[transform,box-shadow] duration-150 ease-[var(--ease-silky)] aether-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
+                    color === preset.value &&
+                      "ring-2 ring-focus ring-offset-2 ring-offset-canvas scale-110",
+                  )}
+                />
+              </AmoledTooltip>
+            ))}
+          </div>
+        </div>
+        <FormField label="Optional 4-Digit PIN" htmlFor="prof-pin">
+          <Input
+            id="prof-pin"
+            mono
+            type="password"
+            value={pin}
+            onChange={(e) => setPin(e.target.value)}
+            placeholder="Leave blank for no PIN"
+          />
+        </FormField>
+        <div className="flex items-center justify-between">
+          <span className="text-xs text-ink-secondary">Kids Mode</span>
+          <AmoledSwitch
+            checked={isKids}
+            onCheckedChange={setIsKids}
+            ariaLabel="Kids Mode"
+          />
+        </div>
+        <div className="flex justify-end gap-2 pt-2">
+          <Button variant="ghost" size="sm" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button
+            variant="accent"
+            size="sm"
+            data-testid="profile-save-btn"
+            disabled={!name.trim() || createProfile.isPending}
+            onClick={() => createProfile.mutate()}
+          >
+            Create Profile
+          </Button>
+        </div>
+      </div>
+    </AmoledDialog>
+  );
+}
+
+function UnlockProfileDialog({
+  profile,
+  isPending,
+  onUnlock,
+  onClose,
+}: {
+  profile: Profile;
+  isPending: boolean;
+  onUnlock: (pinCode: string) => void;
+  onClose: () => void;
+}) {
   const [pinInput, setPinInput] = useState("");
 
+  return (
+    <AmoledDialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      title={`Unlock ${profile.name}`}
+      description="Enter this profile's PIN to switch."
+    >
+      <div className="space-y-4">
+        <Input
+          mono
+          type="password"
+          value={pinInput}
+          onChange={(e) => setPinInput(e.target.value)}
+          placeholder="PIN"
+        />
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" size="sm" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button
+            variant="accent"
+            size="sm"
+            disabled={!pinInput.trim() || isPending}
+            onClick={() => onUnlock(pinInput.trim())}
+          >
+            Unlock
+          </Button>
+        </div>
+      </div>
+    </AmoledDialog>
+  );
+}
+
+export function ProfilesPage() {
+  const queryClient = useQueryClient();
+  const activeProfile = useStore(appStore, (s) => s.activeProfile);
+
+  const [createOpen, setCreateOpen] = useState(false);
+  const [pinTarget, setPinTarget] = useState<Profile | null>(null);
   const [tvCode, setTvCode] = useState("");
 
   const { data: profiles = [], isLoading } = useQuery({
@@ -62,33 +220,8 @@ export function ProfilesPage() {
     onSuccess: (auth) => {
       setSession(auth);
       setPinTarget(null);
-      setPinInput("");
       toast.success(`Switched to ${auth.activeProfile?.name ?? "profile"}`);
       void queryClient.invalidateQueries();
-    },
-    onError: (err) => toast.error(extractErrorMessage(err)),
-  });
-
-  const createProfile = useMutation({
-    mutationFn: async () => {
-      const { data, error } = await api.POST("/profiles", {
-        body: {
-          name: name.trim(),
-          accentColor: color,
-          pin: pin.trim() || undefined,
-          isKids,
-        },
-      });
-      if (error || !data) throw new Error(extractErrorMessage(error));
-      return data;
-    },
-    onSuccess: (created) => {
-      toast.success(`Profile "${created.name}" created`);
-      setCreateOpen(false);
-      setName("");
-      setPin("");
-      setIsKids(false);
-      void queryClient.invalidateQueries({ queryKey: ["profiles"] });
     },
     onError: (err) => toast.error(extractErrorMessage(err)),
   });
@@ -130,269 +263,165 @@ export function ProfilesPage() {
   const handleSelectClick = (profile: Profile) => {
     if (profile.hasPin) {
       setPinTarget(profile);
-      setPinInput("");
       return;
     }
     selectProfile.mutate({ profileId: profile.id });
   };
 
   return (
-    <div className="p-6 sm:p-10 space-y-10">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2.5">
-            <Persons className="w-5 h-5" style={{ color: accent }} /> Profiles
-          </h1>
-          <p className="text-xs text-white/45 mt-1">
-            Separate watch progress, collections, PIN locks, and AMOLED accent
-            preferences
-          </p>
-        </div>
-        <Button
-          variant="accent"
-          accentBg={accent}
-          size="sm"
-          data-testid="new-profile-btn"
-          onClick={() => setCreateOpen(true)}
-        >
-          <Plus className="w-4 h-4" /> New Profile
-        </Button>
-      </div>
+    <TooltipProvider>
+      <div className="p-6 sm:p-10 space-y-10">
+        <PageHeader
+          icon={Persons}
+          title="Profiles"
+          subtitle="Separate watch progress, collections, PIN locks, and AMOLED accent preferences"
+          actions={
+            <Button
+              variant="accent"
+              size="sm"
+              data-testid="new-profile-btn"
+              onClick={() => setCreateOpen(true)}
+            >
+              <Plus className="w-4 h-4" /> New Profile
+            </Button>
+          }
+        />
 
-      {isLoading ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 animate-pulse">
-          {Array.from({ length: 3 }).map((_, i) => (
-            <div key={i} className="h-36 rounded-3xl bg-[#09090B]" />
-          ))}
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {profiles.map((p) => {
-            const isCurrent = activeProfile?.id === p.id;
-            const initials = p.name.slice(0, 2).toUpperCase();
-            return (
-              <div
-                key={p.id}
-                className={`p-5 rounded-3xl bg-[#09090B] border transition-all space-y-4 ${
-                  isCurrent
-                    ? "border-white/35"
-                    : "border-white/[0.08] hover:border-white/[0.2]"
-                }`}
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div
-                      style={{
-                        borderColor: p.accentColor,
-                        color: p.accentColor,
-                      }}
-                      className="w-11 h-11 rounded-full bg-black border-2 font-bold text-sm flex items-center justify-center shrink-0"
-                    >
-                      {initials}
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-sm font-semibold truncate flex items-center gap-1.5">
-                        {p.name}
-                        {p.hasPin && <Lock className="w-3 h-3 text-white/45" />}
+        {isLoading ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {(["pf-1", "pf-2", "pf-3"] as const).map((key) => (
+              <Skeleton key={key} shape="card" className="h-36" />
+            ))}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {profiles.map((p) => {
+              const isCurrent = activeProfile?.id === p.id;
+              const initials = p.name.slice(0, 2).toUpperCase();
+              const ringColor = toSafeCssColor(
+                p.accentColor,
+                "var(--color-accent)",
+              );
+              return (
+                <Surface
+                  key={p.id}
+                  variant="card"
+                  radius="3xl"
+                  padding="md"
+                  className={cn(
+                    "space-y-4",
+                    isCurrent
+                      ? "border-line-hover"
+                      : "hover:border-line-strong",
+                  )}
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <ProfileAvatar
+                        src={p.avatarUrl}
+                        alt={p.name}
+                        initials={initials}
+                        color={ringColor}
+                        size="lg"
+                      />
+                      <div className="min-w-0">
+                        <div className="text-sm font-semibold truncate flex items-center gap-1.5">
+                          {p.name}
+                          {p.hasPin && (
+                            <Lock className="w-3 h-3 text-ink-subtle" />
+                          )}
+                        </div>
+                        <div className="font-mono text-[10px] text-ink-subtle">
+                          {p.isKids ? "Kids Profile" : "Standard"} ·{" "}
+                          {p.accentColor}
+                        </div>
                       </div>
-                      <div className="font-mono text-[10px] text-white/45">
-                        {p.isKids ? "Kids Profile" : "Standard"} ·{" "}
-                        {p.accentColor}
-                      </div>
                     </div>
+                    {isCurrent && (
+                      <Badge tone="success" shape="pill" mono>
+                        <Check className="w-3 h-3" /> Active
+                      </Badge>
+                    )}
                   </div>
-                  {isCurrent && (
-                    <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 font-mono text-[10px] flex items-center gap-1">
-                      <Check className="w-3 h-3" /> Active
-                    </span>
-                  )}
-                </div>
 
-                <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/[0.06]">
-                  <Button
-                    variant={isCurrent ? "surface" : "accent"}
-                    accentBg={accent}
-                    size="xs"
-                    disabled={isCurrent || selectProfile.isPending}
-                    onClick={() => handleSelectClick(p)}
-                  >
-                    {isCurrent ? "Current Profile" : "Switch to Profile"}
-                  </Button>
-                  {profiles.length > 1 && !isCurrent && (
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-line-subtle">
                     <Button
-                      variant="danger"
+                      variant={isCurrent ? "surface" : "accent"}
                       size="xs"
-                      onClick={() => deleteProfile.mutate(p.id)}
+                      disabled={isCurrent || selectProfile.isPending}
+                      onClick={() => handleSelectClick(p)}
                     >
-                      <TrashBin className="w-3.5 h-3.5" />
+                      {isCurrent ? "Current Profile" : "Switch to Profile"}
                     </Button>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      {/* TV DEVICE CODE AUTHORIZATION */}
-      <section className="max-w-lg p-6 rounded-3xl bg-[#09090B] border border-white/[0.09] space-y-4">
-        <div className="flex items-center gap-2.5">
-          <Display className="w-4 h-4" style={{ color: accent }} />
-          <h2 className="text-sm font-semibold">
-            Authorize TV / Living Room Client
-          </h2>
-        </div>
-        <p className="text-xs text-white/50">
-          Enter the 4-character pairing code displayed on your TV screen to sign
-          it in under your active profile.
-        </p>
-        <div className="flex gap-2">
-          <Input
-            mono
-            value={tvCode}
-            onChange={(e) => setTvCode(e.target.value.toUpperCase())}
-            placeholder="ABCD"
-            maxLength={8}
-            className="uppercase tracking-[0.25em]"
-          />
-          <Button
-            variant="accent"
-            accentBg={accent}
-            size="sm"
-            disabled={!tvCode.trim() || authorizeTv.isPending}
-            onClick={() => authorizeTv.mutate()}
-          >
-            Authorize
-          </Button>
-        </div>
-      </section>
-
-      {/* CREATE PROFILE DIALOG */}
-      <AmoledDialog
-        open={createOpen}
-        onOpenChange={setCreateOpen}
-        title="New Profile"
-        description="Create a dedicated household or kids profile."
-      >
-        <div className="space-y-4">
-          <div className="space-y-1">
-            <label className="text-[11px] text-white/60" htmlFor="prof-name">
-              Profile Name
-            </label>
-            <Input
-              id="prof-name"
-              data-testid="profile-name-input"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Cinema Room"
-            />
+                    {profiles.length > 1 && !isCurrent && (
+                      <HoldToConfirmButton
+                        ariaLabel={`Delete ${p.name}`}
+                        disabled={deleteProfile.isPending}
+                        onConfirm={() => deleteProfile.mutate(p.id)}
+                        hint="Hold to delete profile"
+                      >
+                        <TrashBin className="w-3.5 h-3.5" />
+                      </HoldToConfirmButton>
+                    )}
+                  </div>
+                </Surface>
+              );
+            })}
           </div>
-          <div className="space-y-1.5">
-            <div className="text-[11px] text-white/60">Accent Color</div>
-            <div className="flex items-center gap-2">
-              {ACCENT_PRESETS.map((preset) => (
-                <button
-                  key={preset.hex}
-                  type="button"
-                  title={preset.name}
-                  onClick={() => setColor(preset.hex)}
-                  style={{ backgroundColor: preset.hex }}
-                  className={`w-7 h-7 rounded-full cursor-pointer transition-transform ${
-                    color === preset.hex
-                      ? "ring-2 ring-white ring-offset-2 ring-offset-black scale-110"
-                      : ""
-                  }`}
-                />
-              ))}
-            </div>
+        )}
+
+        {/* TV DEVICE CODE AUTHORIZATION */}
+        <Surface
+          variant="card"
+          radius="3xl"
+          padding="lg"
+          className="max-w-lg space-y-4"
+        >
+          <div className="flex items-center gap-2.5">
+            <Display className="w-4 h-4 text-accent" />
+            <h2 className="text-sm font-semibold">
+              Authorize TV / Living Room Client
+            </h2>
           </div>
-          <div className="space-y-1">
-            <label className="text-[11px] text-white/60" htmlFor="prof-pin">
-              Optional 4-Digit PIN
-            </label>
+          <p className="text-xs text-ink-muted">
+            Enter the 4-character pairing code displayed on your TV screen to
+            sign it in under your active profile.
+          </p>
+          <div className="flex gap-2">
             <Input
-              id="prof-pin"
               mono
-              type="password"
-              value={pin}
-              onChange={(e) => setPin(e.target.value)}
-              placeholder="Leave blank for no PIN"
+              value={tvCode}
+              onChange={(e) => setTvCode(e.target.value.toUpperCase())}
+              placeholder="ABCD"
+              maxLength={8}
+              className="uppercase tracking-[0.25em]"
             />
-          </div>
-          <div className="flex items-center justify-between">
-            <span className="text-xs text-white/75">Kids Mode</span>
-            <AmoledSwitch
-              checked={isKids}
-              onCheckedChange={setIsKids}
-              ariaLabel="Kids Mode"
-            />
-          </div>
-          <div className="flex justify-end gap-2 pt-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setCreateOpen(false)}
-            >
-              Cancel
-            </Button>
             <Button
               variant="accent"
-              accentBg={accent}
               size="sm"
-              data-testid="profile-save-btn"
-              disabled={!name.trim() || createProfile.isPending}
-              onClick={() => createProfile.mutate()}
+              disabled={!tvCode.trim() || authorizeTv.isPending}
+              onClick={() => authorizeTv.mutate()}
             >
-              Create Profile
+              Authorize
             </Button>
           </div>
-        </div>
-      </AmoledDialog>
+        </Surface>
 
-      {/* PIN ENTRY DIALOG */}
-      <AmoledDialog
-        open={!!pinTarget}
-        onOpenChange={(open) => {
-          if (!open) setPinTarget(null);
-        }}
-        title={`Unlock ${pinTarget?.name ?? "Profile"}`}
-        description="Enter this profile's PIN to switch."
-      >
-        <div className="space-y-4">
-          <Input
-            mono
-            type="password"
-            value={pinInput}
-            onChange={(e) => setPinInput(e.target.value)}
-            placeholder="PIN"
+        {createOpen && (
+          <CreateProfileDialog onClose={() => setCreateOpen(false)} />
+        )}
+
+        {pinTarget && (
+          <UnlockProfileDialog
+            profile={pinTarget}
+            isPending={selectProfile.isPending}
+            onClose={() => setPinTarget(null)}
+            onUnlock={(pinCode) =>
+              selectProfile.mutate({ profileId: pinTarget.id, pinCode })
+            }
           />
-          <div className="flex justify-end gap-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setPinTarget(null)}
-            >
-              Cancel
-            </Button>
-            <Button
-              variant="accent"
-              accentBg={accent}
-              size="sm"
-              disabled={!pinInput.trim() || selectProfile.isPending}
-              onClick={() => {
-                if (pinTarget) {
-                  selectProfile.mutate({
-                    profileId: pinTarget.id,
-                    pinCode: pinInput.trim(),
-                  });
-                }
-              }}
-            >
-              Unlock
-            </Button>
-          </div>
-        </div>
-      </AmoledDialog>
-    </div>
+        )}
+      </div>
+    </TooltipProvider>
   );
 }

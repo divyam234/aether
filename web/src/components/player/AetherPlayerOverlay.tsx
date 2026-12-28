@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useStore } from "@tanstack/react-store";
 import { Video, VideoPlayer } from "@videojs/react/video";
@@ -8,11 +15,8 @@ import {
   ArrowRotateLeft,
   ArrowRotateRight,
   ArrowsExpand,
-  FileText,
   PauseFill,
-  Persons,
   PlayFill,
-  Sliders,
   Volume,
   VolumeOff,
 } from "@gravity-ui/icons";
@@ -22,27 +26,28 @@ import {
   extractErrorMessage,
   withStreamAuth,
   type MediaSegment,
-  type StreamSource,
   type WatchPartyState,
 } from "@/api/client";
-import { appStore, closePlayer, switchPlayerStream } from "@/state/store";
+import { cn } from "@/lib/cn";
+import {
+  appStore,
+  closePlayer,
+  subscribeWatchParty,
+  switchPlayerStream,
+  type PlayerLaunchState,
+} from "@/state/store";
+import {
+  AmoledTooltip,
+  Badge,
+  Button,
+  Surface,
+  TooltipProvider,
+} from "@/components/ui/primitives";
+import { PlayerPopovers, type PlayerPopoverKind } from "./PlayerPopovers";
+import { PlayerStatsOverlay } from "./PlayerStatsOverlay";
+import { PlayerTimeline } from "./PlayerTimeline";
 
-function formatClock(sec: number): string {
-  const safe = Math.max(0, Math.floor(sec));
-  const h = Math.floor(safe / 3600);
-  const m = Math.floor((safe % 3600) / 60);
-  const s = safe % 60;
-  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
-}
-
-function formatBitrate(bps?: number): string {
-  if (!bps || bps <= 0) return "—";
-  return `${(bps / 1_000_000).toFixed(1)} Mbps`;
-}
-
-export function AetherPlayerOverlay() {
-  const player = useStore(appStore, (s) => s.player);
-  const accent = useStore(appStore, (s) => s.accent);
+function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
   const subtitleSettings = useStore(appStore, (s) => s.subtitleSettings);
   const activeProfile = useStore(appStore, (s) => s.activeProfile);
   const queryClient = useQueryClient();
@@ -58,18 +63,23 @@ export function AetherPlayerOverlay() {
   const [duration, setDuration] = useState(0);
   const [speed, setSpeed] = useState(1);
   const [showHud, setShowHud] = useState(true);
-  const [popover, setPopover] = useState<
-    "audio" | "stream" | "speed" | "party" | null
-  >(null);
+  const [popover, setPopover] = useState<PlayerPopoverKind>(null);
   const [showStats, setShowStats] = useState(false);
-  const [selectedSubUrl, setSelectedSubUrl] = useState<string>("");
+  const [selectedSubUrl, setSelectedSubUrl] = useState("");
   const [partyState, setPartyState] = useState<WatchPartyState | null>(null);
   const [joinCode, setJoinCode] = useState("");
 
+  useEffect(() => {
+    return () => {
+      if (hideHudTimer.current !== null) {
+        window.clearTimeout(hideHudTimer.current);
+      }
+    };
+  }, []);
+
   const { data: segmentsRes } = useQuery({
-    queryKey: ["segments", player?.media.id, player?.episode?.id],
+    queryKey: ["segments", player.media.id, player.episode?.id],
     queryFn: async () => {
-      if (!player) return [];
       const { data } = await api.GET("/media/{mediaId}/segments", {
         params: {
           path: { mediaId: player.media.id },
@@ -78,13 +88,11 @@ export function AetherPlayerOverlay() {
       });
       return data?.items ?? [];
     },
-    enabled: !!player,
   });
 
   const { data: playbackInfo } = useQuery({
-    queryKey: ["playback-info", player?.media.id, player?.episode?.id],
+    queryKey: ["playback-info", player.media.id, player.episode?.id],
     queryFn: async () => {
-      if (!player) return null;
       const { data } = await api.POST("/media/{mediaId}/playback-info", {
         params: { path: { mediaId: player.media.id } },
         body: {
@@ -96,7 +104,6 @@ export function AetherPlayerOverlay() {
       });
       return data ?? null;
     },
-    enabled: !!player,
   });
 
   const segments: MediaSegment[] = useMemo(
@@ -111,16 +118,11 @@ export function AetherPlayerOverlay() {
     (/ass|ssa/i.test(selectedSubTrack?.codec ?? "") ||
       /\.(ass|ssa)(\?|$)/i.test(selectedSubUrl));
 
-  // Reset auto-skipped tracker when switching media or episode
-  useEffect(() => {
-    autoSkippedRef.current.clear();
-  }, [player?.media.id, player?.episode?.id]);
-
   // Dynamically mount JASSUB for ASS/SSA anime subtitle rendering
   useEffect(() => {
-    if (!player || !isAssSub || !selectedSubUrl) return;
+    if (!isAssSub || !selectedSubUrl) return undefined;
     const videoEl = videoRef.current;
-    if (!videoEl) return;
+    if (!videoEl) return undefined;
 
     let cancelled = false;
     let instance: { destroy: () => void } | null = null;
@@ -145,22 +147,15 @@ export function AetherPlayerOverlay() {
         instance.destroy();
       }
     };
-  }, [player, isAssSub, selectedSubUrl]);
+  }, [isAssSub, selectedSubUrl]);
 
   const activePartyCode = partyState?.code ?? null;
 
-  // Listen for Watch Party SSE sync events
+  // Listen for typed Watch Party pub-sub events
   useEffect(() => {
-    if (!activePartyCode) return;
-    const partyCode = activePartyCode;
-
-    const onWatchParty = (ev: Event) => {
-      const detail = (
-        ev as CustomEvent<{ type: string; payload: Record<string, unknown> }>
-      ).detail;
-      if (!detail || !detail.payload) return;
-      const code = detail.payload.code;
-      if (code !== partyCode) return;
+    if (!activePartyCode) return undefined;
+    return subscribeWatchParty((detail) => {
+      if (detail.payload.code !== activePartyCode) return;
 
       if (detail.type === "watch_party.closed") {
         setPartyState(null);
@@ -193,15 +188,12 @@ export function AetherPlayerOverlay() {
       } else if (!next.isPlaying && !v.paused) {
         v.pause();
       }
-    };
-
-    window.addEventListener("aether:watch_party", onWatchParty);
-    return () => window.removeEventListener("aether:watch_party", onWatchParty);
+    });
   }, [activePartyCode]);
 
   const syncProgress = useCallback(
     async (pos: number, dur: number, completed = false) => {
-      if (!player || dur <= 0) return;
+      if (dur <= 0) return;
       await api.PUT("/playback/progress", {
         body: {
           mediaItemId: player.media.id,
@@ -212,14 +204,13 @@ export function AetherPlayerOverlay() {
         },
       });
       void queryClient.invalidateQueries({ queryKey: ["home"] });
-      void queryClient.invalidateQueries({ queryKey: ["continue-watching"] });
+      void queryClient.invalidateQueries({ queryKey: ["playback"] });
     },
-    [player, queryClient],
+    [player.media.id, player.episode?.id, queryClient],
   );
 
   // Heartbeat progress every 10s
   useEffect(() => {
-    if (!player) return;
     const id = window.setInterval(() => {
       const v = videoRef.current;
       if (v && !v.paused && v.duration > 0) {
@@ -231,16 +222,26 @@ export function AetherPlayerOverlay() {
       }
     }, 10_000);
     return () => window.clearInterval(id);
-  }, [player, syncProgress]);
+  }, [syncProgress]);
 
-  // Escape & keyboard shortcuts
+  // Escape & keyboard shortcuts (respect inputs & open popovers)
   useEffect(() => {
-    if (!player) return;
     const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isFormEl =
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable);
+
       if (e.key === "Escape") {
+        if (popover !== null) return;
         const v = videoRef.current;
         if (v && v.duration > 0) void syncProgress(v.currentTime, v.duration);
         closePlayer();
+      } else if (isFormEl) {
+        return;
       } else if (e.key === " ") {
         e.preventDefault();
         const v = videoRef.current;
@@ -258,19 +259,20 @@ export function AetherPlayerOverlay() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [player, syncProgress]);
+  }, [popover, syncProgress]);
 
   const bumpHud = useCallback(() => {
     setShowHud(true);
-    if (hideHudTimer.current) window.clearTimeout(hideHudTimer.current);
+    if (hideHudTimer.current !== null) {
+      window.clearTimeout(hideHudTimer.current);
+    }
     hideHudTimer.current = window.setTimeout(() => {
-      if (!paused) setShowHud(false);
+      if (!paused && popover === null) setShowHud(false);
     }, 3500);
-  }, [paused]);
+  }, [paused, popover]);
 
   // Auto-skip intro/credits when enabled in active profile preferences
   useEffect(() => {
-    if (!player) return;
     const seg = segments.find(
       (s) =>
         (s.kind === "intro" || s.kind === "credits") &&
@@ -291,14 +293,11 @@ export function AetherPlayerOverlay() {
     setCurrentTime(seg.endSeconds);
     toast(seg.kind === "intro" ? "Auto-skipped intro" : "Auto-skipped credits");
   }, [
-    player,
     segments,
     currentTime,
     activeProfile?.preferences?.autoSkipIntro,
     activeProfile?.preferences?.autoSkipCredits,
   ]);
-
-  if (!player) return null;
 
   const streamUrl = withStreamAuth(player.stream.url);
   const isHLS =
@@ -313,6 +312,8 @@ export function AetherPlayerOverlay() {
       currentTime >= seg.startSeconds &&
       currentTime < seg.endSeconds - 1,
   );
+
+  const hudVisible = showHud || paused || popover !== null;
 
   const handleClose = () => {
     const v = videoRef.current;
@@ -394,13 +395,22 @@ export function AetherPlayerOverlay() {
     toast.success(`Joined Watch Party ${data.code}`);
   };
 
+  const handleLeaveParty = async () => {
+    if (!partyState) return;
+    await api.DELETE("/watch-party/{code}/leave", {
+      params: { path: { code: partyState.code } },
+    });
+    setPartyState(null);
+    setPopover(null);
+  };
+
   const mediaProps = {
     ref: videoRef,
     src: streamUrl,
     autoPlay: true,
     playsInline: true,
     crossOrigin: "anonymous" as const,
-    className: "w-full h-full object-contain bg-black",
+    className: "w-full h-full object-contain bg-canvas",
     onLoadedMetadata: (e: React.SyntheticEvent<HTMLVideoElement>) => {
       const el = e.currentTarget;
       setDuration(el.duration || 0);
@@ -415,449 +425,278 @@ export function AetherPlayerOverlay() {
     onPause: () => setPaused(true),
   };
 
+  const cueStyle = {
+    "--cue-font-size": `${subtitleSettings.size}px`,
+    "--cue-bg": `oklch(0 0 0 / ${(subtitleSettings.bgOpacity / 100).toFixed(2)})`,
+  } as CSSProperties;
+
   return (
-    <div
-      ref={containerRef}
-      data-testid="aether-player-overlay"
-      className="fixed inset-0 z-50 bg-black text-white flex flex-col justify-between overflow-hidden select-none"
-      onMouseMove={bumpHud}
-    >
-      {/* Scoped WebVTT subtitle styling from subtitleSettings */}
-      <style>{`[data-testid="aether-player-overlay"] video::cue { font-size: ${subtitleSettings.size}px; background-color: rgba(0, 0, 0, ${(subtitleSettings.bgOpacity / 100).toFixed(2)}); color: #ffffff; }`}</style>
-
-      {/* Video.js 10 Player Surface */}
+    <TooltipProvider delay={450} closeDelay={0} timeout={350}>
       <div
-        onClick={() => setShowHud((h) => !h)}
-        className="absolute inset-0 flex items-center justify-center bg-black cursor-pointer"
+        ref={containerRef}
+        data-testid="aether-player-overlay"
+        style={cueStyle}
+        className="aether-player-overlay fixed inset-0 z-50 bg-canvas text-ink flex flex-col justify-between overflow-hidden select-none"
+        onMouseMove={bumpHud}
       >
-        <VideoPlayer>
-          {isHLS ? (
-            <HlsJsVideo {...mediaProps}>
-              {selectedSubUrl && !isAssSub && (
-                <track
-                  kind="subtitles"
-                  src={withStreamAuth(selectedSubUrl)}
-                  default
-                  label="Subtitle"
-                />
-              )}
-            </HlsJsVideo>
-          ) : (
-            <Video {...mediaProps}>
-              {selectedSubUrl && !isAssSub && (
-                <track
-                  kind="subtitles"
-                  src={withStreamAuth(selectedSubUrl)}
-                  default
-                  label="Subtitle"
-                />
-              )}
-            </Video>
-          )}
-        </VideoPlayer>
-      </div>
-
-      {/* Live Stats for Nerds Overlay */}
-      {showStats && (
-        <div className="absolute top-20 left-6 z-30 p-4 rounded-2xl bg-black/85 backdrop-blur-2xl border border-white/[0.14] font-mono text-[11px] space-y-1.5 text-emerald-300 shadow-2xl">
-          <div className="text-white/50 text-[10px] uppercase tracking-wider mb-1">
-            AETHER TELEMETRY · STATS FOR NERDS
-          </div>
-          <div>
-            Stream: {player.stream.title} ({player.stream.providerName})
-          </div>
-          <div>
-            Video: {player.stream.resolution || "—"} ·{" "}
-            {player.stream.videoCodec || "—"} ·{" "}
-            {player.stream.hdrFormat || "SDR"}
-          </div>
-          <div>
-            Audio: {player.stream.audioCodec || "—"} · Mode:{" "}
-            {player.stream.playbackMode}
-          </div>
-          <div>
-            Bitrate: {formatBitrate(player.stream.bitrate)} · Container:{" "}
-            {player.stream.container || "—"}
-          </div>
-          <div>
-            Position: {formatClock(currentTime)} / {formatClock(duration)} ·
-            Rate: {speed}x
-          </div>
-        </div>
-      )}
-
-      {/* Skip Intro / Credits Pill */}
-      {activeSkipSegment && (
-        <button
-          type="button"
-          onClick={() => handleSeek(activeSkipSegment.endSeconds)}
-          style={{ backgroundColor: accent }}
-          className="absolute bottom-36 right-8 z-30 px-5 py-2.5 rounded-full text-black font-bold text-xs shadow-2xl hover:scale-105 transition-transform cursor-pointer"
+        {/* Video.js 10 Player Surface */}
+        <div
+          onClick={() => setShowHud((h) => !h)}
+          className="absolute inset-0 flex items-center justify-center bg-canvas cursor-pointer"
         >
-          Skip{" "}
-          {activeSkipSegment.kind === "intro"
-            ? "Intro"
-            : activeSkipSegment.kind === "recap"
-              ? "Recap"
-              : "Credits"}{" "}
-          →
-        </button>
-      )}
-
-      {/* Top Glass HUD */}
-      <div
-        className={`relative z-30 p-5 sm:p-7 flex items-center justify-between gap-3 bg-gradient-to-b from-black/90 to-transparent transition-opacity duration-300 ${
-          showHud ? "opacity-100" : "opacity-0 pointer-events-none"
-        }`}
-      >
-        <div className="flex items-center gap-3 min-w-0">
-          <button
-            type="button"
-            onClick={handleClose}
-            aria-label="Close player"
-            className="p-2.5 rounded-full bg-[#0E0E11]/85 backdrop-blur-2xl border border-white/[0.14] hover:border-white/40 cursor-pointer"
-          >
-            <ArrowLeft className="w-4 h-4" />
-          </button>
-          <div className="min-w-0">
-            <div className="text-sm sm:text-base font-bold truncate">
-              {player.media.title}
-            </div>
-            <div className="font-mono text-[10px] text-white/60 truncate">
-              {player.episode
-                ? `S${player.episode.seasonNumber} · E${player.episode.episodeNumber} — ${player.episode.title}`
-                : `${player.media.releaseYear ?? ""}`}{" "}
-              · {player.stream.providerName}
-            </div>
-          </div>
-        </div>
-        <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => setShowStats((s) => !s)}
-            className={`px-3 py-1.5 rounded-full font-mono text-[10px] border transition-all cursor-pointer ${
-              showStats
-                ? "bg-emerald-500/20 border-emerald-400 text-emerald-300"
-                : "bg-[#0E0E11]/85 border-white/[0.14] text-white/75 hover:border-white/35"
-            }`}
-          >
-            Stats for Nerds
-          </button>
-          {player.stream.resolution && (
-            <span className="hidden sm:inline px-3 py-1.5 rounded-full bg-[#0E0E11]/85 border border-white/[0.14] font-mono text-[10px] text-amber-300">
-              {player.stream.resolution}
-              {player.stream.hdrFormat ? ` · ${player.stream.hdrFormat}` : ""}
-            </span>
-          )}
-        </div>
-      </div>
-
-      {/* Bottom Silky Glass HUD */}
-      <div
-        className={`relative z-30 px-5 sm:px-8 pb-6 pt-10 bg-gradient-to-t from-black via-black/80 to-transparent transition-opacity duration-300 ${
-          showHud ? "opacity-100" : "opacity-0 pointer-events-none"
-        }`}
-      >
-        <div className="max-w-5xl mx-auto p-4 rounded-3xl bg-[#0E0E11]/80 backdrop-blur-2xl border border-white/[0.12] border-t-white/[0.2] space-y-3 shadow-2xl">
-          {/* Chapter-Marked Timeline Scrubber */}
-          <div className="flex items-center gap-3">
-            <span className="font-mono text-[11px] text-white/70 w-16">
-              {formatClock(currentTime)}
-            </span>
-            <div className="relative flex-1 flex items-center">
-              <input
-                type="range"
-                min={0}
-                max={duration || 100}
-                step={0.5}
-                value={currentTime}
-                onChange={(e) => handleSeek(Number(e.target.value))}
-                style={{ accentColor: accent }}
-                aria-label="Seek timeline"
-                className="w-full cursor-pointer"
-              />
-              {duration > 0 &&
-                segments.map((seg) => (
-                  <span
-                    key={seg.id}
-                    style={{
-                      left: `${Math.min(100, (seg.startSeconds / duration) * 100)}%`,
-                    }}
-                    title={seg.title || seg.kind}
-                    className="absolute w-1 h-2.5 bg-white/50 rounded-full pointer-events-none"
+          <VideoPlayer>
+            {isHLS ? (
+              <HlsJsVideo {...mediaProps}>
+                {selectedSubUrl && !isAssSub && (
+                  <track
+                    kind="subtitles"
+                    src={withStreamAuth(selectedSubUrl)}
+                    default
+                    label="Subtitle"
                   />
-                ))}
+                )}
+              </HlsJsVideo>
+            ) : (
+              <Video {...mediaProps}>
+                {selectedSubUrl && !isAssSub && (
+                  <track
+                    kind="subtitles"
+                    src={withStreamAuth(selectedSubUrl)}
+                    default
+                    label="Subtitle"
+                  />
+                )}
+              </Video>
+            )}
+          </VideoPlayer>
+        </div>
+
+        {/* Live Stats for Nerds Overlay */}
+        {showStats && (
+          <PlayerStatsOverlay
+            stream={player.stream}
+            currentTime={currentTime}
+            duration={duration}
+            speed={speed}
+          />
+        )}
+
+        {/* Skip Intro / Credits Pill */}
+        {activeSkipSegment && (
+          <Button
+            variant="accent"
+            size="md"
+            onClick={() => handleSeek(activeSkipSegment.endSeconds)}
+            className="aether-player-chip absolute bottom-36 right-8 z-30 shadow-elevated"
+          >
+            Skip{" "}
+            {activeSkipSegment.kind === "intro"
+              ? "Intro"
+              : activeSkipSegment.kind === "recap"
+                ? "Recap"
+                : "Credits"}{" "}
+            →
+          </Button>
+        )}
+
+        {/* Top Glass HUD */}
+        <div
+          data-hidden={!hudVisible ? "true" : undefined}
+          className="aether-player-hud aether-player-hud-top relative z-30 p-5 sm:p-7 flex items-center justify-between gap-3 bg-gradient-to-b from-canvas/90 to-transparent"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <AmoledTooltip
+              content="Close (Esc)"
+              side="bottom"
+              container={containerRef}
+            >
+              <Button
+                variant="iconGlass"
+                size="iconLg"
+                onClick={handleClose}
+                aria-label="Close player"
+              >
+                <ArrowLeft className="w-4 h-4" />
+              </Button>
+            </AmoledTooltip>
+            <div className="min-w-0">
+              <div className="text-sm sm:text-base font-bold truncate">
+                {player.media.title}
+              </div>
+              <div className="font-mono tabular-nums text-[10px] text-ink-muted truncate">
+                {player.episode
+                  ? `S${player.episode.seasonNumber} · E${player.episode.episodeNumber} — ${player.episode.title}`
+                  : `${player.media.releaseYear ?? ""}`}{" "}
+                · {player.stream.providerName}
+              </div>
             </div>
-            <span className="font-mono text-[11px] text-white/50 w-16 text-right">
-              {formatClock(duration)}
-            </span>
           </div>
-
-          {/* Playback Controls + Popovers */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => handleSeek(currentTime - 10)}
-                className="p-2 rounded-full hover:bg-white/10 text-white/80 cursor-pointer"
-                title="-10s"
-              >
-                <ArrowRotateLeft className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={handleTogglePlay}
-                style={{ backgroundColor: accent }}
-                aria-label={paused ? "Play" : "Pause"}
-                className="w-10 h-10 rounded-full text-black flex items-center justify-center hover:scale-105 transition-transform cursor-pointer"
-              >
-                {paused ? (
-                  <PlayFill className="w-4 h-4 ml-0.5" />
-                ) : (
-                  <PauseFill className="w-4 h-4" />
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSeek(currentTime + 10)}
-                className="p-2 rounded-full hover:bg-white/10 text-white/80 cursor-pointer"
-                title="+10s"
-              >
-                <ArrowRotateRight className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const v = videoRef.current;
-                  if (v) {
-                    v.muted = !v.muted;
-                    setMuted(v.muted);
-                  }
-                }}
-                className="p-2 rounded-full hover:bg-white/10 text-white/75 cursor-pointer"
-                aria-label={muted ? "Unmute" : "Mute"}
-              >
-                {muted ? (
-                  <VolumeOff className="w-4 h-4" />
-                ) : (
-                  <Volume className="w-4 h-4" />
-                )}
-              </button>
-            </div>
-
-            <div className="flex items-center gap-2 relative">
-              <button
-                type="button"
-                onClick={() => setPopover(popover === "party" ? null : "party")}
-                className={`px-2.5 py-1.5 rounded-xl font-mono text-[11px] flex items-center gap-1.5 cursor-pointer ${
-                  partyState
-                    ? "bg-emerald-500/20 border border-emerald-400/40 text-emerald-300"
-                    : "bg-white/[0.08] hover:bg-white/15"
-                }`}
-              >
-                <Persons className="w-3.5 h-3.5" />{" "}
-                {partyState ? partyState.code : "Party"}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setPopover(popover === "speed" ? null : "speed")}
-                className="px-2.5 py-1.5 rounded-xl bg-white/[0.08] hover:bg-white/15 font-mono text-[11px] cursor-pointer"
-              >
-                {speed.toFixed(2).replace(/\.00$/, ".0")}x
-              </button>
-
-              <button
-                type="button"
-                onClick={() =>
-                  setPopover(popover === "stream" ? null : "stream")
-                }
-                className="px-3 py-1.5 rounded-xl bg-white/[0.08] hover:bg-white/15 font-mono text-[11px] flex items-center gap-1.5 cursor-pointer"
-              >
-                <Sliders className="w-3.5 h-3.5" />{" "}
-                {player.stream.resolution || "Stream"}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setPopover(popover === "audio" ? null : "audio")}
-                className="p-2 rounded-xl bg-white/[0.08] hover:bg-white/15 cursor-pointer"
-                title="Subtitles"
-              >
-                <FileText className="w-4 h-4" />
-              </button>
-
-              <button
-                type="button"
-                onClick={handleFullscreen}
-                className="p-2 rounded-xl bg-white/[0.08] hover:bg-white/15 cursor-pointer"
-                title="Fullscreen"
-              >
-                <ArrowsExpand className="w-4 h-4" />
-              </button>
-
-              {/* Popover: Subtitles */}
-              {popover === "audio" && (
-                <div className="absolute bottom-14 right-0 w-64 p-4 rounded-2xl bg-[#09090B]/95 backdrop-blur-2xl border border-white/[0.15] space-y-2 shadow-2xl">
-                  <div className="font-mono text-[10px] uppercase text-white/45">
-                    Subtitles
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedSubUrl("");
-                      setPopover(null);
-                    }}
-                    className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs cursor-pointer ${
-                      !selectedSubUrl
-                        ? "bg-white text-black font-semibold"
-                        : "text-white/75 hover:bg-white/10"
-                    }`}
-                  >
-                    Off
-                  </button>
-                  {subtitleTracks.map((sub) => (
-                    <button
-                      key={sub.index}
-                      type="button"
-                      onClick={() => {
-                        setSelectedSubUrl(sub.url || "");
-                        setPopover(null);
-                      }}
-                      className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs cursor-pointer ${
-                        selectedSubUrl === sub.url
-                          ? "bg-white text-black font-semibold"
-                          : "text-white/75 hover:bg-white/10"
-                      }`}
-                    >
-                      {sub.title || sub.language || `Track ${sub.index}`} (
-                      {sub.codec})
-                    </button>
-                  ))}
-                  <div className="font-mono text-[10px] text-white/40 pt-1">
-                    Font: {subtitleSettings.size}px · BG:{" "}
-                    {subtitleSettings.bgOpacity}%
-                  </div>
-                </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <Button
+              variant="glass"
+              size="none"
+              onClick={() => setShowStats((s) => !s)}
+              className={cn(
+                "px-3 py-1.5 font-mono text-[10px] font-medium",
+                showStats
+                  ? "bg-success-soft border-success-border text-success"
+                  : "text-ink-secondary",
               )}
-
-              {/* Popover: Stream Switcher */}
-              {popover === "stream" && (
-                <div className="absolute bottom-14 right-0 w-72 p-4 rounded-2xl bg-[#09090B]/95 backdrop-blur-2xl border border-white/[0.15] space-y-2 shadow-2xl max-h-72 overflow-y-auto">
-                  <div className="font-mono text-[10px] uppercase text-white/45">
-                    Switch Stream Source
-                  </div>
-                  {player.allStreams.map((st: StreamSource) => (
-                    <button
-                      key={st.id}
-                      type="button"
-                      onClick={() => {
-                        switchPlayerStream(st);
-                        setPopover(null);
-                      }}
-                      className={`w-full text-left p-2.5 rounded-xl border text-xs cursor-pointer ${
-                        player.stream.id === st.id
-                          ? "bg-white/10 border-white"
-                          : "bg-black border-white/10 hover:border-white/30"
-                      }`}
-                    >
-                      <div className="font-semibold truncate">{st.title}</div>
-                      <div className="font-mono text-[10px] text-white/55">
-                        {st.resolution || "Auto"} · {formatBitrate(st.bitrate)}{" "}
-                        · {st.videoCodec || st.playbackMode}
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              {/* Popover: Playback Speed */}
-              {popover === "speed" && (
-                <div className="absolute bottom-14 right-0 w-36 p-2 rounded-2xl bg-[#09090B]/95 backdrop-blur-2xl border border-white/[0.15] space-y-1 shadow-2xl">
-                  {[0.75, 1, 1.25, 1.5, 2].map((sp) => (
-                    <button
-                      key={sp}
-                      type="button"
-                      onClick={() => {
-                        setSpeed(sp);
-                        if (videoRef.current)
-                          videoRef.current.playbackRate = sp;
-                        setPopover(null);
-                      }}
-                      className={`w-full text-left px-3 py-1.5 rounded-lg font-mono text-xs cursor-pointer ${
-                        speed === sp
-                          ? "bg-white text-black font-bold"
-                          : "text-white/75 hover:bg-white/10"
-                      }`}
-                    >
-                      {sp.toFixed(2).replace(/\.00$/, ".0")}x
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              {/* Popover: Watch Party */}
-              {popover === "party" && (
-                <div className="absolute bottom-14 right-0 w-72 p-4 rounded-2xl bg-[#09090B]/95 backdrop-blur-2xl border border-white/[0.15] space-y-3 shadow-2xl">
-                  <div className="font-mono text-[10px] uppercase text-white/45">
-                    Watch Party Sync
-                  </div>
-                  {partyState ? (
-                    <div className="space-y-2 text-xs">
-                      <div className="font-mono text-emerald-400 font-bold">
-                        Room Code: {partyState.code}
-                      </div>
-                      <div className="text-white/55">
-                        {partyState.participants.length} participant(s)
-                        connected
-                      </div>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          await api.DELETE("/watch-party/{code}/leave", {
-                            params: { path: { code: partyState.code } },
-                          });
-                          setPartyState(null);
-                          setPopover(null);
-                        }}
-                        className="w-full py-1.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs font-semibold cursor-pointer"
-                      >
-                        Leave Party
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="space-y-2">
-                      <button
-                        type="button"
-                        onClick={handleCreateParty}
-                        style={{ backgroundColor: accent }}
-                        className="w-full py-2 rounded-xl text-black font-bold text-xs cursor-pointer"
-                      >
-                        Start Watch Party
-                      </button>
-                      <div className="flex gap-1.5">
-                        <input
-                          value={joinCode}
-                          onChange={(e) => setJoinCode(e.target.value)}
-                          placeholder="Room code"
-                          className="flex-1 bg-black border border-white/[0.14] rounded-xl px-2.5 py-1.5 font-mono text-xs text-white uppercase"
-                        />
-                        <button
-                          type="button"
-                          onClick={handleJoinParty}
-                          className="px-3 py-1.5 rounded-xl bg-white/15 text-xs font-semibold cursor-pointer"
-                        >
-                          Join
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
+            >
+              Stats for Nerds
+            </Button>
+            {player.stream.resolution && (
+              <Badge
+                tone="neutral"
+                shape="pill"
+                mono
+                className="hidden sm:inline-flex px-3 py-1.5 bg-surface-elevated/85 border-line-strong text-warning"
+              >
+                {player.stream.resolution}
+                {player.stream.hdrFormat ? ` · ${player.stream.hdrFormat}` : ""}
+              </Badge>
+            )}
           </div>
         </div>
+
+        {/* Bottom Silky Glass HUD */}
+        <div
+          data-hidden={!hudVisible ? "true" : undefined}
+          className="aether-player-hud aether-player-hud-bottom relative z-30 px-5 sm:px-8 pb-6 pt-10 bg-gradient-to-t from-canvas via-canvas/80 to-transparent"
+        >
+          <Surface
+            variant="glass"
+            radius="3xl"
+            padding="none"
+            className="max-w-5xl mx-auto p-4 space-y-3"
+          >
+            <PlayerTimeline
+              currentTime={currentTime}
+              duration={duration}
+              segments={segments}
+              onSeek={handleSeek}
+            />
+
+            {/* Playback Controls + Base UI Popovers */}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <AmoledTooltip content="Back 10s" container={containerRef}>
+                  <Button
+                    variant="iconGhost"
+                    size="icon"
+                    onClick={() => handleSeek(currentTime - 10)}
+                    aria-label="Seek back 10 seconds"
+                  >
+                    <ArrowRotateLeft className="w-4 h-4" />
+                  </Button>
+                </AmoledTooltip>
+                <AmoledTooltip
+                  content={paused ? "Play (Space)" : "Pause (Space)"}
+                  container={containerRef}
+                >
+                  <Button
+                    variant="accent"
+                    size="none"
+                    onClick={handleTogglePlay}
+                    aria-label={paused ? "Play" : "Pause"}
+                    className="w-10 h-10 rounded-full"
+                  >
+                    {paused ? (
+                      <PlayFill className="w-4 h-4 ml-0.5" />
+                    ) : (
+                      <PauseFill className="w-4 h-4" />
+                    )}
+                  </Button>
+                </AmoledTooltip>
+                <AmoledTooltip content="Forward 10s" container={containerRef}>
+                  <Button
+                    variant="iconGhost"
+                    size="icon"
+                    onClick={() => handleSeek(currentTime + 10)}
+                    aria-label="Seek forward 10 seconds"
+                  >
+                    <ArrowRotateRight className="w-4 h-4" />
+                  </Button>
+                </AmoledTooltip>
+                <AmoledTooltip
+                  content={muted ? "Unmute" : "Mute"}
+                  container={containerRef}
+                >
+                  <Button
+                    variant="iconGhost"
+                    size="icon"
+                    onClick={() => {
+                      const v = videoRef.current;
+                      if (v) {
+                        v.muted = !v.muted;
+                        setMuted(v.muted);
+                      }
+                    }}
+                    aria-label={muted ? "Unmute" : "Mute"}
+                  >
+                    {muted ? (
+                      <VolumeOff className="w-4 h-4" />
+                    ) : (
+                      <Volume className="w-4 h-4" />
+                    )}
+                  </Button>
+                </AmoledTooltip>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <PlayerPopovers
+                  containerRef={containerRef}
+                  popover={popover}
+                  setPopover={setPopover}
+                  partyState={partyState}
+                  joinCode={joinCode}
+                  setJoinCode={setJoinCode}
+                  onCreateParty={() => void handleCreateParty()}
+                  onJoinParty={() => void handleJoinParty()}
+                  onLeaveParty={() => void handleLeaveParty()}
+                  speed={speed}
+                  onChangeSpeed={(nextSpeed) => {
+                    setSpeed(nextSpeed);
+                    if (videoRef.current) {
+                      videoRef.current.playbackRate = nextSpeed;
+                    }
+                  }}
+                  activeStream={player.stream}
+                  allStreams={player.allStreams}
+                  onSwitchStream={switchPlayerStream}
+                  subtitleTracks={subtitleTracks}
+                  selectedSubUrl={selectedSubUrl}
+                  onSelectSubtitle={setSelectedSubUrl}
+                  subtitleSettings={subtitleSettings}
+                />
+
+                <AmoledTooltip content="Fullscreen" container={containerRef}>
+                  <Button
+                    variant="iconSubtle"
+                    size="none"
+                    onClick={handleFullscreen}
+                    aria-label="Toggle fullscreen"
+                    className="p-2"
+                  >
+                    <ArrowsExpand className="w-4 h-4" />
+                  </Button>
+                </AmoledTooltip>
+              </div>
+            </div>
+          </Surface>
+        </div>
       </div>
-    </div>
+    </TooltipProvider>
+  );
+}
+
+export function AetherPlayerOverlay() {
+  const player = useStore(appStore, (s) => s.player);
+  if (!player) return null;
+  return (
+    <ActivePlayerSession
+      key={`${player.media.id}:${player.episode?.id ?? "movie"}`}
+      player={player}
+    />
   );
 }

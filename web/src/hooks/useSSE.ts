@@ -2,7 +2,15 @@ import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useStore } from "@tanstack/react-store";
 import { toast } from "sonner";
-import { appStore, pushServerLog } from "@/state/store";
+import {
+  appStore,
+  appendTelemetryPoint,
+  emitWatchPartyEvent,
+  pushServerLog,
+  setActiveScanMessage,
+  setSseConnected,
+  type WatchPartyEvent,
+} from "@/state/store";
 import type { ServerTelemetry } from "@/api/client";
 
 interface RawSSEEnvelope {
@@ -17,7 +25,7 @@ export function useAetherSSE() {
 
   useEffect(() => {
     if (!accessToken) {
-      appStore.setState((prev) => ({ ...prev, sseConnected: false }));
+      setSseConnected(false);
       return;
     }
 
@@ -25,11 +33,11 @@ export function useAetherSSE() {
     const es = new EventSource(url);
 
     es.onopen = () => {
-      appStore.setState((prev) => ({ ...prev, sseConnected: true }));
+      setSseConnected(true);
     };
 
     es.onerror = () => {
-      appStore.setState((prev) => ({ ...prev, sseConnected: false }));
+      setSseConnected(false);
     };
 
     const onTelemetry = (ev: MessageEvent<string>) => {
@@ -37,19 +45,12 @@ export function useAetherSSE() {
         const envelope = JSON.parse(ev.data) as RawSSEEnvelope;
         const snap = envelope.payload as ServerTelemetry;
         queryClient.setQueryData(["server", "telemetry"], snap);
-        appStore.setState((prev) => ({
-          ...prev,
-          sseConnected: true,
-          telemetryHistory: [
-            ...prev.telemetryHistory.slice(-19),
-            {
-              cpu: Math.round(snap.cpuPercent),
-              mem: Math.round(snap.memoryPercent),
-              streams: snap.activeStreams?.length ?? 0,
-              ts: Date.now(),
-            },
-          ],
-        }));
+        appendTelemetryPoint({
+          cpu: Math.round(snap.cpuPercent),
+          mem: Math.round(snap.memoryPercent),
+          streams: snap.activeStreams?.length ?? 0,
+          ts: Date.now(),
+        });
       } catch {
         // Ignore malformed frame.
       }
@@ -65,7 +66,7 @@ export function useAetherSSE() {
         pushServerLog(
           `Media ready: ${payload.title ?? payload.mediaItemId ?? "item"}`,
         );
-        appStore.setState((prev) => ({ ...prev, activeScanMessage: null }));
+        setActiveScanMessage(null);
         void queryClient.invalidateQueries({ queryKey: ["home"] });
         void queryClient.invalidateQueries({ queryKey: ["media"] });
         void queryClient.invalidateQueries({ queryKey: ["libraries"] });
@@ -86,7 +87,7 @@ export function useAetherSSE() {
           status?: string;
         };
         const msg = payload.message || payload.status || "Scanning library...";
-        appStore.setState((prev) => ({ ...prev, activeScanMessage: msg }));
+        setActiveScanMessage(msg);
         pushServerLog(`Scan: ${msg}`);
       } catch {
         // Ignore malformed frame.
@@ -109,11 +110,10 @@ export function useAetherSSE() {
     const onWatchParty = (ev: MessageEvent<string>) => {
       try {
         const envelope = JSON.parse(ev.data) as RawSSEEnvelope;
-        window.dispatchEvent(
-          new CustomEvent("aether:watch_party", {
-            detail: { type: envelope.type, payload: envelope.payload },
-          }),
-        );
+        emitWatchPartyEvent({
+          type: envelope.type as WatchPartyEvent["type"],
+          payload: (envelope.payload ?? {}) as Record<string, unknown>,
+        });
       } catch {
         // Ignore malformed frame.
       }
@@ -136,7 +136,7 @@ export function useAetherSSE() {
 
     return () => {
       es.close();
-      appStore.setState((prev) => ({ ...prev, sseConnected: false }));
+      setSseConnected(false);
     };
   }, [accessToken, queryClient]);
 }

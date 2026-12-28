@@ -9,18 +9,36 @@ install:
     bun install --cwd spec
     bun install --cwd web
 
-# Regenerate OpenAPI, ogen Go server, sqlc DB layer, and TypeScript client
-gen:
-    mkdir -p gen/openapi gen/oas gen/db
+# Compile TypeSpec contracts to OpenAPI 3.0 YAML
+gen-openapi:
+    mkdir -p gen/openapi
     bun run --cwd spec generate:openapi
+
+# Generate zero-reflection Go HTTP server from OpenAPI via ogen
+gen-oas: gen-openapi
+    mkdir -p gen/oas
     go run github.com/ogen-go/ogen/cmd/ogen --config ogen.yml --target gen/oas --package oas --clean gen/openapi/openapi.yaml
+
+# Generate typed pgx/v5 SQL queries via sqlc
+gen-sqlc:
+    mkdir -p gen/db
     sqlc generate -f db/sqlc.yaml
+
+# Generate TypeScript OpenAPI types for frontend client
+gen-ts: gen-openapi
     bun run --cwd web generate:api
+
+# Regenerate OpenAPI, ogen Go server, sqlc DB layer, and TypeScript client
+gen: gen-openapi gen-oas gen-sqlc gen-ts
     go mod tidy
 
 # Run database migrations
 migrate:
     go run ./cmd/aether migrate up
+
+# Roll back the latest database migration
+migrate-down:
+    go run ./cmd/aether migrate down
 
 # Build Go backend binary
 build-api:

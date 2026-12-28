@@ -20,7 +20,7 @@ CREATE TABLE profiles (
     user_id       UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     name          TEXT NOT NULL,
     avatar_url    TEXT,
-    accent_color  TEXT NOT NULL DEFAULT '#FFFFFF',
+    accent_color  TEXT NOT NULL DEFAULT 'oklch(1 0 0)',
     pin_hash      TEXT,
     is_kids       BOOLEAN NOT NULL DEFAULT FALSE,
     created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),

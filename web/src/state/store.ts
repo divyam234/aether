@@ -7,14 +7,13 @@ import type {
   StreamSource,
   User,
 } from "@/api/client";
+import {
+  ACCENT_PRESETS,
+  DEFAULT_ACCENT,
+  normalizeAccentColor,
+} from "@/styles/color";
 
-export const ACCENT_PRESETS = [
-  { name: "Pure White", hex: "#FFFFFF" },
-  { name: "Ice Cyan", hex: "#38BDF8" },
-  { name: "Amber Gold", hex: "#F59E0B" },
-  { name: "Emerald", hex: "#10B981" },
-  { name: "Crimson", hex: "#F43F5E" },
-] as const;
+export { ACCENT_PRESETS, DEFAULT_ACCENT, normalizeAccentColor };
 
 export interface SubtitleSettings {
   size: number;
@@ -41,6 +40,15 @@ export interface ServerLogEntry {
   id: string;
   time: string;
   message: string;
+}
+
+export interface WatchPartyEvent {
+  type:
+    | "watch_party.state"
+    | "watch_party.joined"
+    | "watch_party.left"
+    | "watch_party.closed";
+  payload: Record<string, unknown>;
 }
 
 export interface AppState {
@@ -111,6 +119,21 @@ function savePersisted(state: AppState) {
   }
 }
 
+function syncDocumentTheme(state: AppState) {
+  if (typeof document === "undefined") return;
+  const root = document.documentElement;
+  root.style.setProperty("--aether-accent", state.accent);
+  root.style.setProperty(
+    "--aether-glow-intensity",
+    String(state.glowIntensity),
+  );
+  root.style.setProperty(
+    "--aether-glow-opacity",
+    String(Math.max(0, Math.min(1, state.glowIntensity / 100))),
+  );
+  root.dataset.tvMode = state.tvMode ? "true" : "false";
+}
+
 const persisted = typeof window !== "undefined" ? loadPersisted() : {};
 
 export const appStore = new Store<AppState>({
@@ -118,7 +141,7 @@ export const appStore = new Store<AppState>({
   refreshToken: persisted.refreshToken ?? null,
   user: persisted.user ?? null,
   activeProfile: persisted.activeProfile ?? null,
-  accent: persisted.accent ?? "#FFFFFF",
+  accent: normalizeAccentColor(persisted.accent),
   glowIntensity: persisted.glowIntensity ?? 75,
   railPinned: persisted.railPinned ?? false,
   tvMode: persisted.tvMode ?? false,
@@ -131,17 +154,12 @@ export const appStore = new Store<AppState>({
   activeScanMessage: null,
 });
 
+// Apply initial theme synchronously before first render and on every state change.
+syncDocumentTheme(appStore.state);
 appStore.subscribe(() => {
   const s = appStore.state;
   savePersisted(s);
-  if (typeof document !== "undefined") {
-    document.documentElement.style.setProperty("--aether-accent", s.accent);
-    document.documentElement.style.setProperty(
-      "--aether-glow-intensity",
-      String(s.glowIntensity),
-    );
-    document.documentElement.dataset.tvMode = s.tvMode ? "true" : "false";
-  }
+  syncDocumentTheme(s);
 });
 
 export function setSession(auth: AuthResponse) {
@@ -151,7 +169,9 @@ export function setSession(auth: AuthResponse) {
     refreshToken: auth.refreshToken,
     user: auth.user,
     activeProfile: auth.activeProfile ?? prev.activeProfile,
-    accent: auth.activeProfile?.accentColor || prev.accent,
+    accent: auth.activeProfile?.accentColor
+      ? normalizeAccentColor(auth.activeProfile.accentColor)
+      : prev.accent,
   }));
 }
 
@@ -167,8 +187,37 @@ export function clearSession() {
   }));
 }
 
-export function setAccent(hex: string) {
-  appStore.setState((prev) => ({ ...prev, accent: hex }));
+export function setUser(user: User) {
+  appStore.setState((prev) => ({ ...prev, user }));
+}
+
+export function setActiveProfile(profile: Profile) {
+  appStore.setState((prev) => ({ ...prev, activeProfile: profile }));
+}
+
+export function setSseConnected(sseConnected: boolean) {
+  appStore.setState((prev) =>
+    prev.sseConnected === sseConnected ? prev : { ...prev, sseConnected },
+  );
+}
+
+export function appendTelemetryPoint(point: TelemetryPoint) {
+  appStore.setState((prev) => ({
+    ...prev,
+    sseConnected: true,
+    telemetryHistory: [...prev.telemetryHistory.slice(-19), point],
+  }));
+}
+
+export function setActiveScanMessage(activeScanMessage: string | null) {
+  appStore.setState((prev) => ({ ...prev, activeScanMessage }));
+}
+
+export function setAccent(accent: string) {
+  appStore.setState((prev) => ({
+    ...prev,
+    accent: normalizeAccentColor(accent),
+  }));
 }
 
 export function setGlowIntensity(val: number) {
@@ -225,4 +274,21 @@ export function pushServerLog(message: string) {
       ...prev.serverLogs,
     ].slice(0, 40),
   }));
+}
+
+// Typed Watch Party pub-sub (replaces untyped window CustomEvent bus)
+type WatchPartyListener = (event: WatchPartyEvent) => void;
+const watchPartyListeners = new Set<WatchPartyListener>();
+
+export function emitWatchPartyEvent(event: WatchPartyEvent) {
+  for (const listener of watchPartyListeners) {
+    listener(event);
+  }
+}
+
+export function subscribeWatchParty(listener: WatchPartyListener): () => void {
+  watchPartyListeners.add(listener);
+  return () => {
+    watchPartyListeners.delete(listener);
+  };
 }

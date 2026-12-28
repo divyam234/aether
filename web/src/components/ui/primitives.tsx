@@ -1,116 +1,243 @@
-import React from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { Avatar } from "@base-ui/react/avatar";
+import { Button as BaseButton } from "@base-ui/react/button";
 import { Dialog } from "@base-ui/react/dialog";
-import { Switch as BaseSwitch } from "@base-ui/react/switch";
+import { Field } from "@base-ui/react/field";
+import { Form as BaseForm } from "@base-ui/react/form";
+import { Input as BaseInput } from "@base-ui/react/input";
+import { Progress } from "@base-ui/react/progress";
+import { Select as BaseSelect } from "@base-ui/react/select";
+import { Separator } from "@base-ui/react/separator";
 import { Slider as BaseSlider } from "@base-ui/react/slider";
-import { Xmark } from "@gravity-ui/icons";
-import { tv, type VariantProps } from "tailwind-variants";
+import { Switch as BaseSwitch } from "@base-ui/react/switch";
+import { Tabs } from "@base-ui/react/tabs";
+import { Tooltip } from "@base-ui/react/tooltip";
+import { Check, ChevronDown, Xmark } from "@gravity-ui/icons";
+import { toast } from "sonner";
+import { cn, type VariantProps } from "@/lib/cn";
+import {
+  avatarVariants,
+  badgeVariants,
+  buttonVariants,
+  dialogVariants,
+  fieldVariants,
+  filterPillVariants,
+  holdButtonVariants,
+  inputVariants,
+  progressVariants,
+  segmentedTabsVariants,
+  selectVariants,
+  separatorVariants,
+  skeletonVariants,
+  sliderVariants,
+  statusPillVariants,
+  surfaceVariants,
+  switchVariants,
+  tooltipVariants,
+} from "./variants";
 
-export const buttonVariants = tv({
-  base: "inline-flex items-center justify-center gap-2 font-semibold transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer disabled:opacity-45 disabled:pointer-events-none select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white",
-  variants: {
-    variant: {
-      accent:
-        "rounded-full text-black font-bold hover:scale-[1.03] shadow-[0_0_24px_rgba(255,255,255,0.18)]",
-      glass:
-        "rounded-full bg-[#0E0E11]/85 backdrop-blur-xl border border-white/[0.14] hover:border-white/35 text-white",
-      surface:
-        "rounded-xl bg-black border border-white/[0.14] hover:border-white/35 text-white/85 hover:text-white",
-      ghost: "rounded-xl text-white/60 hover:text-white hover:bg-white/[0.06]",
-      danger:
-        "rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 hover:bg-rose-500/25",
-      pill: "rounded-full bg-[#09090B] border border-white/[0.1] text-white/65 hover:text-white",
-    },
-    size: {
-      xs: "px-3 py-1 text-[11px]",
-      sm: "px-4 py-2 text-xs",
-      md: "px-5 py-2.5 text-xs",
-      lg: "px-7 py-3 text-xs",
-      icon: "p-2 rounded-full",
-    },
-  },
-  defaultVariants: {
-    variant: "surface",
-    size: "md",
-  },
-});
+export { BaseButton };
 
-export interface ButtonProps
-  extends
-    React.ButtonHTMLAttributes<HTMLButtonElement>,
-    VariantProps<typeof buttonVariants> {
-  accentBg?: string;
-}
+export type ButtonProps = Omit<
+  React.ComponentPropsWithRef<typeof BaseButton>,
+  "className"
+> &
+  VariantProps<typeof buttonVariants> & {
+    className?: string;
+  };
 
 export function Button({
   variant,
   size,
-  accentBg,
+  fullWidth,
   className,
-  style,
   type = "button",
   ...props
 }: ButtonProps) {
   return (
-    <button
+    <BaseButton
       type={type}
-      style={
-        variant === "accent"
-          ? { backgroundColor: accentBg || "var(--aether-accent)", ...style }
-          : style
-      }
-      className={buttonVariants({ variant, size, className })}
+      className={cn(buttonVariants({ variant, size, fullWidth }), className)}
       {...props}
     />
   );
 }
 
-export const surfaceVariants = tv({
-  base: "bg-[#09090B] border border-white/[0.09] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]",
-  variants: {
-    radius: {
-      xl: "rounded-xl",
-      "2xl": "rounded-2xl",
-      "3xl": "rounded-3xl",
-    },
-    padding: {
-      none: "",
-      sm: "p-3.5",
-      md: "p-5",
-      lg: "p-6",
-    },
-  },
-  defaultVariants: {
-    radius: "2xl",
-    padding: "md",
-  },
-});
+export type FilterPillProps = Omit<
+  React.ComponentPropsWithRef<typeof BaseButton>,
+  "className"
+> &
+  VariantProps<typeof filterPillVariants> & {
+    className?: string;
+  };
 
-export const inputVariants = tv({
-  base: "w-full bg-black border border-white/[0.14] focus:border-white/40 rounded-xl px-3.5 py-2 text-xs text-white placeholder:text-white/35 focus:outline-none transition-colors",
-  variants: {
-    mono: {
-      true: "font-mono",
-    },
-  },
-});
-
-export function Input({
-  mono,
+export function FilterPill({
+  active,
+  size,
   className,
+  type = "button",
   ...props
-}: React.InputHTMLAttributes<HTMLInputElement> & { mono?: boolean }) {
-  return <input className={inputVariants({ mono, className })} {...props} />;
-}
-
-export function Select({
-  className,
-  ...props
-}: React.SelectHTMLAttributes<HTMLSelectElement>) {
+}: FilterPillProps) {
   return (
-    <select
-      className={`bg-black border border-white/[0.14] focus:border-white/40 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none transition-colors ${className ?? ""}`}
+    <BaseButton
+      type={type}
+      aria-pressed={active ?? false}
+      className={cn(filterPillVariants({ active, size }), className)}
       {...props}
     />
+  );
+}
+
+export type InputProps = Omit<
+  React.ComponentPropsWithRef<typeof BaseInput>,
+  "className" | "size"
+> &
+  VariantProps<typeof inputVariants> & {
+    className?: string;
+  };
+
+export function Input({ mono, size, className, ...props }: InputProps) {
+  return (
+    <BaseInput
+      className={cn(inputVariants({ mono, size }), className)}
+      {...props}
+    />
+  );
+}
+
+export type TextareaProps = React.TextareaHTMLAttributes<HTMLTextAreaElement> &
+  VariantProps<typeof inputVariants>;
+
+export function Textarea({ mono, size, className, ...props }: TextareaProps) {
+  return (
+    <Field.Control
+      render={
+        <textarea
+          className={cn(inputVariants({ mono, size }), className)}
+          {...props}
+        />
+      }
+    />
+  );
+}
+
+export function Form({
+  className,
+  ...props
+}: Omit<React.ComponentPropsWithRef<typeof BaseForm>, "className"> & {
+  className?: string;
+}) {
+  return <BaseForm className={cn("space-y-4", className)} {...props} />;
+}
+
+export function FormField({
+  label,
+  description,
+  error,
+  htmlFor,
+  className,
+  children,
+}: {
+  label: React.ReactNode;
+  description?: React.ReactNode;
+  error?: React.ReactNode;
+  htmlFor?: string;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  const styles = fieldVariants();
+  return (
+    <Field.Root className={cn(styles.root(), className)}>
+      <Field.Label htmlFor={htmlFor} className={styles.label()}>
+        {label}
+      </Field.Label>
+      {children}
+      {description && (
+        <Field.Description className={styles.description()}>
+          {description}
+        </Field.Description>
+      )}
+      {error && (
+        <Field.Error match className={styles.error()}>
+          {error}
+        </Field.Error>
+      )}
+    </Field.Root>
+  );
+}
+
+export interface SelectOption<T extends string> {
+  value: T;
+  label: string;
+}
+
+export function Select<T extends string>({
+  value,
+  onValueChange,
+  options,
+  ariaLabel,
+  id,
+  fullWidth,
+  className,
+}: {
+  value: T;
+  onValueChange: (value: T) => void;
+  options: readonly SelectOption<T>[];
+  ariaLabel?: string;
+  id?: string;
+  fullWidth?: boolean;
+  className?: string;
+}) {
+  const styles = selectVariants({ fullWidth });
+  const items = options.map((opt) => ({ value: opt.value, label: opt.label }));
+
+  return (
+    <BaseSelect.Root
+      items={items}
+      value={value}
+      onValueChange={(next) => {
+        if (next !== null) {
+          onValueChange(next as T);
+        }
+      }}
+    >
+      <BaseSelect.Trigger
+        id={id}
+        aria-label={ariaLabel}
+        className={cn(styles.trigger(), className)}
+      >
+        <BaseSelect.Value className={styles.value()} />
+        <BaseSelect.Icon className={styles.icon()}>
+          <ChevronDown className="w-3.5 h-3.5" />
+        </BaseSelect.Icon>
+      </BaseSelect.Trigger>
+      <BaseSelect.Portal>
+        <BaseSelect.Positioner sideOffset={6} align="start" className="z-[60]">
+          <BaseSelect.Popup className={styles.popup()}>
+            <BaseSelect.List className={styles.list()}>
+              {options.map((opt) => (
+                <BaseSelect.Item
+                  key={opt.value}
+                  value={opt.value}
+                  className={styles.item()}
+                >
+                  <BaseSelect.ItemText>{opt.label}</BaseSelect.ItemText>
+                  <BaseSelect.ItemIndicator className={styles.indicator()}>
+                    <Check className="w-3.5 h-3.5" />
+                  </BaseSelect.ItemIndicator>
+                </BaseSelect.Item>
+              ))}
+            </BaseSelect.List>
+          </BaseSelect.Popup>
+        </BaseSelect.Positioner>
+      </BaseSelect.Portal>
+    </BaseSelect.Root>
   );
 }
 
@@ -123,20 +250,15 @@ export function AmoledSwitch({
   onCheckedChange: (checked: boolean) => void;
   ariaLabel?: string;
 }) {
+  const styles = switchVariants({ checked });
   return (
     <BaseSwitch.Root
       checked={checked}
       onCheckedChange={onCheckedChange}
       aria-label={ariaLabel}
-      className={`w-11 h-6 rounded-full p-0.5 transition-colors cursor-pointer shrink-0 flex items-center ${
-        checked ? "bg-emerald-500" : "bg-white/15"
-      }`}
+      className={styles.root()}
     >
-      <BaseSwitch.Thumb
-        className={`block w-5 h-5 rounded-full bg-white transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-          checked ? "translate-x-5" : "translate-x-0"
-        }`}
-      />
+      <BaseSwitch.Thumb className={styles.thumb()} />
     </BaseSwitch.Root>
   );
 }
@@ -147,17 +269,18 @@ export function AmoledSlider({
   max,
   step = 1,
   onValueChange,
-  accent,
   ariaLabel,
+  className,
 }: {
   value: number;
   min: number;
   max: number;
   step?: number;
   onValueChange: (val: number) => void;
-  accent?: string;
   ariaLabel?: string;
+  className?: string;
 }) {
+  const styles = sliderVariants({ variant: "default" });
   return (
     <BaseSlider.Root
       value={value}
@@ -168,18 +291,145 @@ export function AmoledSlider({
         onValueChange(typeof v === "number" ? v : (v[0] ?? value))
       }
       aria-label={ariaLabel}
-      className="relative flex items-center w-full py-2 touch-none select-none cursor-pointer"
+      className={cn(styles.root(), className)}
     >
-      <BaseSlider.Control className="flex items-center w-full">
-        <BaseSlider.Track className="relative h-1.5 w-full rounded-full bg-white/15 overflow-hidden">
-          <BaseSlider.Indicator
-            style={{ backgroundColor: accent || "var(--aether-accent)" }}
-            className="h-full rounded-full"
-          />
+      <BaseSlider.Control className={styles.control()}>
+        <BaseSlider.Track className={styles.track()}>
+          <BaseSlider.Indicator className={styles.indicator()} />
         </BaseSlider.Track>
-        <BaseSlider.Thumb className="block w-3.5 h-3.5 rounded-full bg-white shadow-[0_0_12px_rgba(255,255,255,0.5)] focus:outline-none focus-visible:ring-2 focus-visible:ring-white" />
+        <BaseSlider.Thumb className={styles.thumb()} />
       </BaseSlider.Control>
     </BaseSlider.Root>
+  );
+}
+
+export function ProgressBar({
+  value,
+  size,
+  ariaLabel,
+  className,
+}: {
+  value: number;
+  size?: VariantProps<typeof progressVariants>["size"];
+  ariaLabel?: string;
+  className?: string;
+}) {
+  const styles = progressVariants({ size });
+  const clamped = Math.min(100, Math.max(0, value));
+  return (
+    <Progress.Root
+      value={clamped}
+      aria-label={ariaLabel}
+      className={cn(styles.root(), className)}
+    >
+      <Progress.Track className={styles.track()}>
+        <Progress.Indicator className={styles.indicator()} />
+      </Progress.Track>
+    </Progress.Root>
+  );
+}
+
+export function Divider({
+  orientation = "horizontal",
+  className,
+}: {
+  orientation?: "horizontal" | "vertical";
+  className?: string;
+}) {
+  return (
+    <Separator
+      orientation={orientation}
+      className={cn(separatorVariants({ orientation }), className)}
+    />
+  );
+}
+
+export function ProfileAvatar({
+  src,
+  alt,
+  initials,
+  color,
+  size,
+  className,
+}: {
+  src?: string | null;
+  alt?: string;
+  initials: string;
+  color: string;
+  size?: VariantProps<typeof avatarVariants>["size"];
+  className?: string;
+}) {
+  const styles = avatarVariants({ size });
+  return (
+    <Avatar.Root
+      style={{ borderColor: color, color }}
+      className={cn(styles.root(), className)}
+    >
+      {src && (
+        <Avatar.Image src={src} alt={alt ?? ""} className={styles.image()} />
+      )}
+      <Avatar.Fallback className={styles.fallback()}>
+        {initials}
+      </Avatar.Fallback>
+    </Avatar.Root>
+  );
+}
+
+export function Surface({
+  variant,
+  radius,
+  padding,
+  interactive,
+  className,
+  children,
+  ...props
+}: React.HTMLAttributes<HTMLDivElement> &
+  VariantProps<typeof surfaceVariants>) {
+  return (
+    <div
+      className={cn(
+        surfaceVariants({ variant, radius, padding, interactive }),
+        className,
+      )}
+      {...props}
+    >
+      {children}
+    </div>
+  );
+}
+
+export function Badge({
+  tone,
+  shape,
+  mono,
+  className,
+  children,
+}: VariantProps<typeof badgeVariants> & {
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <span className={cn(badgeVariants({ tone, shape, mono }), className)}>
+      {children}
+    </span>
+  );
+}
+
+export function StatusPill({
+  status,
+  fullWidth,
+  className,
+  children,
+}: VariantProps<typeof statusPillVariants> & {
+  className?: string;
+  children: React.ReactNode;
+}) {
+  const styles = statusPillVariants({ status, fullWidth });
+  return (
+    <span className={cn(styles.root(), className)}>
+      <span className={styles.dot()} />
+      {children}
+    </span>
   );
 }
 
@@ -198,25 +448,22 @@ export function AmoledDialog({
   children: React.ReactNode;
   maxWidth?: string;
 }) {
+  const styles = dialogVariants({ variant: "modal" });
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md transition-opacity duration-200 data-[starting-style]:opacity-0 data-[ending-style]:opacity-0" />
-        <Dialog.Popup
-          className={`fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] ${maxWidth} -translate-x-1/2 -translate-y-1/2 p-5 rounded-3xl bg-[#09090B] border border-white/[0.15] shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_24px_80px_rgba(0,0,0,0.95)] space-y-4 transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] data-[starting-style]:opacity-0 data-[starting-style]:scale-95 data-[ending-style]:opacity-0 data-[ending-style]:scale-95`}
-        >
-          <div className="flex items-start justify-between gap-3">
+        <Dialog.Backdrop className={styles.backdrop()} />
+        <Dialog.Popup className={cn(styles.popup(), maxWidth)}>
+          <div className={styles.header()}>
             <div>
-              <Dialog.Title className="text-sm font-bold text-white">
-                {title}
-              </Dialog.Title>
+              <Dialog.Title className={styles.title()}>{title}</Dialog.Title>
               {description && (
-                <Dialog.Description className="text-xs text-white/50 mt-0.5">
+                <Dialog.Description className={styles.description()}>
                   {description}
                 </Dialog.Description>
               )}
             </div>
-            <Dialog.Close className="p-1 rounded-lg text-white/45 hover:text-white hover:bg-white/[0.08] cursor-pointer">
+            <Dialog.Close className={styles.close()}>
               <Xmark className="w-4 h-4" />
             </Dialog.Close>
           </div>
@@ -224,5 +471,419 @@ export function AmoledDialog({
         </Dialog.Popup>
       </Dialog.Portal>
     </Dialog.Root>
+  );
+}
+
+export function AmoledSheet({
+  open,
+  onOpenChange,
+  title,
+  children,
+  className,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  title: string;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  const styles = dialogVariants({ variant: "sheet" });
+  return (
+    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+      <Dialog.Portal>
+        <Dialog.Backdrop className={styles.backdrop()} />
+        <Dialog.Popup className={cn(styles.popup(), className)}>
+          <Dialog.Title className="sr-only">{title}</Dialog.Title>
+          {children}
+        </Dialog.Popup>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+
+export function TooltipProvider({
+  delay = 400,
+  closeDelay = 0,
+  timeout = 350,
+  children,
+}: {
+  delay?: number;
+  closeDelay?: number;
+  timeout?: number;
+  children: React.ReactNode;
+}) {
+  return (
+    <Tooltip.Provider delay={delay} closeDelay={closeDelay} timeout={timeout}>
+      {children}
+    </Tooltip.Provider>
+  );
+}
+
+export function AmoledTooltip({
+  content,
+  side = "top",
+  sideOffset = 8,
+  container,
+  children,
+}: {
+  content: React.ReactNode;
+  side?: "top" | "bottom" | "left" | "right";
+  sideOffset?: number;
+  container?: React.RefObject<HTMLElement | null> | HTMLElement | null;
+  children: React.ReactElement;
+}) {
+  const styles = tooltipVariants();
+  return (
+    <Tooltip.Root>
+      <Tooltip.Trigger render={children} />
+      <Tooltip.Portal container={container}>
+        <Tooltip.Positioner
+          side={side}
+          sideOffset={sideOffset}
+          className="z-[60]"
+        >
+          <Tooltip.Popup className={styles.popup()}>{content}</Tooltip.Popup>
+        </Tooltip.Positioner>
+      </Tooltip.Portal>
+    </Tooltip.Root>
+  );
+}
+
+export interface SegmentedTabItem<T extends string> {
+  value: T;
+  label: React.ReactNode;
+  testId?: string;
+  ariaLabel?: string;
+}
+
+export function SegmentedTabs<T extends string>({
+  items,
+  value,
+  onChange,
+  layout = "inline",
+  size = "sm",
+  pill = false,
+  className,
+}: {
+  items: readonly SegmentedTabItem<T>[];
+  value: T;
+  onChange: (value: T) => void;
+  layout?: "grid" | "inline";
+  size?: "sm" | "md";
+  pill?: boolean;
+  className?: string;
+}) {
+  const listRef = useRef<HTMLDivElement>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);
+  const tabRefs = useRef<Array<HTMLElement | null>>([]);
+  const styles = segmentedTabsVariants({ layout, size, pill });
+
+  const radiusPx = pill ? 999 : size === "md" ? 12 : 8;
+  const gridStyle =
+    layout === "grid"
+      ? { gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }
+      : undefined;
+
+  const syncClip = useCallback(() => {
+    const container = listRef.current;
+    const overlay = overlayRef.current;
+    const idx = items.findIndex((i) => i.value === value);
+    const activeTab = tabRefs.current[idx];
+    if (!container || !overlay || !activeTab) return;
+
+    const cRect = container.getBoundingClientRect();
+    const bRect = activeTab.getBoundingClientRect();
+    const left = Math.max(0, bRect.left - cRect.left);
+    const right = Math.max(0, cRect.right - bRect.right);
+    const top = Math.max(0, bRect.top - cRect.top);
+    const bottom = Math.max(0, cRect.bottom - bRect.bottom);
+    overlay.style.clipPath = `inset(${top}px ${right}px ${bottom}px ${left}px round ${radiusPx}px)`;
+  }, [items, value, radiusPx]);
+
+  useLayoutEffect(() => {
+    syncClip();
+    const overlay = overlayRef.current;
+    if (!overlay || overlay.dataset.ready === "true") return undefined;
+    const raf = window.requestAnimationFrame(() => {
+      if (overlayRef.current) {
+        overlayRef.current.dataset.ready = "true";
+      }
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [syncClip]);
+
+  useEffect(() => {
+    const container = listRef.current;
+    if (!container || typeof ResizeObserver === "undefined") return undefined;
+    const observer = new ResizeObserver(() => syncClip());
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [syncClip]);
+
+  return (
+    <Tabs.Root
+      value={value}
+      onValueChange={(next) => {
+        if (next !== null) {
+          onChange(next as T);
+        }
+      }}
+    >
+      <Tabs.List
+        ref={listRef}
+        style={gridStyle}
+        className={cn(styles.list(), className)}
+      >
+        {items.map((item, idx) => (
+          <Tabs.Tab
+            key={item.value}
+            value={item.value}
+            ref={(el) => {
+              tabRefs.current[idx] = el;
+            }}
+            data-testid={item.testId}
+            aria-label={item.ariaLabel}
+            className={styles.tab()}
+          >
+            {item.label}
+          </Tabs.Tab>
+        ))}
+
+        <div
+          ref={overlayRef}
+          aria-hidden="true"
+          data-ready="false"
+          style={gridStyle}
+          className={styles.overlay()}
+        >
+          {items.map((item) => (
+            <div key={item.value} className={styles.overlayTab()}>
+              {item.label}
+            </div>
+          ))}
+        </div>
+      </Tabs.List>
+    </Tabs.Root>
+  );
+}
+
+export function HoldToConfirmButton({
+  onConfirm,
+  children,
+  holdMs = 900,
+  disabled = false,
+  size = "xs",
+  className,
+  ariaLabel,
+  hint = "Hold to confirm",
+}: {
+  onConfirm: () => void;
+  children: React.ReactNode;
+  holdMs?: number;
+  disabled?: boolean;
+  size?: VariantProps<typeof holdButtonVariants>["size"];
+  className?: string;
+  ariaLabel?: string;
+  hint?: string;
+}) {
+  const timerRef = useRef<number | null>(null);
+  const startedAtRef = useRef<number | null>(null);
+  const activePointerIdRef = useRef<number | null>(null);
+  const [holding, setHolding] = useState(false);
+  const styles = holdButtonVariants({ size });
+
+  const cancelHold = useCallback(
+    (showHint: boolean) => {
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+      const startedAt = startedAtRef.current;
+      startedAtRef.current = null;
+      activePointerIdRef.current = null;
+      setHolding(false);
+      if (showHint && startedAt !== null && Date.now() - startedAt < holdMs) {
+        toast(hint, { duration: 1500 });
+      }
+    },
+    [holdMs, hint],
+  );
+
+  const startHold = useCallback(() => {
+    if (disabled || timerRef.current !== null) return;
+    startedAtRef.current = Date.now();
+    setHolding(true);
+    timerRef.current = window.setTimeout(() => {
+      timerRef.current = null;
+      startedAtRef.current = null;
+      activePointerIdRef.current = null;
+      setHolding(false);
+      onConfirm();
+    }, holdMs);
+  }, [disabled, holdMs, onConfirm]);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+      }
+    };
+  }, []);
+
+  return (
+    <BaseButton
+      type="button"
+      disabled={disabled}
+      aria-label={ariaLabel}
+      data-holding={holding ? "true" : "false"}
+      onPointerDown={(e) => {
+        if (disabled || e.button !== 0 || activePointerIdRef.current !== null) {
+          return;
+        }
+        activePointerIdRef.current = e.pointerId;
+        e.currentTarget.setPointerCapture(e.pointerId);
+        startHold();
+      }}
+      onPointerMove={(e) => {
+        if (activePointerIdRef.current !== e.pointerId) return;
+        const rect = e.currentTarget.getBoundingClientRect();
+        const outside =
+          e.clientX < rect.left ||
+          e.clientX > rect.right ||
+          e.clientY < rect.top ||
+          e.clientY > rect.bottom;
+        if (outside) {
+          cancelHold(false);
+        }
+      }}
+      onPointerUp={(e) => {
+        if (activePointerIdRef.current !== e.pointerId) return;
+        cancelHold(true);
+      }}
+      onPointerCancel={(e) => {
+        if (activePointerIdRef.current !== e.pointerId) return;
+        cancelHold(false);
+      }}
+      onLostPointerCapture={() => {
+        if (activePointerIdRef.current !== null) {
+          cancelHold(false);
+        }
+      }}
+      onKeyDown={(e) => {
+        if ((e.key === "Enter" || e.key === " ") && !e.repeat) {
+          e.preventDefault();
+          startHold();
+        }
+      }}
+      onKeyUp={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          cancelHold(true);
+        }
+      }}
+      onBlur={() => cancelHold(false)}
+      className={cn(styles.root(), className)}
+    >
+      <span className={styles.label()}>{children}</span>
+      <span
+        aria-hidden="true"
+        style={holding ? { transitionDuration: `${holdMs}ms` } : undefined}
+        className={styles.fill()}
+      >
+        {children}
+      </span>
+    </BaseButton>
+  );
+}
+
+export function PageHeader({
+  icon: Icon,
+  title,
+  subtitle,
+  subtitleMono = false,
+  actions,
+}: {
+  icon?: React.ComponentType<{ className?: string }>;
+  title: string;
+  subtitle?: React.ReactNode;
+  subtitleMono?: boolean;
+  actions?: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2.5 text-ink">
+          {Icon && <Icon className="w-5 h-5 text-accent" />}
+          {title}
+        </h1>
+        {subtitle && (
+          <p
+            className={cn(
+              "text-ink-subtle mt-1",
+              subtitleMono ? "font-mono tabular-nums text-[11px]" : "text-xs",
+            )}
+          >
+            {subtitle}
+          </p>
+        )}
+      </div>
+      {actions}
+    </div>
+  );
+}
+
+export function Skeleton({
+  shape,
+  className,
+}: VariantProps<typeof skeletonVariants> & { className?: string }) {
+  return <div className={cn(skeletonVariants({ shape }), className)} />;
+}
+
+const SKELETON_KEYS = [
+  "sk-1",
+  "sk-2",
+  "sk-3",
+  "sk-4",
+  "sk-5",
+  "sk-6",
+  "sk-7",
+  "sk-8",
+  "sk-9",
+  "sk-10",
+  "sk-11",
+  "sk-12",
+] as const;
+
+export function PosterGridSkeleton({ count = 12 }: { count?: number }) {
+  return (
+    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+      {SKELETON_KEYS.slice(0, count).map((key) => (
+        <Skeleton key={key} shape="poster" />
+      ))}
+    </div>
+  );
+}
+
+export function EmptyState({
+  icon: Icon,
+  message,
+  action,
+  className = "p-12",
+}: {
+  icon?: React.ComponentType<{ className?: string }>;
+  message: React.ReactNode;
+  action?: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <Surface
+      variant="card"
+      radius="3xl"
+      padding="none"
+      className={cn("text-center space-y-3", className)}
+    >
+      {Icon && <Icon className="w-8 h-8 mx-auto text-ink-faint" />}
+      <p className="text-xs text-ink-subtle">{message}</p>
+      {action}
+    </Surface>
   );
 }

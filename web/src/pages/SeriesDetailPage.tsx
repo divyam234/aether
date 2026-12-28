@@ -1,19 +1,23 @@
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useStore } from "@tanstack/react-store";
 import { ArrowLeft, Check, PlayFill } from "@gravity-ui/icons";
 import { toast } from "sonner";
 import { api, extractErrorMessage, type Episode } from "@/api/client";
-import { appStore } from "@/state/store";
 import { usePlaybackLauncher } from "@/hooks/usePlaybackLauncher";
 import { MediaArt } from "@/components/media/MediaArt";
-import { Button } from "@/components/ui/primitives";
+import {
+  BaseButton,
+  Button,
+  EmptyState,
+  FilterPill,
+  Skeleton,
+  Surface,
+} from "@/components/ui/primitives";
 
 export function SeriesDetailPage({ mediaId }: { mediaId: string }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const accent = useStore(appStore, (s) => s.accent);
   const { launchMedia } = usePlaybackLauncher();
   const [selectedSeasonNum, setSelectedSeasonNum] = useState<number | null>(
     null,
@@ -53,9 +57,9 @@ export function SeriesDetailPage({ mediaId }: { mediaId: string }) {
 
   if (isLoading || !detail) {
     return (
-      <div className="p-8 space-y-6 animate-pulse">
-        <div className="h-[340px] rounded-3xl bg-[#09090B]" />
-        <div className="h-60 rounded-3xl bg-[#09090B]" />
+      <div className="p-8 space-y-6">
+        <Skeleton shape="hero" />
+        <Skeleton shape="card" className="h-60" />
       </div>
     );
   }
@@ -78,26 +82,27 @@ export function SeriesDetailPage({ mediaId }: { mediaId: string }) {
           aspect="backdrop"
           className="absolute inset-0 w-full h-full"
         />
-        <div className="absolute inset-0 bg-gradient-to-r from-black via-black/75 to-black/25" />
-        <div className="absolute inset-0 bg-gradient-to-t from-black via-black/35 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-r from-canvas via-canvas/75 to-canvas/25" />
+        <div className="absolute inset-0 bg-gradient-to-t from-canvas via-canvas/35 to-transparent" />
 
         <div className="relative z-10 w-full p-6 sm:p-10 lg:p-12 space-y-5">
-          <button
+          <BaseButton
             type="button"
             onClick={() => void navigate({ to: "/tv" })}
-            className="inline-flex items-center gap-2 text-xs text-white/60 hover:text-white cursor-pointer"
+            className="group inline-flex items-center gap-2 text-xs text-ink-muted hover:text-ink transition-colors duration-150 aether-press cursor-pointer"
           >
-            <ArrowLeft className="w-4 h-4" /> Back to TV &amp; Anime
-          </button>
+            <ArrowLeft className="w-4 h-4 aether-nudge-left" /> Back to TV &amp;
+            Anime
+          </BaseButton>
 
           <div className="max-w-2xl space-y-3">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-xs text-white/65">
+              <span className="font-mono tabular-nums text-xs text-ink-muted">
                 {item.releaseYear ?? "—"} · {seasons.length}{" "}
                 {seasons.length === 1 ? "Season" : "Seasons"}
               </span>
               {typeof item.rating === "number" && item.rating > 0 && (
-                <span className="font-mono text-xs text-amber-300">
+                <span className="font-mono tabular-nums text-xs text-warning">
                   ★ {item.rating.toFixed(1)}
                 </span>
               )}
@@ -106,7 +111,7 @@ export function SeriesDetailPage({ mediaId }: { mediaId: string }) {
               {item.title}
             </h1>
             {item.overview && (
-              <p className="text-xs sm:text-sm text-white/75 leading-relaxed">
+              <p className="text-xs sm:text-sm text-ink-secondary leading-relaxed">
                 {item.overview}
               </p>
             )}
@@ -114,7 +119,6 @@ export function SeriesDetailPage({ mediaId }: { mediaId: string }) {
               <div className="pt-2">
                 <Button
                   variant="accent"
-                  accentBg={accent}
                   size="lg"
                   onClick={() =>
                     void launchMedia(item, { episode: episodes[0] })
@@ -134,49 +138,41 @@ export function SeriesDetailPage({ mediaId }: { mediaId: string }) {
       <div className="px-6 sm:px-10 lg:px-12 space-y-6 mt-6">
         {seasons.length > 0 && (
           <div className="flex flex-wrap gap-2">
-            {seasons.map((s) => {
-              const active = activeSeason?.id === s.id;
-              return (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => setSelectedSeasonNum(s.seasonNumber)}
-                  style={
-                    active
-                      ? { backgroundColor: accent, color: "#000" }
-                      : undefined
-                  }
-                  className={`px-4 py-1.5 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
-                    active
-                      ? "border-transparent"
-                      : "bg-[#09090B] border-white/[0.09] text-white/65 hover:text-white"
-                  }`}
-                >
-                  {s.title || `Season ${s.seasonNumber}`}
-                  <span className="font-mono text-[10px] opacity-60 ml-1.5">
-                    {s.episodes.length}
-                  </span>
-                </button>
-              );
-            })}
+            {seasons.map((s) => (
+              <FilterPill
+                key={s.id}
+                active={activeSeason?.id === s.id}
+                onClick={() => setSelectedSeasonNum(s.seasonNumber)}
+                className="px-4"
+              >
+                {s.title || `Season ${s.seasonNumber}`}
+                <span className="font-mono tabular-nums text-[10px] opacity-60 ml-1.5">
+                  {s.episodes.length}
+                </span>
+              </FilterPill>
+            ))}
           </div>
         )}
 
         {episodes.length === 0 ? (
-          <div className="p-10 rounded-3xl bg-[#09090B] border border-white/[0.08] text-center text-xs text-white/45">
-            No episodes indexed for this season yet.
-          </div>
+          <EmptyState
+            className="p-10"
+            message="No episodes indexed for this season yet."
+          />
         ) : (
           <div className="space-y-3">
             {episodes.map((ep) => {
               const firstFile = ep.files[0];
               return (
-                <div
+                <Surface
                   key={ep.id}
-                  onClick={() => void launchMedia(item, { episode: ep })}
-                  className="group p-3.5 rounded-2xl bg-[#09090B] border border-white/[0.08] hover:border-white/[0.22] flex flex-col sm:flex-row items-start sm:items-center gap-4 transition-all cursor-pointer"
+                  variant="card"
+                  radius="2xl"
+                  padding="none"
+                  interactive
+                  className="group relative p-3.5 flex flex-col sm:flex-row items-start sm:items-center gap-4"
                 >
-                  <div className="relative w-full sm:w-44 aspect-[16/9] rounded-xl overflow-hidden shrink-0">
+                  <div className="relative w-full sm:w-44 aspect-[16/9] rounded-xl overflow-hidden shrink-0 pointer-events-none">
                     <MediaArt
                       src={
                         ep.stillUrl ||
@@ -186,17 +182,17 @@ export function SeriesDetailPage({ mediaId }: { mediaId: string }) {
                       alt={ep.title}
                       accentColor={item.accentColor}
                       aspect="still"
-                      className="w-full h-full group-hover:scale-105 transition-transform duration-500"
+                      className="aether-media-zoom w-full h-full"
                     />
-                    <div className="absolute inset-0 bg-black/35 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                      <div className="w-9 h-9 rounded-full bg-white text-black flex items-center justify-center">
+                    <div className="aether-play-overlay absolute inset-0 bg-canvas/35 flex items-center justify-center">
+                      <div className="aether-play-badge w-9 h-9 rounded-full bg-ink text-canvas flex items-center justify-center shadow-elevated">
                         <PlayFill className="w-3.5 h-3.5 ml-0.5" />
                       </div>
                     </div>
                   </div>
                   <div className="flex-1 min-w-0 space-y-1">
                     <div className="flex items-center gap-2">
-                      <span className="font-mono text-[11px] text-white/45">
+                      <span className="font-mono tabular-nums text-[11px] text-ink-subtle">
                         E{String(ep.episodeNumber).padStart(2, "0")}
                       </span>
                       <span className="text-sm font-semibold truncate">
@@ -204,11 +200,11 @@ export function SeriesDetailPage({ mediaId }: { mediaId: string }) {
                       </span>
                     </div>
                     {ep.overview && (
-                      <p className="text-xs text-white/55 line-clamp-2">
+                      <p className="text-xs text-ink-muted line-clamp-2">
                         {ep.overview}
                       </p>
                     )}
-                    <div className="font-mono text-[10px] text-white/40">
+                    <div className="font-mono tabular-nums text-[10px] text-ink-faint">
                       {ep.runtimeSeconds
                         ? `${Math.round(ep.runtimeSeconds / 60)} min`
                         : "—"}
@@ -220,20 +216,26 @@ export function SeriesDetailPage({ mediaId }: { mediaId: string }) {
                         : ""}
                     </div>
                   </div>
+                  <BaseButton
+                    type="button"
+                    aria-label={`Play episode ${ep.episodeNumber}: ${ep.title}`}
+                    onClick={() => void launchMedia(item, { episode: ep })}
+                    className="absolute inset-0 z-10 rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-focus cursor-pointer"
+                  />
                   <Button
                     variant="ghost"
                     size="xs"
-                    onClick={(e) => {
-                      e.stopPropagation();
+                    className="relative z-20"
+                    onClick={() =>
                       markEpisodePlayed.mutate({
                         episodeId: ep.id,
                         played: true,
-                      });
-                    }}
+                      })
+                    }
                   >
                     <Check className="w-3.5 h-3.5" /> Mark Watched
                   </Button>
-                </div>
+                </Surface>
               );
             })}
           </div>

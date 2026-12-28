@@ -78,7 +78,7 @@ test.describe.serial("AETHER Silky Rail AMOLED E2E", () => {
         .getPropertyValue("--aether-accent")
         .trim(),
     );
-    expect(cssAccent.toUpperCase()).toBe("#38BDF8");
+    expect(cssAccent).toBe("oklch(0.7535 0.139 232.66)");
 
     // 6. Live Library Creation on Library Management
     await rail

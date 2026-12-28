@@ -1,10 +1,17 @@
+import { useId } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useStore } from "@tanstack/react-store";
 import { Cpu, Pulse, Signal, Terminal, Xmark } from "@gravity-ui/icons";
 import { toast } from "sonner";
 import { api, extractErrorMessage } from "@/api/client";
 import { appStore } from "@/state/store";
-import { Button } from "@/components/ui/primitives";
+import {
+  EmptyState,
+  HoldToConfirmButton,
+  PageHeader,
+  StatusPill,
+  Surface,
+} from "@/components/ui/primitives";
 
 function Sparkline({
   values,
@@ -15,21 +22,31 @@ function Sparkline({
   color: string;
   max?: number;
 }) {
+  const gradId = useId();
   const safe = values.length > 1 ? values : [0, values[0] ?? 0];
   const width = 220;
   const height = 44;
-  const points = safe
-    .map((v, i) => {
-      const x = (i / (safe.length - 1)) * width;
-      const y = height - Math.min(1, Math.max(0, v / max)) * (height - 6) - 3;
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
-    })
+  const coords = safe.map((v, i) => {
+    const x = (i / (safe.length - 1)) * width;
+    const y = height - Math.min(1, Math.max(0, v / max)) * (height - 6) - 3;
+    return { x, y };
+  });
+  const points = coords
+    .map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`)
     .join(" ");
+  const areaPoints = `0,${height} ${points} ${width},${height}`;
   return (
     <svg
       viewBox={`0 0 ${width} ${height}`}
       className="w-full h-11 overflow-visible"
     >
+      <defs>
+        <linearGradient id={gradId} x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stopColor={color} stopOpacity="0.22" />
+          <stop offset="100%" stopColor={color} stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <polygon fill={`url(#${gradId})`} points={areaPoints} />
       <polyline
         fill="none"
         stroke={color}
@@ -58,7 +75,6 @@ function formatUptime(sec: number): string {
 
 export function ServerDashboardPage() {
   const queryClient = useQueryClient();
-  const accent = useStore(appStore, (s) => s.accent);
   const sseConnected = useStore(appStore, (s) => s.sseConnected);
   const telemetryHistory = useStore(appStore, (s) => s.telemetryHistory);
   const serverLogs = useStore(appStore, (s) => s.serverLogs);
@@ -104,112 +120,101 @@ export function ServerDashboardPage() {
 
   return (
     <div className="p-6 sm:p-10 space-y-8">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2.5">
-            <Pulse className="w-5 h-5" style={{ color: accent }} /> Server
-            Dashboard
-          </h1>
-          <p className="font-mono text-[11px] text-white/45 mt-1">
-            Live SSE telemetry · Uptime{" "}
-            {formatUptime(telemetry?.uptimeSeconds ?? 0)} ·{" "}
-            {telemetry?.goroutines ?? 0} goroutines
-          </p>
-        </div>
-        <span
-          className={`px-3 py-1 rounded-full border font-mono text-[11px] flex items-center gap-2 ${
-            sseConnected
-              ? "bg-emerald-500/10 border-emerald-400/25 text-emerald-400"
-              : "bg-amber-500/10 border-amber-400/25 text-amber-300"
-          }`}
-        >
-          <span
-            className={`w-2 h-2 rounded-full ${
-              sseConnected ? "bg-emerald-400 animate-pulse" : "bg-amber-400"
-            }`}
-          />
-          {sseConnected ? "SSE Live" : "Reconnecting"}
-        </span>
-      </div>
+      <PageHeader
+        icon={Pulse}
+        title="Server Dashboard"
+        subtitle={`Live SSE telemetry · Uptime ${formatUptime(telemetry?.uptimeSeconds ?? 0)} · ${telemetry?.goroutines ?? 0} goroutines`}
+        subtitleMono
+        actions={
+          <StatusPill status={sseConnected ? "online" : "warning"}>
+            {sseConnected ? "SSE Live" : "Reconnecting"}
+          </StatusPill>
+        }
+      />
 
       {/* KPI SPARKLINE CARDS */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="p-5 rounded-3xl bg-[#09090B] border border-white/[0.09] space-y-3">
-          <div className="flex items-center justify-between text-xs text-white/55">
+        <Surface variant="card" radius="3xl" padding="md" className="space-y-3">
+          <div className="flex items-center justify-between text-xs text-ink-muted">
             <span className="flex items-center gap-2">
-              <Cpu className="w-4 h-4 text-sky-400" /> CPU Usage
+              <Cpu className="w-4 h-4 text-info" /> CPU Usage
             </span>
-            <span className="font-mono text-lg font-bold text-white">
+            <span className="font-mono tabular-nums text-lg font-bold text-ink">
               {(telemetry?.cpuPercent ?? 0).toFixed(1)}%
             </span>
           </div>
-          <Sparkline values={cpuSeries} color="#38BDF8" max={100} />
-        </div>
+          <Sparkline values={cpuSeries} color="var(--color-info)" max={100} />
+        </Surface>
 
-        <div className="p-5 rounded-3xl bg-[#09090B] border border-white/[0.09] space-y-3">
-          <div className="flex items-center justify-between text-xs text-white/55">
+        <Surface variant="card" radius="3xl" padding="md" className="space-y-3">
+          <div className="flex items-center justify-between text-xs text-ink-muted">
             <span>Memory</span>
-            <span className="font-mono text-lg font-bold text-white">
+            <span className="font-mono tabular-nums text-lg font-bold text-ink">
               {(telemetry?.memoryPercent ?? 0).toFixed(1)}%
             </span>
           </div>
-          <Sparkline values={memSeries} color="#10B981" max={100} />
-          <div className="font-mono text-[10px] text-white/40">
+          <Sparkline
+            values={memSeries}
+            color="var(--color-success-solid)"
+            max={100}
+          />
+          <div className="font-mono tabular-nums text-[10px] text-ink-faint">
             {formatBytes(telemetry?.memoryUsedBytes ?? 0)} /{" "}
             {formatBytes(telemetry?.memoryTotalBytes ?? 0)}
           </div>
-        </div>
+        </Surface>
 
-        <div className="p-5 rounded-3xl bg-[#09090B] border border-white/[0.09] space-y-3">
-          <div className="flex items-center justify-between text-xs text-white/55">
+        <Surface variant="card" radius="3xl" padding="md" className="space-y-3">
+          <div className="flex items-center justify-between text-xs text-ink-muted">
             <span className="flex items-center gap-2">
-              <Signal className="w-4 h-4 text-amber-400" /> Active Streams
+              <Signal className="w-4 h-4 text-warning-solid" /> Active Streams
             </span>
-            <span className="font-mono text-lg font-bold text-white">
+            <span className="font-mono tabular-nums text-lg font-bold text-ink">
               {activeStreams.length}
             </span>
           </div>
           <Sparkline
             values={streamSeries}
-            color="#F59E0B"
+            color="var(--color-warning-solid)"
             max={Math.max(4, ...streamSeries)}
           />
-          <div className="font-mono text-[10px] text-white/40">
+          <div className="font-mono tabular-nums text-[10px] text-ink-faint">
             Jobs: {jobsData?.activeCount ?? 0} active ·{" "}
             {jobsData?.pendingCount ?? 0} pending
           </div>
-        </div>
+        </Surface>
       </div>
 
       {/* ACTIVE STREAMS */}
       <section className="space-y-3">
         <h2 className="text-sm font-semibold">Active Playback Sessions</h2>
         {activeStreams.length === 0 ? (
-          <div className="p-8 rounded-2xl bg-[#09090B] border border-white/[0.08] text-center text-xs text-white/45">
-            No active streams right now.
-          </div>
+          <EmptyState className="p-8" message="No active streams right now." />
         ) : (
           <div className="space-y-2.5">
             {activeStreams.map((st) => (
-              <div
+              <Surface
                 key={st.streamId}
-                className="p-4 rounded-2xl bg-[#09090B] border border-white/[0.08] flex flex-wrap items-center justify-between gap-4"
+                variant="card"
+                radius="2xl"
+                padding="none"
+                className="p-4 flex flex-wrap items-center justify-between gap-4"
               >
                 <div>
                   <div className="text-sm font-semibold">{st.title}</div>
-                  <div className="font-mono text-[10px] text-white/45">
+                  <div className="font-mono tabular-nums text-[10px] text-ink-subtle">
                     {st.playbackMode} · {st.clientIp} ·{" "}
                     {formatBytes(st.bytesServed)} served
                   </div>
                 </div>
-                <Button
-                  variant="danger"
-                  size="xs"
-                  onClick={() => stopStream.mutate(st.streamId)}
+                <HoldToConfirmButton
+                  disabled={stopStream.isPending}
+                  onConfirm={() => stopStream.mutate(st.streamId)}
+                  hint="Hold to stop stream"
                 >
-                  <Xmark className="w-3.5 h-3.5" /> Stop Stream
-                </Button>
-              </div>
+                  <Xmark className="w-3.5 h-3.5" /> Hold to Stop
+                </HoldToConfirmButton>
+              </Surface>
             ))}
           </div>
         )}
@@ -217,54 +222,59 @@ export function ServerDashboardPage() {
 
       {/* BACKGROUND JOBS & SSE LOG */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <section className="p-5 rounded-3xl bg-[#09090B] border border-white/[0.09] space-y-3">
+        <Surface variant="card" radius="3xl" padding="md" className="space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold">RiverPro Job Queue</h2>
-            <span className="font-mono text-[10px] text-white/45">
+            <span className="font-mono tabular-nums text-[10px] text-ink-subtle">
               {jobs.length} recent
             </span>
           </div>
           {jobs.length === 0 ? (
-            <div className="py-6 text-center text-xs text-white/40">
+            <div className="py-6 text-center text-xs text-ink-faint">
               Queue is idle.
             </div>
           ) : (
             <div className="space-y-2 max-h-64 overflow-y-auto">
               {jobs.slice(0, 15).map((job) => (
-                <div
+                <Surface
                   key={job.id}
-                  className="p-2.5 rounded-xl bg-black border border-white/[0.06] flex items-center justify-between gap-3 font-mono text-[11px]"
+                  variant="inset"
+                  radius="xl"
+                  padding="none"
+                  className="p-2.5 flex items-center justify-between gap-3 font-mono text-[11px]"
                 >
-                  <span className="truncate text-white/85">{job.kind}</span>
-                  <span className="text-[10px] text-white/45 shrink-0">
+                  <span className="truncate text-ink-secondary">
+                    {job.kind}
+                  </span>
+                  <span className="text-[10px] text-ink-subtle shrink-0">
                     {job.queue} · {job.state}
                   </span>
-                </div>
+                </Surface>
               ))}
             </div>
           )}
-        </section>
+        </Surface>
 
-        <section className="p-5 rounded-3xl bg-[#09090B] border border-white/[0.09] space-y-3">
+        <Surface variant="card" radius="3xl" padding="md" className="space-y-3">
           <div className="flex items-center gap-2">
-            <Terminal className="w-4 h-4 text-white/55" />
+            <Terminal className="w-4 h-4 text-ink-muted" />
             <h2 className="text-sm font-semibold">Live SSE Event Stream</h2>
           </div>
           {serverLogs.length === 0 ? (
-            <div className="py-6 text-center text-xs text-white/40">
+            <div className="py-6 text-center text-xs text-ink-faint">
               Listening for server.telemetry, library scans, and stream events…
             </div>
           ) : (
-            <div className="space-y-1.5 max-h-64 overflow-y-auto font-mono text-[11px]">
+            <div className="space-y-1.5 max-h-64 overflow-y-auto font-mono tabular-nums text-[11px]">
               {serverLogs.map((log) => (
-                <div key={log.id} className="flex gap-2.5 text-white/70">
-                  <span className="text-white/35 shrink-0">{log.time}</span>
+                <div key={log.id} className="flex gap-2.5 text-ink-secondary">
+                  <span className="text-ink-faint shrink-0">{log.time}</span>
                   <span className="truncate">{log.message}</span>
                 </div>
               ))}
             </div>
           )}
-        </section>
+        </Surface>
       </div>
     </div>
   );

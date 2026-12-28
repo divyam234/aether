@@ -167,7 +167,7 @@ func (s *Service) Register(ctx context.Context, username, email, password string
 		ID:          profileID,
 		UserID:      user.ID,
 		Name:        username,
-		AccentColor: "#FFFFFF",
+		AccentColor: "oklch(1 0 0)",
 		IsKids:      false,
 	})
 	if err != nil {
@@ -316,7 +316,7 @@ func (s *Service) CreateProfile(ctx context.Context, userID uuid.UUID, name, ava
 		return gendb.Profile{}, fmt.Errorf("%w: profile name required", ErrInvalidCredentials)
 	}
 	if accentColor == "" {
-		accentColor = "#FFFFFF"
+		accentColor = "oklch(1 0 0)"
 	}
 	var pinHash pgtype.Text
 	if pin != "" {
