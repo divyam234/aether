@@ -257,6 +257,7 @@ export function DiscoverPage() {
     setMode(next);
     setSelectedGenre("All");
     setKindFilter("");
+    setMinRatingStr("0");
   };
 
   const aniConfig = exploreData?.providers.find(

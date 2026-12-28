@@ -603,6 +603,16 @@ func (h *Handler) GetCatalogSyncStatus(ctx context.Context) (oas.GetCatalogSyncS
 		Syncing:            st.Syncing,
 		BaseUrl:            st.BaseURL,
 	}
+	if !out.Syncing && h.pool != nil {
+		var queued bool
+		if qErr := h.pool.QueryRow(ctx, gendb.RenderSchema(`
+SELECT EXISTS (
+    SELECT 1 FROM /* TEMPLATE: schema */river_job
+    WHERE kind = 'aether.sync_catalog' AND state IN ('available', 'running')
+)`)).Scan(&queued); qErr == nil && queued {
+			out.Syncing = true
+		}
+	}
 	if st.LastSyncedAt != nil {
 		out.LastSyncedAt = oas.NewOptDateTime(*st.LastSyncedAt)
 	}

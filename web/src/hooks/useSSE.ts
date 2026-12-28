@@ -119,12 +119,34 @@ export function useAetherSSE() {
       }
     };
 
+    const onCatalogSynced = (ev: MessageEvent<string>) => {
+      try {
+        const envelope = JSON.parse(ev.data) as RawSSEEnvelope;
+        const payload = envelope.payload as {
+          mode?: string;
+          recordsApplied?: number;
+        };
+        pushServerLog(
+          `Catalog synced (${payload.mode ?? "sync"}, ${payload.recordsApplied ?? 0} records)`,
+        );
+        void queryClient.invalidateQueries({
+          queryKey: ["catalog-sync-status"],
+        });
+        void queryClient.invalidateQueries({ queryKey: ["discover-explore"] });
+        void queryClient.invalidateQueries({ queryKey: ["release-calendar"] });
+        void queryClient.invalidateQueries({ queryKey: ["catalog-browse"] });
+      } catch {
+        // Ignore malformed frame.
+      }
+    };
+
     es.addEventListener("server.telemetry", onTelemetry as EventListener);
     es.addEventListener("library.item_ready", onItemReady as EventListener);
     es.addEventListener(
       "library.scan_progress",
       onScanProgress as EventListener,
     );
+    es.addEventListener("catalog.synced", onCatalogSynced as EventListener);
     es.addEventListener(
       "server.stream_stopped",
       onStreamStopped as EventListener,
