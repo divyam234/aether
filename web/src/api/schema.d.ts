@@ -452,38 +452,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/discovery/lists": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get: operations["listCuratedLists"];
-    put?: never;
-    post: operations["createCuratedList"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/discovery/lists/{listId}": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    post?: never;
-    delete: operations["deleteCuratedList"];
-    options?: never;
-    head?: never;
-    patch: operations["updateCuratedList"];
-    trace?: never;
-  };
   "/discovery/providers": {
     parameters: {
       query?: never;
@@ -1303,15 +1271,6 @@ export interface components {
       description?: string;
       rules?: components["schemas"]["SmartCollectionRules"];
     };
-    CreateCuratedListRequest: {
-      provider: components["schemas"]["CuratedListProvider"];
-      name: string;
-      externalRef: string;
-      kind?: components["schemas"]["CuratedListKind"];
-      /** Format: int32 */
-      priority?: number;
-      enabled?: boolean;
-    };
     CreateDebridAccountRequest: {
       provider: components["schemas"]["DebridProvider"];
       label?: string;
@@ -1336,25 +1295,6 @@ export interface components {
     CreateWatchPartyRequest: {
       mediaItemId: components["schemas"]["Uuid"];
       episodeId?: components["schemas"]["Uuid"];
-    };
-    CuratedList: {
-      id: components["schemas"]["Uuid"];
-      provider: components["schemas"]["CuratedListProvider"];
-      name: string;
-      externalRef: string;
-      kind: components["schemas"]["CuratedListKind"];
-      enabled: boolean;
-      /** Format: int32 */
-      priority: number;
-      /** Format: date-time */
-      createdAt: string;
-    };
-    /** @enum {string} */
-    CuratedListKind: "movie" | "series" | "mixed";
-    /** @enum {string} */
-    CuratedListProvider: "mdblist" | "trakt";
-    CuratedListResponse: {
-      items: components["schemas"]["CuratedList"][];
     };
     DebridAccount: {
       id: components["schemas"]["Uuid"];
@@ -1420,7 +1360,6 @@ export interface components {
     DiscoveryExploreResponse: {
       shelves: components["schemas"]["DiscoveryShelf"][];
       providers: components["schemas"]["DiscoveryProviderConfig"][];
-      curatedLists: components["schemas"]["CuratedList"][];
     };
     DiscoveryItem: {
       id: string;
@@ -1452,7 +1391,7 @@ export interface components {
       updatedAt?: string;
     };
     /** @enum {string} */
-    DiscoveryProviderKind: "anilist" | "mdblist" | "trakt";
+    DiscoveryProviderKind: "anilist";
     DiscoveryProviderListResponse: {
       items: components["schemas"]["DiscoveryProviderConfig"][];
     };
@@ -1521,7 +1460,7 @@ export interface components {
       error: components["schemas"]["ErrorDetail"];
     };
     /** @enum {string} */
-    ExploreProviderFilter: "catalog" | "anilist" | "mdblist" | "trakt";
+    ExploreProviderFilter: "catalog" | "anilist";
     ExternalIds: {
       tmdb?: string;
       imdb?: string;
@@ -1945,14 +1884,6 @@ export interface components {
       name?: string;
       description?: string;
       rules?: components["schemas"]["SmartCollectionRules"];
-    };
-    UpdateCuratedListRequest: {
-      name?: string;
-      externalRef?: string;
-      kind?: components["schemas"]["CuratedListKind"];
-      /** Format: int32 */
-      priority?: number;
-      enabled?: boolean;
     };
     UpdateDebridAccountRequest: {
       label?: string;
@@ -3870,231 +3801,6 @@ export interface operations {
       };
       /** @description Access is unauthorized. */
       401: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ErrorEnvelope"];
-        };
-      };
-      /** @description Server error */
-      500: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ErrorEnvelope"];
-        };
-      };
-    };
-  };
-  listCuratedLists: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description The request has succeeded. */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["CuratedListResponse"];
-        };
-      };
-      /** @description Access is unauthorized. */
-      401: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ErrorEnvelope"];
-        };
-      };
-      /** @description Server error */
-      500: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ErrorEnvelope"];
-        };
-      };
-    };
-  };
-  createCuratedList: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["CreateCuratedListRequest"];
-      };
-    };
-    responses: {
-      /** @description The request has succeeded and a new resource has been created as a result. */
-      201: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["CuratedList"];
-        };
-      };
-      /** @description The server could not understand the request due to invalid syntax. */
-      400: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ErrorEnvelope"];
-        };
-      };
-      /** @description Access is unauthorized. */
-      401: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ErrorEnvelope"];
-        };
-      };
-      /** @description Access is forbidden. */
-      403: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ErrorEnvelope"];
-        };
-      };
-      /** @description Server error */
-      500: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ErrorEnvelope"];
-        };
-      };
-    };
-  };
-  deleteCuratedList: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        listId: components["schemas"]["Uuid"];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description There is no content to send for this request, but the headers may be useful. */
-      204: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-      /** @description Access is unauthorized. */
-      401: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ErrorEnvelope"];
-        };
-      };
-      /** @description Access is forbidden. */
-      403: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ErrorEnvelope"];
-        };
-      };
-      /** @description The server cannot find the requested resource. */
-      404: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ErrorEnvelope"];
-        };
-      };
-      /** @description Server error */
-      500: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ErrorEnvelope"];
-        };
-      };
-    };
-  };
-  updateCuratedList: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        listId: components["schemas"]["Uuid"];
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["UpdateCuratedListRequest"];
-      };
-    };
-    responses: {
-      /** @description The request has succeeded. */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["CuratedList"];
-        };
-      };
-      /** @description The server could not understand the request due to invalid syntax. */
-      400: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ErrorEnvelope"];
-        };
-      };
-      /** @description Access is unauthorized. */
-      401: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ErrorEnvelope"];
-        };
-      };
-      /** @description Access is forbidden. */
-      403: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ErrorEnvelope"];
-        };
-      };
-      /** @description The server cannot find the requested resource. */
-      404: {
         headers: {
           [name: string]: unknown;
         };

@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	gendb "github.com/divyam234/aether/gen/db"
 	"github.com/google/uuid"
 )
 
@@ -81,63 +80,6 @@ func TestAniListSeasonalTrendingScheduleAndDetail(t *testing.T) {
 	}
 }
 
-func TestMDBListAndTraktCuratedLists(t *testing.T) {
-	if p, ok := ParseMDBListRef("https://mdblist.com/lists/alice/top-sci-fi"); !ok || p != "/lists/alice/top-sci-fi/items" {
-		t.Fatalf("unexpected mdblist url parse: %q %v", p, ok)
-	}
-	if p, ok := ParseMDBListRef("12345"); !ok || p != "/lists/12345/items" {
-		t.Fatalf("unexpected mdblist id parse: %q %v", p, ok)
-	}
-	if p, kind, ok := ParseTraktListRef("trending/shows"); !ok || p != "/shows/trending" || kind != "series" {
-		t.Fatalf("unexpected trakt preset parse: %q %q %v", p, kind, ok)
-	}
-
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		switch r.URL.Path {
-		case "/lists/alice/top-sci-fi/items":
-			_ = json.NewEncoder(w).Encode(map[string]any{
-				"movies": []map[string]any{{
-					"title": "Arrival", "imdb_id": "tt2543164", "tmdb_id": 329865, "release_year": 2016, "score": 81,
-				}},
-			})
-		case "/movies/trending":
-			if r.Header.Get("trakt-api-key") != "trakt-key" {
-				http.Error(w, "missing key", http.StatusUnauthorized)
-				return
-			}
-			_ = json.NewEncoder(w).Encode([]map[string]any{{
-				"movie": map[string]any{
-					"title": "Dune", "year": 2021, "ids": map[string]any{"imdb": "tt1160419", "tmdb": 438631},
-				},
-			}})
-		default:
-			http.NotFound(w, r)
-		}
-	}))
-	defer srv.Close()
-
-	mdb := NewMDBListClient(srv.Client())
-	mdb.baseURL = srv.URL
-	mdbItems, err := mdb.FetchList(context.Background(), "mdb-key", "alice/top-sci-fi", "Top Sci-Fi", "movie")
-	if err != nil {
-		t.Fatalf("MDBList error: %v", err)
-	}
-	if len(mdbItems) != 1 || mdbItems[0].Rating != 8.1 || mdbItems[0].ExternalIDs["imdb"] != "tt2543164" {
-		t.Fatalf("unexpected mdblist items: %+v", mdbItems)
-	}
-
-	trakt := NewTraktClient(srv.Client())
-	trakt.baseURL = srv.URL
-	tItems, err := trakt.FetchList(context.Background(), "trakt-key", "trending/movies", "Trakt Trending", "movie")
-	if err != nil {
-		t.Fatalf("Trakt error: %v", err)
-	}
-	if len(tItems) != 1 || tItems[0].ExternalIDs["imdb"] != "tt1160419" {
-		t.Fatalf("unexpected trakt items: %+v", tItems)
-	}
-}
-
 func TestEngineExploreCalendarAndCache(t *testing.T) {
 	var aniHits atomic.Int64
 	aniSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -164,22 +106,22 @@ func TestEngineExploreCalendarAndCache(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewEngine error: %v", err)
 	}
-	eng.WithEndpoints(aniSrv.URL, "", "")
+	eng.WithEndpoints(aniSrv.URL)
 
-	shelves, providers, _, err := eng.Explore(context.Background(), uuid.Nil, 100, ExploreOptions{})
+	shelves, providers, err := eng.Explore(context.Background(), uuid.Nil, 100, ExploreOptions{})
 	if err != nil {
 		t.Fatalf("Explore error: %v", err)
 	}
-	if len(shelves) != 2 || len(providers) != 3 {
-		t.Fatalf("expected 2 shelves and 3 providers, got %d / %d", len(shelves), len(providers))
+	if len(shelves) != 2 || len(providers) != 1 {
+		t.Fatalf("expected 2 shelves and 1 provider, got %d / %d", len(shelves), len(providers))
 	}
 	hitsAfterFirst := aniHits.Load()
-	_, _, _, _ = eng.Explore(context.Background(), uuid.Nil, 100, ExploreOptions{})
+	_, _, _ = eng.Explore(context.Background(), uuid.Nil, 100, ExploreOptions{})
 	if aniHits.Load() != hitsAfterFirst {
 		t.Fatalf("expected cache hit on second Explore, hits %d -> %d", hitsAfterFirst, aniHits.Load())
 	}
 	eng.InvalidateCache()
-	_, _, _, _ = eng.Explore(context.Background(), uuid.Nil, 100, ExploreOptions{})
+	_, _, _ = eng.Explore(context.Background(), uuid.Nil, 100, ExploreOptions{})
 	if aniHits.Load() == hitsAfterFirst {
 		t.Fatalf("expected cache miss after InvalidateCache")
 	}
@@ -191,9 +133,6 @@ func TestEngineExploreCalendarAndCache(t *testing.T) {
 	if len(cal) != 1 || cal[0].Title != "Frieren" {
 		t.Fatalf("unexpected calendar: %+v", cal)
 	}
-
-	// Ensure CuratedList type compiles cleanly when passed through
-	var _ gendb.CuratedList
 }
 
 func TestRerankCalibratedShelfAndFranchiseCap(t *testing.T) {

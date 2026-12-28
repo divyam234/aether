@@ -96,18 +96,6 @@ type CollectionItem struct {
 	AddedAt      pgtype.Timestamptz `json:"added_at"`
 }
 
-type CuratedList struct {
-	ID          uuid.UUID          `json:"id"`
-	Provider    string             `json:"provider"`
-	Name        string             `json:"name"`
-	ExternalRef string             `json:"external_ref"`
-	Kind        string             `json:"kind"`
-	Enabled     bool               `json:"enabled"`
-	Priority    int32              `json:"priority"`
-	CreatedAt   pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
-}
-
 type DebridAccount struct {
 	ID              uuid.UUID          `json:"id"`
 	Provider        string             `json:"provider"`

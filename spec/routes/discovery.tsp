@@ -358,45 +358,6 @@ interface ExploreDiscoveryRoutes {
     | UnauthorizedError
     | ForbiddenError
     | InternalError;
-
-  @get
-  @route("/discovery/lists")
-  @operationId("listCuratedLists")
-  listLists(): JsonResponse<200, CuratedListResponse> | UnauthorizedError | InternalError;
-
-  @post
-  @route("/discovery/lists")
-  @operationId("createCuratedList")
-  createList(@body body: CreateCuratedListRequest):
-    | JsonResponse<201, CuratedList>
-    | BadRequestError
-    | UnauthorizedError
-    | ForbiddenError
-    | InternalError;
-
-  @patch(#{ implicitOptionality: false })
-  @route("/discovery/lists/{listId}")
-  @operationId("updateCuratedList")
-  updateList(
-    @path listId: Uuid,
-    @body body: UpdateCuratedListRequest,
-  ):
-    | JsonResponse<200, CuratedList>
-    | BadRequestError
-    | UnauthorizedError
-    | ForbiddenError
-    | NotFoundError
-    | InternalError;
-
-  @delete
-  @route("/discovery/lists/{listId}")
-  @operationId("deleteCuratedList")
-  deleteList(@path listId: Uuid):
-    | EmptyResponse<204>
-    | UnauthorizedError
-    | ForbiddenError
-    | NotFoundError
-    | InternalError;
 }
 
 @tag("Discovery")

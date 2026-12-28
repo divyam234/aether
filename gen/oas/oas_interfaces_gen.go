@@ -25,10 +25,6 @@ type CreateCollectionRes interface {
 	createCollectionRes()
 }
 
-type CreateCuratedListRes interface {
-	createCuratedListRes()
-}
-
 type CreateDebridAccountRes interface {
 	createDebridAccountRes()
 }
@@ -51,10 +47,6 @@ type DeleteAddonRes interface {
 
 type DeleteCollectionRes interface {
 	deleteCollectionRes()
-}
-
-type DeleteCuratedListRes interface {
-	deleteCuratedListRes()
 }
 
 type DeleteDebridAccountRes interface {
@@ -167,10 +159,6 @@ type ListAddonsRes interface {
 
 type ListCollectionsRes interface {
 	listCollectionsRes()
-}
-
-type ListCuratedListsRes interface {
-	listCuratedListsRes()
 }
 
 type ListDebridAccountsRes interface {
@@ -307,10 +295,6 @@ type UpdateAddonRes interface {
 
 type UpdateCollectionRes interface {
 	updateCollectionRes()
-}
-
-type UpdateCuratedListRes interface {
-	updateCuratedListRes()
 }
 
 type UpdateDebridAccountRes interface {

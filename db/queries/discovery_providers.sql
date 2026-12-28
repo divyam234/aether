@@ -14,34 +14,6 @@ SET api_key_encrypted = COALESCE(EXCLUDED.api_key_encrypted, discovery_providers
     updated_at = NOW()
 RETURNING *;
 
--- name: CreateCuratedList :one
-INSERT INTO /* TEMPLATE: schema */curated_lists (id, provider, name, external_ref, kind, enabled, priority)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
-RETURNING *;
-
--- name: ListCuratedLists :many
-SELECT * FROM /* TEMPLATE: schema */curated_lists ORDER BY priority ASC, created_at ASC;
-
--- name: ListEnabledCuratedLists :many
-SELECT * FROM /* TEMPLATE: schema */curated_lists WHERE enabled = TRUE ORDER BY priority ASC, created_at ASC;
-
--- name: GetCuratedList :one
-SELECT * FROM /* TEMPLATE: schema */curated_lists WHERE id = $1;
-
--- name: UpdateCuratedList :one
-UPDATE /* TEMPLATE: schema */curated_lists
-SET name = COALESCE(sqlc.narg('name'), name),
-    external_ref = COALESCE(sqlc.narg('external_ref'), external_ref),
-    kind = COALESCE(sqlc.narg('kind'), kind),
-    enabled = COALESCE(sqlc.narg('enabled'), enabled),
-    priority = COALESCE(sqlc.narg('priority'), priority),
-    updated_at = NOW()
-WHERE id = $1
-RETURNING *;
-
--- name: DeleteCuratedList :execrows
-DELETE FROM /* TEMPLATE: schema */curated_lists WHERE id = $1;
-
 -- name: ListProfileTasteSignals :many
 SELECT
     m.id,

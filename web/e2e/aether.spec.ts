@@ -121,29 +121,15 @@ test.describe.serial("AETHER Silky Rail E2E", () => {
     await debridSwitch.click();
     await expect(debridSwitch).toHaveAttribute("aria-checked", "false");
 
-    // 6d. Verify Local Catalog section, Discovery Provider Key & Curated List CRUD
+    // 6d. Verify Local Catalog section & AniList discovery provider toggle
     await expect(page.getByTestId("local-catalog-section")).toBeVisible();
-    await page.getByTestId("configure-provider-trakt").click();
-    await page
-      .getByTestId("discovery-key-input")
-      .fill("aether-trakt-secret-4321");
-    await page.getByTestId("discovery-key-save-btn").click();
-    await expect(page.getByText(/••••4321/)).toBeVisible();
-    const afterKeyBodyText = await page.locator("body").innerText();
-    expect(afterKeyBodyText).not.toContain("aether-trakt-secret-4321");
-
-    await page.getByTestId("add-curated-list-btn").click();
-    await page.getByTestId("curated-list-name-input").fill("E2E Sci-Fi Shelf");
-    await page.getByTestId("curated-list-ref-input").fill("trending/movies");
-    await page.getByTestId("curated-list-save-btn").click();
-    await expect(
-      page.getByText("E2E Sci-Fi Shelf", { exact: true }),
-    ).toBeVisible();
-    const curatedSwitch = page.getByRole("switch", {
-      name: "Toggle E2E Sci-Fi Shelf",
+    const anilistSwitch = page.getByRole("switch", {
+      name: "Toggle AniList",
     });
-    await curatedSwitch.click();
-    await expect(curatedSwitch).toHaveAttribute("aria-checked", "false");
+    await anilistSwitch.click();
+    await expect(anilistSwitch).toHaveAttribute("aria-checked", "false");
+    await anilistSwitch.click();
+    await expect(anilistSwitch).toHaveAttribute("aria-checked", "true");
 
     // 6e. Live Local AI Embeddings Config & Toggle
     await page.getByTestId("configure-embeddings-btn").click();

@@ -234,7 +234,7 @@ func TestCatalogSyncAndDiscoveryIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 	eng.SetCatalogSyncer(syncer)
-	gotShelves, _, _, err := eng.Explore(ctx, [16]byte{}, 100, discovery.ExploreOptions{Provider: discovery.ProviderCatalog})
+	gotShelves, _, err := eng.Explore(ctx, [16]byte{}, 100, discovery.ExploreOptions{Provider: discovery.ProviderCatalog})
 	if err != nil {
 		t.Fatalf("Explore offline catalog failed: %v", err)
 	}

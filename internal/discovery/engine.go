@@ -63,8 +63,6 @@ type Engine struct {
 
 	catalog *catalogsync.Syncer
 	anilist *AniListClient
-	mdblist *MDBListClient
-	trakt   *TraktClient
 
 	mu           sync.RWMutex
 	shelfCache   map[string]cacheEntry[[]Shelf]
@@ -85,8 +83,6 @@ func NewEngine(queries *gendb.Queries, jwtSecret string) (*Engine, error) {
 		offline:     offline,
 		cacheTTL:    defaultCacheTTL,
 		anilist:     NewAniListClient(httpClient),
-		mdblist:     NewMDBListClient(httpClient),
-		trakt:       NewTraktClient(httpClient),
 		shelfCache:  make(map[string]cacheEntry[[]Shelf]),
 		calCache:    make(map[string]cacheEntry[[]CalendarEntry]),
 		detailCache: make(map[string]cacheEntry[*ResolvedMetadata]),
@@ -102,15 +98,9 @@ func (e *Engine) SetCatalogSyncer(s *catalogsync.Syncer) {
 }
 
 // WithEndpoints overrides upstream base URLs for deterministic testing.
-func (e *Engine) WithEndpoints(anilistEndpoint, mdblistBase, traktBase string) *Engine {
+func (e *Engine) WithEndpoints(anilistEndpoint string) *Engine {
 	if anilistEndpoint != "" {
 		e.anilist.endpoint = anilistEndpoint
-	}
-	if mdblistBase != "" {
-		e.mdblist.baseURL = mdblistBase
-	}
-	if traktBase != "" {
-		e.trakt.baseURL = traktBase
 	}
 	return e
 }
@@ -144,55 +134,28 @@ func (e *Engine) loadProviderStates(ctx context.Context) map[string]providerStat
 		}
 	}
 
-	out := make(map[string]providerState, 3)
-	for _, p := range []string{ProviderAniList, ProviderMDBList, ProviderTrakt} {
-		row, hasRow := rowsMap[p]
-		st := providerState{
-			Config: ProviderConfig{
-				Provider:    p,
-				RequiresKey: ProviderRequiresKey(p),
-				Enabled:     p == ProviderAniList,
-			},
-		}
-
-		if p == ProviderAniList {
-			st.Config.Configured = true
-			if hasRow {
-				st.Config.Enabled = row.Enabled
-				t := row.UpdatedAt.Time
-				st.Config.UpdatedAt = &t
-			}
-			out[p] = st
-			continue
-		}
-
-		if hasRow {
-			t := row.UpdatedAt.Time
-			st.Config.UpdatedAt = &t
-			st.Config.Enabled = row.Enabled
-			if len(row.ApiKeyEncrypted) > 0 && e.cipher != nil {
-				if key, err := e.cipher.Decrypt(row.ApiKeyEncrypted); err == nil && strings.TrimSpace(key) != "" {
-					st.APIKey = strings.TrimSpace(key)
-					st.Config.Configured = true
-					st.Config.KeyPreview = row.KeyPreview
-				}
-			}
-		}
-
-
-		out[p] = st
+	out := make(map[string]providerState, 1)
+	row, hasRow := rowsMap[ProviderAniList]
+	st := providerState{
+		Config: ProviderConfig{
+			Provider:    ProviderAniList,
+			RequiresKey: false,
+			Configured:  true,
+			Enabled:     true,
+		},
 	}
+	if hasRow {
+		st.Config.Enabled = row.Enabled
+		t := row.UpdatedAt.Time
+		st.Config.UpdatedAt = &t
+	}
+	out[ProviderAniList] = st
 	return out
 }
 
 func (e *Engine) ListProviders(ctx context.Context) []ProviderConfig {
 	states := e.loadProviderStates(ctx)
-	order := []string{ProviderAniList, ProviderMDBList, ProviderTrakt}
-	out := make([]ProviderConfig, 0, len(order))
-	for _, p := range order {
-		out = append(out, states[p].Config)
-	}
-	return out
+	return []ProviderConfig{states[ProviderAniList].Config}
 }
 
 func (e *Engine) UpsertProvider(ctx context.Context, provider string, apiKey *string, enabled *bool) (ProviderConfig, error) {
@@ -247,18 +210,7 @@ func (e *Engine) TestProvider(ctx context.Context, provider string) (*TestResult
 	if !IsValidProvider(provider) {
 		return &TestResult{Ok: false, Status: "invalid_provider", Message: "unsupported provider"}, nil
 	}
-	states := e.loadProviderStates(ctx)
-	st := states[provider]
-	switch provider {
-	case ProviderAniList:
-		return e.anilist.Test(ctx)
-	case ProviderMDBList:
-		return e.mdblist.Test(ctx, st.APIKey)
-	case ProviderTrakt:
-		return e.trakt.Test(ctx, st.APIKey)
-	default:
-		return &TestResult{Ok: false, Status: "error", Message: "unsupported provider"}, nil
-	}
+	return e.anilist.Test(ctx)
 }
 
 func (e *Engine) loadPresenceIndex(ctx context.Context) (byIMDB map[string]localPresence, byTMDB map[string]localPresence, byAniList map[string]localPresence) {
@@ -331,20 +283,9 @@ func (e *Engine) hydrateShelves(ctx context.Context, shelves []Shelf) []Shelf {
 	return out
 }
 
-func (e *Engine) Explore(ctx context.Context, profileID uuid.UUID, maxRatingRank int16, opts ExploreOptions) ([]Shelf, []ProviderConfig, []gendb.CuratedList, error) {
+func (e *Engine) Explore(ctx context.Context, profileID uuid.UUID, maxRatingRank int16, opts ExploreOptions) ([]Shelf, []ProviderConfig, error) {
 	states := e.loadProviderStates(ctx)
-	order := []string{ProviderAniList, ProviderMDBList, ProviderTrakt}
-	configs := make([]ProviderConfig, 0, len(order))
-	for _, p := range order {
-		configs = append(configs, states[p].Config)
-	}
-
-	var allLists []gendb.CuratedList
-	if e.queries != nil {
-		if lists, err := e.queries.ListCuratedLists(ctx); err == nil {
-			allLists = lists
-		}
-	}
+	configs := []ProviderConfig{states[ProviderAniList].Config}
 
 	var shelves []Shelf
 	if e.queries != nil {
@@ -353,7 +294,7 @@ func (e *Engine) Explore(ctx context.Context, profileID uuid.UUID, maxRatingRank
 		}
 	}
 
-	remoteShelves := e.fetchRemoteShelves(ctx, states, allLists, opts)
+	remoteShelves := e.fetchRemoteShelves(ctx, states, opts)
 	shelves = append(shelves, remoteShelves...)
 
 	if opts.Provider != "" {
@@ -367,10 +308,10 @@ func (e *Engine) Explore(ctx context.Context, profileID uuid.UUID, maxRatingRank
 	}
 
 	shelves = e.hydrateShelves(ctx, shelves)
-	return shelves, configs, allLists, nil
+	return shelves, configs, nil
 }
 
-func (e *Engine) fetchRemoteShelves(ctx context.Context, states map[string]providerState, allLists []gendb.CuratedList, opts ExploreOptions) []Shelf {
+func (e *Engine) fetchRemoteShelves(ctx context.Context, states map[string]providerState, opts ExploreOptions) []Shelf {
 	cacheKey := fmt.Sprintf("%s|%s|%s|%d|%d|%.1f|%s|%d|%s",
 		opts.Provider, opts.Kind, strings.ToLower(opts.Genre),
 		opts.YearMin, opts.YearMax, opts.MinRating,
@@ -391,8 +332,6 @@ func (e *Engine) fetchRemoteShelves(ctx context.Context, states map[string]provi
 
 	wantCatalog := (opts.Provider == "" || opts.Provider == ProviderCatalog) && e.catalog != nil
 	wantAniList := !e.offline && (opts.Provider == "" || opts.Provider == ProviderAniList) && states[ProviderAniList].Config.Enabled
-	wantMDBList := !e.offline && (opts.Provider == "" || opts.Provider == ProviderMDBList) && states[ProviderMDBList].Config.Configured && states[ProviderMDBList].Config.Enabled
-	wantTrakt := !e.offline && (opts.Provider == "" || opts.Provider == ProviderTrakt) && states[ProviderTrakt].Config.Configured && states[ProviderTrakt].Config.Enabled
 
 	effectiveSort := strings.ToLower(strings.TrimSpace(opts.Sort))
 	hasSort := effectiveSort != "" && effectiveSort != "featured" && effectiveSort != "trending"
@@ -517,47 +456,6 @@ func (e *Engine) fetchRemoteShelves(ctx context.Context, states map[string]provi
 				Items:    items,
 			}
 		})
-	}
-
-	for _, list := range allLists {
-		if !list.Enabled {
-			continue
-		}
-		l := list
-		if l.Provider == ProviderMDBList && wantMDBList {
-			key := states[ProviderMDBList].APIKey
-			jobs = append(jobs, func() *Shelf {
-				items, err := e.mdblist.FetchList(ctx, key, l.ExternalRef, l.Name, opts.Kind)
-				if err != nil || len(items) == 0 {
-					return nil
-				}
-				return &Shelf{
-					ID:       "mdblist:" + l.ID.String(),
-					Title:    l.Name,
-					Subtitle: "MDBList curated shelf",
-					Provider: ProviderMDBList,
-					Kind:     l.Kind,
-					Items:    items,
-				}
-			})
-		}
-		if l.Provider == ProviderTrakt && wantTrakt {
-			key := states[ProviderTrakt].APIKey
-			jobs = append(jobs, func() *Shelf {
-				items, err := e.trakt.FetchList(ctx, key, l.ExternalRef, l.Name, opts.Kind)
-				if err != nil || len(items) == 0 {
-					return nil
-				}
-				return &Shelf{
-					ID:       "trakt:" + l.ID.String(),
-					Title:    l.Name,
-					Subtitle: "Trakt curated shelf",
-					Provider: ProviderTrakt,
-					Kind:     l.Kind,
-					Items:    items,
-				}
-			})
-		}
 	}
 
 	if len(jobs) == 0 {

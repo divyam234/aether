@@ -1438,172 +1438,6 @@ paths:
         - Discovery
       security:
         - BearerAuth: []
-  /discovery/lists:
-    get:
-      operationId: listCuratedLists
-      parameters: []
-      responses:
-        '200':
-          description: The request has succeeded.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/CuratedListResponse'
-        '401':
-          description: Access is unauthorized.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '500':
-          description: Server error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-      tags:
-        - Discovery
-      security:
-        - BearerAuth: []
-    post:
-      operationId: createCuratedList
-      parameters: []
-      responses:
-        '201':
-          description: The request has succeeded and a new resource has been created as a result.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/CuratedList'
-        '400':
-          description: The server could not understand the request due to invalid syntax.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '401':
-          description: Access is unauthorized.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '403':
-          description: Access is forbidden.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '500':
-          description: Server error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-      tags:
-        - Discovery
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CreateCuratedListRequest'
-      security:
-        - BearerAuth: []
-  /discovery/lists/{listId}:
-    patch:
-      operationId: updateCuratedList
-      parameters:
-        - name: listId
-          in: path
-          required: true
-          schema:
-            $ref: '#/components/schemas/Uuid'
-      responses:
-        '200':
-          description: The request has succeeded.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/CuratedList'
-        '400':
-          description: The server could not understand the request due to invalid syntax.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '401':
-          description: Access is unauthorized.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '403':
-          description: Access is forbidden.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '404':
-          description: The server cannot find the requested resource.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '500':
-          description: Server error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-      tags:
-        - Discovery
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/UpdateCuratedListRequest'
-      security:
-        - BearerAuth: []
-    delete:
-      operationId: deleteCuratedList
-      parameters:
-        - name: listId
-          in: path
-          required: true
-          schema:
-            $ref: '#/components/schemas/Uuid'
-      responses:
-        '204':
-          description: 'There is no content to send for this request, but the headers may be useful. '
-        '401':
-          description: Access is unauthorized.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '403':
-          description: Access is forbidden.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '404':
-          description: The server cannot find the requested resource.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '500':
-          description: Server error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-      tags:
-        - Discovery
-      security:
-        - BearerAuth: []
   /discovery/providers:
     get:
       operationId: listDiscoveryProviders
@@ -4117,26 +3951,6 @@ components:
           type: string
         rules:
           $ref: '#/components/schemas/SmartCollectionRules'
-    CreateCuratedListRequest:
-      type: object
-      required:
-        - provider
-        - name
-        - externalRef
-      properties:
-        provider:
-          $ref: '#/components/schemas/CuratedListProvider'
-        name:
-          type: string
-        externalRef:
-          type: string
-        kind:
-          $ref: '#/components/schemas/CuratedListKind'
-        priority:
-          type: integer
-          format: int32
-        enabled:
-          type: boolean
     CreateDebridAccountRequest:
       type: object
       required:
@@ -4195,56 +4009,6 @@ components:
           $ref: '#/components/schemas/Uuid'
         episodeId:
           $ref: '#/components/schemas/Uuid'
-    CuratedList:
-      type: object
-      required:
-        - id
-        - provider
-        - name
-        - externalRef
-        - kind
-        - enabled
-        - priority
-        - createdAt
-      properties:
-        id:
-          $ref: '#/components/schemas/Uuid'
-        provider:
-          $ref: '#/components/schemas/CuratedListProvider'
-        name:
-          type: string
-        externalRef:
-          type: string
-        kind:
-          $ref: '#/components/schemas/CuratedListKind'
-        enabled:
-          type: boolean
-        priority:
-          type: integer
-          format: int32
-        createdAt:
-          type: string
-          format: date-time
-    CuratedListKind:
-      type: string
-      enum:
-        - movie
-        - series
-        - mixed
-    CuratedListProvider:
-      type: string
-      enum:
-        - mdblist
-        - trakt
-    CuratedListResponse:
-      type: object
-      required:
-        - items
-      properties:
-        items:
-          type: array
-          items:
-            $ref: '#/components/schemas/CuratedList'
     DebridAccount:
       type: object
       required:
@@ -4379,7 +4143,6 @@ components:
       required:
         - shelves
         - providers
-        - curatedLists
       properties:
         shelves:
           type: array
@@ -4389,10 +4152,6 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/DiscoveryProviderConfig'
-        curatedLists:
-          type: array
-          items:
-            $ref: '#/components/schemas/CuratedList'
     DiscoveryItem:
       type: object
       required:
@@ -4467,8 +4226,6 @@ components:
       type: string
       enum:
         - anilist
-        - mdblist
-        - trakt
     DiscoveryProviderListResponse:
       type: object
       required:
@@ -4633,8 +4390,6 @@ components:
       enum:
         - catalog
         - anilist
-        - mdblist
-        - trakt
     ExternalIds:
       type: object
       properties:
@@ -5665,20 +5420,6 @@ components:
           type: string
         rules:
           $ref: '#/components/schemas/SmartCollectionRules'
-    UpdateCuratedListRequest:
-      type: object
-      properties:
-        name:
-          type: string
-        externalRef:
-          type: string
-        kind:
-          $ref: '#/components/schemas/CuratedListKind'
-        priority:
-          type: integer
-          format: int32
-        enabled:
-          type: boolean
     UpdateDebridAccountRequest:
       type: object
       properties:

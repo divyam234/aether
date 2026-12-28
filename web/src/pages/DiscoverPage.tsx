@@ -105,10 +105,7 @@ export function DiscoverPage() {
   );
 
   const isExploreMode =
-    mode === "explore" ||
-    mode === "catalog" ||
-    mode === "anilist" ||
-    mode === "curated";
+    mode === "explore" || mode === "catalog" || mode === "anilist";
 
   const { data: genres = [], isLoading: genresLoading } = useQuery({
     queryKey: ["genres"],
@@ -155,7 +152,6 @@ export function DiscoverPage() {
       return {
         shelves: data?.shelves ?? [],
         providers: data?.providers ?? [],
-        curatedLists: data?.curatedLists ?? [],
         resultKey: `${mode}:${kindFilter}:${selectedGenre}:${minRatingStr}:${animeSeason}:${sort}`,
       };
     },
@@ -237,11 +233,6 @@ export function DiscoverPage() {
     if (mode === "catalog") {
       return all.filter((sh) => sh.provider === "catalog");
     }
-    if (mode === "curated") {
-      return all.filter(
-        (sh) => sh.provider === "mdblist" || sh.provider === "trakt",
-      );
-    }
     return all;
   }, [exploreData?.shelves, mode]);
 
@@ -262,9 +253,6 @@ export function DiscoverPage() {
 
   const aniConfig = exploreData?.providers.find(
     (p) => p.provider === "anilist",
-  );
-  const hasEnabledCuratedList = (exploreData?.curatedLists ?? []).some(
-    (l) => l.enabled,
   );
 
   const renderShelf = (shelf: DiscoveryShelf) => (
@@ -300,7 +288,7 @@ export function DiscoverPage() {
       <PageHeader
         icon={Sparkles}
         title="Discover"
-        subtitle="Explore local catalog, AniList, curated lists, add-on catalogs, and your library"
+        subtitle="Explore local catalog, AniList, add-on catalogs, and your library"
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button
@@ -348,12 +336,6 @@ export function DiscoverPage() {
           onClick={() => handleSelectMode("anilist")}
         >
           AniList
-        </FilterPill>
-        <FilterPill
-          active={mode === "curated"}
-          onClick={() => handleSelectMode("curated")}
-        >
-          Curated Lists
         </FilterPill>
         {catalogs.map((cat) => {
           const key = catalogSourceKey(cat);
@@ -440,27 +422,6 @@ export function DiscoverPage() {
                 {g}
               </FilterPill>
             ))}
-          </>
-        ) : mode === "curated" ? (
-          <>
-            <FilterPill
-              active={kindFilter === ""}
-              onClick={() => setKindFilter("")}
-            >
-              All
-            </FilterPill>
-            <FilterPill
-              active={kindFilter === "movie"}
-              onClick={() => setKindFilter("movie")}
-            >
-              Movies
-            </FilterPill>
-            <FilterPill
-              active={kindFilter === "series"}
-              onClick={() => setKindFilter("series")}
-            >
-              Series
-            </FilterPill>
           </>
         ) : (
           <>
@@ -606,36 +567,6 @@ export function DiscoverPage() {
             {visibleShelves.map(renderShelf)}
           </div>
         )
-      ) : mode === "curated" ? (
-        exploreLoading ? (
-          <PosterGridSkeleton count={12} />
-        ) : !hasEnabledCuratedList ? (
-          <EmptyState
-            icon={Sparkles}
-            message="No MDBList or Trakt curated shelves are enabled yet."
-            action={
-              <Button
-                variant="accent"
-                size="sm"
-                onClick={() => void navigate({ to: "/sources" })}
-              >
-                Configure in Sources &amp; Add-ons
-              </Button>
-            }
-          />
-        ) : visibleShelves.length === 0 ? (
-          <EmptyState message="No items returned from your curated shelves yet." />
-        ) : (
-          <div
-            key={exploreData?.resultKey}
-            className={cn(
-              "space-y-10 transition-opacity duration-150 ease-[var(--ease-silky)]",
-              explorePlaceholder ? "opacity-60" : "opacity-100",
-            )}
-          >
-            {visibleShelves.map(renderShelf)}
-          </div>
-        )
       ) : exploreLoading && localLoading && catalogLoading ? (
         <PosterGridSkeleton count={12} />
       ) : visibleShelves.length === 0 &&
@@ -643,7 +574,7 @@ export function DiscoverPage() {
         dedupedCatalogItems.length === 0 ? (
         <EmptyState
           icon={Sparkles}
-          message="Connect discovery providers, curated lists, or add a local media library to populate Discover."
+          message="Sync the local catalog, enable AniList, or add a local media library to populate Discover."
           action={
             <div className="flex flex-wrap items-center justify-center gap-2">
               <Button

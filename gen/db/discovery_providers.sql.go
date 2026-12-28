@@ -12,80 +12,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const createCuratedList = `-- name: CreateCuratedList :one
-INSERT INTO /* TEMPLATE: schema */curated_lists (id, provider, name, external_ref, kind, enabled, priority)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
-RETURNING id, provider, name, external_ref, kind, enabled, priority, created_at, updated_at
-`
-
-type CreateCuratedListParams struct {
-	ID          uuid.UUID `json:"id"`
-	Provider    string    `json:"provider"`
-	Name        string    `json:"name"`
-	ExternalRef string    `json:"external_ref"`
-	Kind        string    `json:"kind"`
-	Enabled     bool      `json:"enabled"`
-	Priority    int32     `json:"priority"`
-}
-
-func (q *Queries) CreateCuratedList(ctx context.Context, arg CreateCuratedListParams) (CuratedList, error) {
-	row := q.db.QueryRow(ctx, createCuratedList,
-		arg.ID,
-		arg.Provider,
-		arg.Name,
-		arg.ExternalRef,
-		arg.Kind,
-		arg.Enabled,
-		arg.Priority,
-	)
-	var i CuratedList
-	err := row.Scan(
-		&i.ID,
-		&i.Provider,
-		&i.Name,
-		&i.ExternalRef,
-		&i.Kind,
-		&i.Enabled,
-		&i.Priority,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-	)
-	return i, err
-}
-
-const deleteCuratedList = `-- name: DeleteCuratedList :execrows
-DELETE FROM /* TEMPLATE: schema */curated_lists WHERE id = $1
-`
-
-func (q *Queries) DeleteCuratedList(ctx context.Context, id uuid.UUID) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteCuratedList, id)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
-const getCuratedList = `-- name: GetCuratedList :one
-SELECT id, provider, name, external_ref, kind, enabled, priority, created_at, updated_at FROM /* TEMPLATE: schema */curated_lists WHERE id = $1
-`
-
-func (q *Queries) GetCuratedList(ctx context.Context, id uuid.UUID) (CuratedList, error) {
-	row := q.db.QueryRow(ctx, getCuratedList, id)
-	var i CuratedList
-	err := row.Scan(
-		&i.ID,
-		&i.Provider,
-		&i.Name,
-		&i.ExternalRef,
-		&i.Kind,
-		&i.Enabled,
-		&i.Priority,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-	)
-	return i, err
-}
-
 const getDiscoveryProvider = `-- name: GetDiscoveryProvider :one
 SELECT provider, api_key_encrypted, key_preview, enabled, updated_at FROM /* TEMPLATE: schema */discovery_providers WHERE provider = $1
 `
@@ -101,40 +27,6 @@ func (q *Queries) GetDiscoveryProvider(ctx context.Context, provider string) (Di
 		&i.UpdatedAt,
 	)
 	return i, err
-}
-
-const listCuratedLists = `-- name: ListCuratedLists :many
-SELECT id, provider, name, external_ref, kind, enabled, priority, created_at, updated_at FROM /* TEMPLATE: schema */curated_lists ORDER BY priority ASC, created_at ASC
-`
-
-func (q *Queries) ListCuratedLists(ctx context.Context) ([]CuratedList, error) {
-	rows, err := q.db.Query(ctx, listCuratedLists)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []CuratedList{}
-	for rows.Next() {
-		var i CuratedList
-		if err := rows.Scan(
-			&i.ID,
-			&i.Provider,
-			&i.Name,
-			&i.ExternalRef,
-			&i.Kind,
-			&i.Enabled,
-			&i.Priority,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const listDiscoveryProviders = `-- name: ListDiscoveryProviders :many
@@ -155,40 +47,6 @@ func (q *Queries) ListDiscoveryProviders(ctx context.Context) ([]DiscoveryProvid
 			&i.ApiKeyEncrypted,
 			&i.KeyPreview,
 			&i.Enabled,
-			&i.UpdatedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listEnabledCuratedLists = `-- name: ListEnabledCuratedLists :many
-SELECT id, provider, name, external_ref, kind, enabled, priority, created_at, updated_at FROM /* TEMPLATE: schema */curated_lists WHERE enabled = TRUE ORDER BY priority ASC, created_at ASC
-`
-
-func (q *Queries) ListEnabledCuratedLists(ctx context.Context) ([]CuratedList, error) {
-	rows, err := q.db.Query(ctx, listEnabledCuratedLists)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []CuratedList{}
-	for rows.Next() {
-		var i CuratedList
-		if err := rows.Scan(
-			&i.ID,
-			&i.Provider,
-			&i.Name,
-			&i.ExternalRef,
-			&i.Kind,
-			&i.Enabled,
-			&i.Priority,
-			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {
 			return nil, err
@@ -320,51 +178,6 @@ func (q *Queries) ListProfileTasteSignals(ctx context.Context, arg ListProfileTa
 		return nil, err
 	}
 	return items, nil
-}
-
-const updateCuratedList = `-- name: UpdateCuratedList :one
-UPDATE /* TEMPLATE: schema */curated_lists
-SET name = COALESCE($2, name),
-    external_ref = COALESCE($3, external_ref),
-    kind = COALESCE($4, kind),
-    enabled = COALESCE($5, enabled),
-    priority = COALESCE($6, priority),
-    updated_at = NOW()
-WHERE id = $1
-RETURNING id, provider, name, external_ref, kind, enabled, priority, created_at, updated_at
-`
-
-type UpdateCuratedListParams struct {
-	ID          uuid.UUID   `json:"id"`
-	Name        pgtype.Text `json:"name"`
-	ExternalRef pgtype.Text `json:"external_ref"`
-	Kind        pgtype.Text `json:"kind"`
-	Enabled     pgtype.Bool `json:"enabled"`
-	Priority    pgtype.Int4 `json:"priority"`
-}
-
-func (q *Queries) UpdateCuratedList(ctx context.Context, arg UpdateCuratedListParams) (CuratedList, error) {
-	row := q.db.QueryRow(ctx, updateCuratedList,
-		arg.ID,
-		arg.Name,
-		arg.ExternalRef,
-		arg.Kind,
-		arg.Enabled,
-		arg.Priority,
-	)
-	var i CuratedList
-	err := row.Scan(
-		&i.ID,
-		&i.Provider,
-		&i.Name,
-		&i.ExternalRef,
-		&i.Kind,
-		&i.Enabled,
-		&i.Priority,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-	)
-	return i, err
 }
 
 const upsertDiscoveryProvider = `-- name: UpsertDiscoveryProvider :one

@@ -32,10 +32,6 @@ type Handler interface {
 	//
 	// POST /collections
 	CreateCollection(ctx context.Context, req *CreateCollectionRequest) (CreateCollectionRes, error)
-	// CreateCuratedList implements createCuratedList operation.
-	//
-	// POST /discovery/lists
-	CreateCuratedList(ctx context.Context, req *CreateCuratedListRequest) (CreateCuratedListRes, error)
 	// CreateDebridAccount implements createDebridAccount operation.
 	//
 	// POST /debrid
@@ -60,10 +56,6 @@ type Handler interface {
 	//
 	// DELETE /collections/{collectionId}
 	DeleteCollection(ctx context.Context, params DeleteCollectionParams) (DeleteCollectionRes, error)
-	// DeleteCuratedList implements deleteCuratedList operation.
-	//
-	// DELETE /discovery/lists/{listId}
-	DeleteCuratedList(ctx context.Context, params DeleteCuratedListParams) (DeleteCuratedListRes, error)
 	// DeleteDebridAccount implements deleteDebridAccount operation.
 	//
 	// DELETE /debrid/{accountId}
@@ -176,10 +168,6 @@ type Handler interface {
 	//
 	// GET /collections
 	ListCollections(ctx context.Context) (ListCollectionsRes, error)
-	// ListCuratedLists implements listCuratedLists operation.
-	//
-	// GET /discovery/lists
-	ListCuratedLists(ctx context.Context) (ListCuratedListsRes, error)
 	// ListDebridAccounts implements listDebridAccounts operation.
 	//
 	// GET /debrid
@@ -316,10 +304,6 @@ type Handler interface {
 	//
 	// PATCH /collections/{collectionId}
 	UpdateCollection(ctx context.Context, req *UpdateCollectionRequest, params UpdateCollectionParams) (UpdateCollectionRes, error)
-	// UpdateCuratedList implements updateCuratedList operation.
-	//
-	// PATCH /discovery/lists/{listId}
-	UpdateCuratedList(ctx context.Context, req *UpdateCuratedListRequest, params UpdateCuratedListParams) (UpdateCuratedListRes, error)
 	// UpdateDebridAccount implements updateDebridAccount operation.
 	//
 	// PATCH /debrid/{accountId}

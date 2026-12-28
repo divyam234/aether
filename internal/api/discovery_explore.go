@@ -2,14 +2,7 @@ package api
 
 import (
 	"context"
-	"errors"
-	"strings"
 
-	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
-
-	gendb "github.com/divyam234/aether/gen/db"
 	"github.com/divyam234/aether/gen/oas"
 	"github.com/divyam234/aether/internal/auth"
 	"github.com/divyam234/aether/internal/discovery"
@@ -30,19 +23,6 @@ func toOASDiscoveryProvider(c discovery.ProviderConfig) oas.DiscoveryProviderCon
 		out.UpdatedAt = oas.NewOptDateTime(*c.UpdatedAt)
 	}
 	return out
-}
-
-func toOASCuratedList(l gendb.CuratedList) oas.CuratedList {
-	return oas.CuratedList{
-		ID:          toOasUUID(l.ID),
-		Provider:    oas.CuratedListProvider(l.Provider),
-		Name:        l.Name,
-		ExternalRef: l.ExternalRef,
-		Kind:        oas.CuratedListKind(l.Kind),
-		Enabled:     l.Enabled,
-		Priority:    l.Priority,
-		CreatedAt:   l.CreatedAt.Time,
-	}
 }
 
 func toOASExternalIDs(ext map[string]string) oas.ExternalIds {
@@ -73,9 +53,8 @@ func (h *Handler) ExploreDiscovery(ctx context.Context, params oas.ExploreDiscov
 	}
 	if h.discovery == nil {
 		return &oas.DiscoveryExploreResponse{
-			Shelves:      []oas.DiscoveryShelf{},
-			Providers:    []oas.DiscoveryProviderConfig{},
-			CuratedLists: []oas.CuratedList{},
+			Shelves:   []oas.DiscoveryShelf{},
+			Providers: []oas.DiscoveryProviderConfig{},
 		}, nil
 	}
 
@@ -108,7 +87,7 @@ func (h *Handler) ExploreDiscovery(ctx context.Context, params oas.ExploreDiscov
 		opts.Sort = params.Sort.Value
 	}
 
-	shelves, providers, lists, err := h.discovery.Explore(ctx, pid, h.maxRatingRankForProfile(ctx), opts)
+	shelves, providers, err := h.discovery.Explore(ctx, pid, h.maxRatingRankForProfile(ctx), opts)
 	if err != nil {
 		e := errEnv("internal_error", err.Error())
 		return (*oas.ExploreDiscoveryInternalServerError)(&e), nil
@@ -172,15 +151,10 @@ func (h *Handler) ExploreDiscovery(ctx context.Context, params oas.ExploreDiscov
 	for _, p := range providers {
 		oasProviders = append(oasProviders, toOASDiscoveryProvider(p))
 	}
-	oasLists := make([]oas.CuratedList, 0, len(lists))
-	for _, l := range lists {
-		oasLists = append(oasLists, toOASCuratedList(l))
-	}
 
 	return &oas.DiscoveryExploreResponse{
-		Shelves:      oasShelves,
-		Providers:    oasProviders,
-		CuratedLists: oasLists,
+		Shelves:   oasShelves,
+		Providers: oasProviders,
 	}, nil
 }
 
@@ -325,139 +299,4 @@ func (h *Handler) TestDiscoveryProvider(ctx context.Context, params oas.TestDisc
 		out.Message = oas.NewOptString(res.Message)
 	}
 	return out, nil
-}
-
-func (h *Handler) ListCuratedLists(ctx context.Context) (oas.ListCuratedListsRes, error) {
-	rows, err := h.queries.ListCuratedLists(ctx)
-	if err != nil {
-		e := errEnv("internal_error", err.Error())
-		return (*oas.ListCuratedListsInternalServerError)(&e), nil
-	}
-	items := make([]oas.CuratedList, 0, len(rows))
-	for _, r := range rows {
-		items = append(items, toOASCuratedList(r))
-	}
-	return &oas.CuratedListResponse{Items: items}, nil
-}
-
-func (h *Handler) CreateCuratedList(ctx context.Context, req *oas.CreateCuratedListRequest) (oas.CreateCuratedListRes, error) {
-	claims, ok := auth.ClaimsFromContext(ctx)
-	if !ok {
-		e := errEnv("unauthorized", "missing claims")
-		return (*oas.CreateCuratedListUnauthorized)(&e), nil
-	}
-	if claims.Role != "admin" {
-		e := errEnv("forbidden", "admin role required to manage curated lists")
-		return (*oas.CreateCuratedListForbidden)(&e), nil
-	}
-	name := strings.TrimSpace(req.Name)
-	ref := strings.TrimSpace(req.ExternalRef)
-	if name == "" || ref == "" {
-		e := errEnv("invalid_input", "name and externalRef are required")
-		return (*oas.CreateCuratedListBadRequest)(&e), nil
-	}
-	kind := "mixed"
-	if req.Kind.Set {
-		kind = string(req.Kind.Value)
-	}
-	priority := int32(100)
-	if req.Priority.Set {
-		priority = req.Priority.Value
-	}
-	enabled := true
-	if req.Enabled.Set {
-		enabled = req.Enabled.Value
-	}
-	id, err := uuid.NewV7()
-	if err != nil {
-		e := errEnv("internal_error", err.Error())
-		return (*oas.CreateCuratedListInternalServerError)(&e), nil
-	}
-	row, err := h.queries.CreateCuratedList(ctx, gendb.CreateCuratedListParams{
-		ID:          id,
-		Provider:    string(req.Provider),
-		Name:        name,
-		ExternalRef: ref,
-		Kind:        kind,
-		Enabled:     enabled,
-		Priority:    priority,
-	})
-	if err != nil {
-		e := errEnv("internal_error", err.Error())
-		return (*oas.CreateCuratedListInternalServerError)(&e), nil
-	}
-	if h.discovery != nil {
-		h.discovery.InvalidateCache()
-	}
-	out := toOASCuratedList(row)
-	return &out, nil
-}
-
-func (h *Handler) UpdateCuratedList(ctx context.Context, req *oas.UpdateCuratedListRequest, params oas.UpdateCuratedListParams) (oas.UpdateCuratedListRes, error) {
-	claims, ok := auth.ClaimsFromContext(ctx)
-	if !ok {
-		e := errEnv("unauthorized", "missing claims")
-		return (*oas.UpdateCuratedListUnauthorized)(&e), nil
-	}
-	if claims.Role != "admin" {
-		e := errEnv("forbidden", "admin role required to manage curated lists")
-		return (*oas.UpdateCuratedListForbidden)(&e), nil
-	}
-	arg := gendb.UpdateCuratedListParams{
-		ID: fromOasUUID(params.ListId),
-	}
-	if req.Name.Set {
-		arg.Name = pgtype.Text{String: strings.TrimSpace(req.Name.Value), Valid: true}
-	}
-	if req.ExternalRef.Set {
-		arg.ExternalRef = pgtype.Text{String: strings.TrimSpace(req.ExternalRef.Value), Valid: true}
-	}
-	if req.Kind.Set {
-		arg.Kind = pgtype.Text{String: string(req.Kind.Value), Valid: true}
-	}
-	if req.Enabled.Set {
-		arg.Enabled = pgtype.Bool{Bool: req.Enabled.Value, Valid: true}
-	}
-	if req.Priority.Set {
-		arg.Priority = pgtype.Int4{Int32: req.Priority.Value, Valid: true}
-	}
-	row, err := h.queries.UpdateCuratedList(ctx, arg)
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			e := errEnv("not_found", "curated list not found")
-			return (*oas.UpdateCuratedListNotFound)(&e), nil
-		}
-		e := errEnv("internal_error", err.Error())
-		return (*oas.UpdateCuratedListInternalServerError)(&e), nil
-	}
-	if h.discovery != nil {
-		h.discovery.InvalidateCache()
-	}
-	out := toOASCuratedList(row)
-	return &out, nil
-}
-
-func (h *Handler) DeleteCuratedList(ctx context.Context, params oas.DeleteCuratedListParams) (oas.DeleteCuratedListRes, error) {
-	claims, ok := auth.ClaimsFromContext(ctx)
-	if !ok {
-		e := errEnv("unauthorized", "missing claims")
-		return (*oas.DeleteCuratedListUnauthorized)(&e), nil
-	}
-	if claims.Role != "admin" {
-		e := errEnv("forbidden", "admin role required to manage curated lists")
-		return (*oas.DeleteCuratedListForbidden)(&e), nil
-	}
-	n, err := h.queries.DeleteCuratedList(ctx, fromOasUUID(params.ListId))
-	if err != nil {
-		e := errEnv("internal_error", err.Error())
-		return (*oas.DeleteCuratedListInternalServerError)(&e), nil
-	}
-	if n == 0 {
-		e := errEnv("not_found", "curated list not found")
-		return (*oas.DeleteCuratedListNotFound)(&e), nil
-	}
-	if h.discovery != nil {
-		h.discovery.InvalidateCache()
-	}
-	return &oas.DeleteCuratedListNoContent{}, nil
 }

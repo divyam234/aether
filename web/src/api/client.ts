@@ -26,9 +26,6 @@ export type ExploreProviderFilter = Schemas["ExploreProviderFilter"];
 export type DiscoveryProviderConfig = Schemas["DiscoveryProviderConfig"];
 export type DiscoveryProviderTestResponse =
   Schemas["DiscoveryProviderTestResponse"];
-export type CuratedListProvider = Schemas["CuratedListProvider"];
-export type CuratedListKind = Schemas["CuratedListKind"];
-export type CuratedList = Schemas["CuratedList"];
 export type DiscoveryItem = Schemas["DiscoveryItem"];
 export type DiscoveryShelf = Schemas["DiscoveryShelf"];
 export type DiscoveryExploreResponse = Schemas["DiscoveryExploreResponse"];

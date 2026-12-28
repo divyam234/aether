@@ -1521,92 +1521,6 @@ type CreateCollectionUnauthorized ErrorEnvelope
 
 func (*CreateCollectionUnauthorized) createCollectionRes() {}
 
-type CreateCuratedListBadRequest ErrorEnvelope
-
-func (*CreateCuratedListBadRequest) createCuratedListRes() {}
-
-type CreateCuratedListForbidden ErrorEnvelope
-
-func (*CreateCuratedListForbidden) createCuratedListRes() {}
-
-type CreateCuratedListInternalServerError ErrorEnvelope
-
-func (*CreateCuratedListInternalServerError) createCuratedListRes() {}
-
-// Ref: #/components/schemas/CreateCuratedListRequest
-type CreateCuratedListRequest struct {
-	Provider    CuratedListProvider `json:"provider"`
-	Name        string              `json:"name"`
-	ExternalRef string              `json:"externalRef"`
-	Kind        OptCuratedListKind  `json:"kind"`
-	Priority    OptInt32            `json:"priority"`
-	Enabled     OptBool             `json:"enabled"`
-}
-
-// GetProvider returns the value of Provider.
-func (s *CreateCuratedListRequest) GetProvider() CuratedListProvider {
-	return s.Provider
-}
-
-// GetName returns the value of Name.
-func (s *CreateCuratedListRequest) GetName() string {
-	return s.Name
-}
-
-// GetExternalRef returns the value of ExternalRef.
-func (s *CreateCuratedListRequest) GetExternalRef() string {
-	return s.ExternalRef
-}
-
-// GetKind returns the value of Kind.
-func (s *CreateCuratedListRequest) GetKind() OptCuratedListKind {
-	return s.Kind
-}
-
-// GetPriority returns the value of Priority.
-func (s *CreateCuratedListRequest) GetPriority() OptInt32 {
-	return s.Priority
-}
-
-// GetEnabled returns the value of Enabled.
-func (s *CreateCuratedListRequest) GetEnabled() OptBool {
-	return s.Enabled
-}
-
-// SetProvider sets the value of Provider.
-func (s *CreateCuratedListRequest) SetProvider(val CuratedListProvider) {
-	s.Provider = val
-}
-
-// SetName sets the value of Name.
-func (s *CreateCuratedListRequest) SetName(val string) {
-	s.Name = val
-}
-
-// SetExternalRef sets the value of ExternalRef.
-func (s *CreateCuratedListRequest) SetExternalRef(val string) {
-	s.ExternalRef = val
-}
-
-// SetKind sets the value of Kind.
-func (s *CreateCuratedListRequest) SetKind(val OptCuratedListKind) {
-	s.Kind = val
-}
-
-// SetPriority sets the value of Priority.
-func (s *CreateCuratedListRequest) SetPriority(val OptInt32) {
-	s.Priority = val
-}
-
-// SetEnabled sets the value of Enabled.
-func (s *CreateCuratedListRequest) SetEnabled(val OptBool) {
-	s.Enabled = val
-}
-
-type CreateCuratedListUnauthorized ErrorEnvelope
-
-func (*CreateCuratedListUnauthorized) createCuratedListRes() {}
-
 type CreateDebridAccountBadRequest ErrorEnvelope
 
 func (*CreateDebridAccountBadRequest) createDebridAccountRes() {}
@@ -1858,209 +1772,6 @@ func (s *CreateWatchPartyRequest) SetEpisodeId(val OptUUID) {
 type CreateWatchPartyUnauthorized ErrorEnvelope
 
 func (*CreateWatchPartyUnauthorized) createWatchPartyRes() {}
-
-// Ref: #/components/schemas/CuratedList
-type CuratedList struct {
-	ID          UUID                `json:"id"`
-	Provider    CuratedListProvider `json:"provider"`
-	Name        string              `json:"name"`
-	ExternalRef string              `json:"externalRef"`
-	Kind        CuratedListKind     `json:"kind"`
-	Enabled     bool                `json:"enabled"`
-	Priority    int32               `json:"priority"`
-	CreatedAt   time.Time           `json:"createdAt"`
-}
-
-// GetID returns the value of ID.
-func (s *CuratedList) GetID() UUID {
-	return s.ID
-}
-
-// GetProvider returns the value of Provider.
-func (s *CuratedList) GetProvider() CuratedListProvider {
-	return s.Provider
-}
-
-// GetName returns the value of Name.
-func (s *CuratedList) GetName() string {
-	return s.Name
-}
-
-// GetExternalRef returns the value of ExternalRef.
-func (s *CuratedList) GetExternalRef() string {
-	return s.ExternalRef
-}
-
-// GetKind returns the value of Kind.
-func (s *CuratedList) GetKind() CuratedListKind {
-	return s.Kind
-}
-
-// GetEnabled returns the value of Enabled.
-func (s *CuratedList) GetEnabled() bool {
-	return s.Enabled
-}
-
-// GetPriority returns the value of Priority.
-func (s *CuratedList) GetPriority() int32 {
-	return s.Priority
-}
-
-// GetCreatedAt returns the value of CreatedAt.
-func (s *CuratedList) GetCreatedAt() time.Time {
-	return s.CreatedAt
-}
-
-// SetID sets the value of ID.
-func (s *CuratedList) SetID(val UUID) {
-	s.ID = val
-}
-
-// SetProvider sets the value of Provider.
-func (s *CuratedList) SetProvider(val CuratedListProvider) {
-	s.Provider = val
-}
-
-// SetName sets the value of Name.
-func (s *CuratedList) SetName(val string) {
-	s.Name = val
-}
-
-// SetExternalRef sets the value of ExternalRef.
-func (s *CuratedList) SetExternalRef(val string) {
-	s.ExternalRef = val
-}
-
-// SetKind sets the value of Kind.
-func (s *CuratedList) SetKind(val CuratedListKind) {
-	s.Kind = val
-}
-
-// SetEnabled sets the value of Enabled.
-func (s *CuratedList) SetEnabled(val bool) {
-	s.Enabled = val
-}
-
-// SetPriority sets the value of Priority.
-func (s *CuratedList) SetPriority(val int32) {
-	s.Priority = val
-}
-
-// SetCreatedAt sets the value of CreatedAt.
-func (s *CuratedList) SetCreatedAt(val time.Time) {
-	s.CreatedAt = val
-}
-
-func (*CuratedList) createCuratedListRes() {}
-func (*CuratedList) updateCuratedListRes() {}
-
-// Ref: #/components/schemas/CuratedListKind
-type CuratedListKind string
-
-const (
-	CuratedListKindMovie  CuratedListKind = "movie"
-	CuratedListKindSeries CuratedListKind = "series"
-	CuratedListKindMixed  CuratedListKind = "mixed"
-)
-
-// AllValues returns all CuratedListKind values.
-func (CuratedListKind) AllValues() []CuratedListKind {
-	return []CuratedListKind{
-		CuratedListKindMovie,
-		CuratedListKindSeries,
-		CuratedListKindMixed,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s CuratedListKind) MarshalText() ([]byte, error) {
-	switch s {
-	case CuratedListKindMovie:
-		return []byte(s), nil
-	case CuratedListKindSeries:
-		return []byte(s), nil
-	case CuratedListKindMixed:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *CuratedListKind) UnmarshalText(data []byte) error {
-	switch CuratedListKind(data) {
-	case CuratedListKindMovie:
-		*s = CuratedListKindMovie
-		return nil
-	case CuratedListKindSeries:
-		*s = CuratedListKindSeries
-		return nil
-	case CuratedListKindMixed:
-		*s = CuratedListKindMixed
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// Ref: #/components/schemas/CuratedListProvider
-type CuratedListProvider string
-
-const (
-	CuratedListProviderMdblist CuratedListProvider = "mdblist"
-	CuratedListProviderTrakt   CuratedListProvider = "trakt"
-)
-
-// AllValues returns all CuratedListProvider values.
-func (CuratedListProvider) AllValues() []CuratedListProvider {
-	return []CuratedListProvider{
-		CuratedListProviderMdblist,
-		CuratedListProviderTrakt,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s CuratedListProvider) MarshalText() ([]byte, error) {
-	switch s {
-	case CuratedListProviderMdblist:
-		return []byte(s), nil
-	case CuratedListProviderTrakt:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *CuratedListProvider) UnmarshalText(data []byte) error {
-	switch CuratedListProvider(data) {
-	case CuratedListProviderMdblist:
-		*s = CuratedListProviderMdblist
-		return nil
-	case CuratedListProviderTrakt:
-		*s = CuratedListProviderTrakt
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// Ref: #/components/schemas/CuratedListResponse
-type CuratedListResponse struct {
-	Items []CuratedList `json:"items"`
-}
-
-// GetItems returns the value of Items.
-func (s *CuratedListResponse) GetItems() []CuratedList {
-	return s.Items
-}
-
-// SetItems sets the value of Items.
-func (s *CuratedListResponse) SetItems(val []CuratedList) {
-	s.Items = val
-}
-
-func (*CuratedListResponse) listCuratedListsRes() {}
 
 // Ref: #/components/schemas/DebridAccount
 type DebridAccount struct {
@@ -2387,27 +2098,6 @@ type DeleteCollectionUnauthorized ErrorEnvelope
 
 func (*DeleteCollectionUnauthorized) deleteCollectionRes() {}
 
-type DeleteCuratedListForbidden ErrorEnvelope
-
-func (*DeleteCuratedListForbidden) deleteCuratedListRes() {}
-
-type DeleteCuratedListInternalServerError ErrorEnvelope
-
-func (*DeleteCuratedListInternalServerError) deleteCuratedListRes() {}
-
-// DeleteCuratedListNoContent is response for DeleteCuratedList operation.
-type DeleteCuratedListNoContent struct{}
-
-func (*DeleteCuratedListNoContent) deleteCuratedListRes() {}
-
-type DeleteCuratedListNotFound ErrorEnvelope
-
-func (*DeleteCuratedListNotFound) deleteCuratedListRes() {}
-
-type DeleteCuratedListUnauthorized ErrorEnvelope
-
-func (*DeleteCuratedListUnauthorized) deleteCuratedListRes() {}
-
 type DeleteDebridAccountForbidden ErrorEnvelope
 
 func (*DeleteDebridAccountForbidden) deleteDebridAccountRes() {}
@@ -2719,9 +2409,8 @@ func (s *DeviceCodeStatus) UnmarshalText(data []byte) error {
 
 // Ref: #/components/schemas/DiscoveryExploreResponse
 type DiscoveryExploreResponse struct {
-	Shelves      []DiscoveryShelf          `json:"shelves"`
-	Providers    []DiscoveryProviderConfig `json:"providers"`
-	CuratedLists []CuratedList             `json:"curatedLists"`
+	Shelves   []DiscoveryShelf          `json:"shelves"`
+	Providers []DiscoveryProviderConfig `json:"providers"`
 }
 
 // GetShelves returns the value of Shelves.
@@ -2734,11 +2423,6 @@ func (s *DiscoveryExploreResponse) GetProviders() []DiscoveryProviderConfig {
 	return s.Providers
 }
 
-// GetCuratedLists returns the value of CuratedLists.
-func (s *DiscoveryExploreResponse) GetCuratedLists() []CuratedList {
-	return s.CuratedLists
-}
-
 // SetShelves sets the value of Shelves.
 func (s *DiscoveryExploreResponse) SetShelves(val []DiscoveryShelf) {
 	s.Shelves = val
@@ -2747,11 +2431,6 @@ func (s *DiscoveryExploreResponse) SetShelves(val []DiscoveryShelf) {
 // SetProviders sets the value of Providers.
 func (s *DiscoveryExploreResponse) SetProviders(val []DiscoveryProviderConfig) {
 	s.Providers = val
-}
-
-// SetCuratedLists sets the value of CuratedLists.
-func (s *DiscoveryExploreResponse) SetCuratedLists(val []CuratedList) {
-	s.CuratedLists = val
 }
 
 func (*DiscoveryExploreResponse) exploreDiscoveryRes() {}
@@ -3013,16 +2692,12 @@ type DiscoveryProviderKind string
 
 const (
 	DiscoveryProviderKindAnilist DiscoveryProviderKind = "anilist"
-	DiscoveryProviderKindMdblist DiscoveryProviderKind = "mdblist"
-	DiscoveryProviderKindTrakt   DiscoveryProviderKind = "trakt"
 )
 
 // AllValues returns all DiscoveryProviderKind values.
 func (DiscoveryProviderKind) AllValues() []DiscoveryProviderKind {
 	return []DiscoveryProviderKind{
 		DiscoveryProviderKindAnilist,
-		DiscoveryProviderKindMdblist,
-		DiscoveryProviderKindTrakt,
 	}
 }
 
@@ -3030,10 +2705,6 @@ func (DiscoveryProviderKind) AllValues() []DiscoveryProviderKind {
 func (s DiscoveryProviderKind) MarshalText() ([]byte, error) {
 	switch s {
 	case DiscoveryProviderKindAnilist:
-		return []byte(s), nil
-	case DiscoveryProviderKindMdblist:
-		return []byte(s), nil
-	case DiscoveryProviderKindTrakt:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -3045,12 +2716,6 @@ func (s *DiscoveryProviderKind) UnmarshalText(data []byte) error {
 	switch DiscoveryProviderKind(data) {
 	case DiscoveryProviderKindAnilist:
 		*s = DiscoveryProviderKindAnilist
-		return nil
-	case DiscoveryProviderKindMdblist:
-		*s = DiscoveryProviderKindMdblist
-		return nil
-	case DiscoveryProviderKindTrakt:
-		*s = DiscoveryProviderKindTrakt
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -3566,8 +3231,6 @@ type ExploreProviderFilter string
 const (
 	ExploreProviderFilterCatalog ExploreProviderFilter = "catalog"
 	ExploreProviderFilterAnilist ExploreProviderFilter = "anilist"
-	ExploreProviderFilterMdblist ExploreProviderFilter = "mdblist"
-	ExploreProviderFilterTrakt   ExploreProviderFilter = "trakt"
 )
 
 // AllValues returns all ExploreProviderFilter values.
@@ -3575,8 +3238,6 @@ func (ExploreProviderFilter) AllValues() []ExploreProviderFilter {
 	return []ExploreProviderFilter{
 		ExploreProviderFilterCatalog,
 		ExploreProviderFilterAnilist,
-		ExploreProviderFilterMdblist,
-		ExploreProviderFilterTrakt,
 	}
 }
 
@@ -3586,10 +3247,6 @@ func (s ExploreProviderFilter) MarshalText() ([]byte, error) {
 	case ExploreProviderFilterCatalog:
 		return []byte(s), nil
 	case ExploreProviderFilterAnilist:
-		return []byte(s), nil
-	case ExploreProviderFilterMdblist:
-		return []byte(s), nil
-	case ExploreProviderFilterTrakt:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -3604,12 +3261,6 @@ func (s *ExploreProviderFilter) UnmarshalText(data []byte) error {
 		return nil
 	case ExploreProviderFilterAnilist:
 		*s = ExploreProviderFilterAnilist
-		return nil
-	case ExploreProviderFilterMdblist:
-		*s = ExploreProviderFilterMdblist
-		return nil
-	case ExploreProviderFilterTrakt:
-		*s = ExploreProviderFilterTrakt
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -4283,14 +3934,6 @@ func (*ListCollectionsInternalServerError) listCollectionsRes() {}
 type ListCollectionsUnauthorized ErrorEnvelope
 
 func (*ListCollectionsUnauthorized) listCollectionsRes() {}
-
-type ListCuratedListsInternalServerError ErrorEnvelope
-
-func (*ListCuratedListsInternalServerError) listCuratedListsRes() {}
-
-type ListCuratedListsUnauthorized ErrorEnvelope
-
-func (*ListCuratedListsUnauthorized) listCuratedListsRes() {}
 
 type ListDebridAccountsInternalServerError ErrorEnvelope
 
@@ -5659,52 +5302,6 @@ func (o OptBool) Get() (v bool, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptBool) Or(d bool) bool {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptCuratedListKind returns new OptCuratedListKind with value set to v.
-func NewOptCuratedListKind(v CuratedListKind) OptCuratedListKind {
-	return OptCuratedListKind{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptCuratedListKind is optional CuratedListKind.
-type OptCuratedListKind struct {
-	Value CuratedListKind
-	Set   bool
-}
-
-// IsSet returns true if OptCuratedListKind was set.
-func (o OptCuratedListKind) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptCuratedListKind) Reset() {
-	var v CuratedListKind
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptCuratedListKind) SetTo(v CuratedListKind) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptCuratedListKind) Get() (v CuratedListKind, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptCuratedListKind) Or(d CuratedListKind) CuratedListKind {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -8600,85 +8197,6 @@ func (s *UpdateCollectionRequest) SetRules(val OptSmartCollectionRules) {
 type UpdateCollectionUnauthorized ErrorEnvelope
 
 func (*UpdateCollectionUnauthorized) updateCollectionRes() {}
-
-type UpdateCuratedListBadRequest ErrorEnvelope
-
-func (*UpdateCuratedListBadRequest) updateCuratedListRes() {}
-
-type UpdateCuratedListForbidden ErrorEnvelope
-
-func (*UpdateCuratedListForbidden) updateCuratedListRes() {}
-
-type UpdateCuratedListInternalServerError ErrorEnvelope
-
-func (*UpdateCuratedListInternalServerError) updateCuratedListRes() {}
-
-type UpdateCuratedListNotFound ErrorEnvelope
-
-func (*UpdateCuratedListNotFound) updateCuratedListRes() {}
-
-// Ref: #/components/schemas/UpdateCuratedListRequest
-type UpdateCuratedListRequest struct {
-	Name        OptString          `json:"name"`
-	ExternalRef OptString          `json:"externalRef"`
-	Kind        OptCuratedListKind `json:"kind"`
-	Priority    OptInt32           `json:"priority"`
-	Enabled     OptBool            `json:"enabled"`
-}
-
-// GetName returns the value of Name.
-func (s *UpdateCuratedListRequest) GetName() OptString {
-	return s.Name
-}
-
-// GetExternalRef returns the value of ExternalRef.
-func (s *UpdateCuratedListRequest) GetExternalRef() OptString {
-	return s.ExternalRef
-}
-
-// GetKind returns the value of Kind.
-func (s *UpdateCuratedListRequest) GetKind() OptCuratedListKind {
-	return s.Kind
-}
-
-// GetPriority returns the value of Priority.
-func (s *UpdateCuratedListRequest) GetPriority() OptInt32 {
-	return s.Priority
-}
-
-// GetEnabled returns the value of Enabled.
-func (s *UpdateCuratedListRequest) GetEnabled() OptBool {
-	return s.Enabled
-}
-
-// SetName sets the value of Name.
-func (s *UpdateCuratedListRequest) SetName(val OptString) {
-	s.Name = val
-}
-
-// SetExternalRef sets the value of ExternalRef.
-func (s *UpdateCuratedListRequest) SetExternalRef(val OptString) {
-	s.ExternalRef = val
-}
-
-// SetKind sets the value of Kind.
-func (s *UpdateCuratedListRequest) SetKind(val OptCuratedListKind) {
-	s.Kind = val
-}
-
-// SetPriority sets the value of Priority.
-func (s *UpdateCuratedListRequest) SetPriority(val OptInt32) {
-	s.Priority = val
-}
-
-// SetEnabled sets the value of Enabled.
-func (s *UpdateCuratedListRequest) SetEnabled(val OptBool) {
-	s.Enabled = val
-}
-
-type UpdateCuratedListUnauthorized ErrorEnvelope
-
-func (*UpdateCuratedListUnauthorized) updateCuratedListRes() {}
 
 type UpdateDebridAccountBadRequest ErrorEnvelope
 

@@ -10,21 +10,14 @@ import (
 const (
 	ProviderCatalog = "catalog"
 	ProviderAniList = "anilist"
-	ProviderMDBList = "mdblist"
-	ProviderTrakt   = "trakt"
 )
 
 func IsValidProvider(p string) bool {
-	switch p {
-	case ProviderAniList, ProviderMDBList, ProviderTrakt:
-		return true
-	default:
-		return false
-	}
+	return p == ProviderAniList
 }
 
-func ProviderRequiresKey(p string) bool {
-	return p != ProviderAniList
+func ProviderRequiresKey(_ string) bool {
+	return false
 }
 
 type Item struct {

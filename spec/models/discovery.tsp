@@ -222,15 +222,11 @@ model ServerJobListResponse {
 
 enum DiscoveryProviderKind {
   anilist: "anilist",
-  mdblist: "mdblist",
-  trakt: "trakt",
 }
 
 enum ExploreProviderFilter {
   catalog: "catalog",
   anilist: "anilist",
-  mdblist: "mdblist",
-  trakt: "trakt",
 }
 
 model CatalogSyncStatus {
@@ -246,17 +242,6 @@ model CatalogSyncStatus {
   lastSyncedAt?: utcDateTime;
   syncing: boolean;
   baseUrl: string;
-}
-
-enum CuratedListProvider {
-  mdblist: "mdblist",
-  trakt: "trakt",
-}
-
-enum CuratedListKind {
-  movie: "movie",
-  series: "series",
-  mixed: "mixed",
 }
 
 model DiscoveryProviderConfig {
@@ -282,38 +267,6 @@ model DiscoveryProviderTestResponse {
   ok: boolean;
   status: string;
   message?: string;
-}
-
-model CuratedList {
-  id: Uuid;
-  provider: CuratedListProvider;
-  name: string;
-  externalRef: string;
-  kind: CuratedListKind;
-  enabled: boolean;
-  priority: int32;
-  createdAt: utcDateTime;
-}
-
-model CuratedListResponse {
-  items: CuratedList[];
-}
-
-model CreateCuratedListRequest {
-  provider: CuratedListProvider;
-  name: string;
-  externalRef: string;
-  kind?: CuratedListKind;
-  priority?: int32;
-  enabled?: boolean;
-}
-
-model UpdateCuratedListRequest {
-  name?: string;
-  externalRef?: string;
-  kind?: CuratedListKind;
-  priority?: int32;
-  enabled?: boolean;
 }
 
 model DiscoveryItem {
@@ -346,7 +299,6 @@ model DiscoveryShelf {
 model DiscoveryExploreResponse {
   shelves: DiscoveryShelf[];
   providers: DiscoveryProviderConfig[];
-  curatedLists: CuratedList[];
 }
 
 model CalendarEntry {
