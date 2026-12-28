@@ -36,6 +36,7 @@ export type EmbeddingStatus = Schemas["EmbeddingStatus"];
 export type EmbeddingTestResponse = Schemas["EmbeddingTestResponse"];
 export type VibeSearchHit = Schemas["VibeSearchHit"];
 export type VibeSearchResponse = Schemas["VibeSearchResponse"];
+export type AudioTrack = Schemas["AudioTrack"];
 export type Profile = Schemas["Profile"];
 export type User = Schemas["User"];
 export type AuthResponse = Schemas["AuthResponse"];

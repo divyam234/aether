@@ -141,9 +141,10 @@ type Manager struct {
 	prober *media.Prober
 	cache  *media.Cache
 	meta   scanner.MetadataProvider
-	hub    *telemetry.Hub
-	logger *slog.Logger
-	grace  time.Duration
+	hub          *telemetry.Hub
+	logger       *slog.Logger
+	grace        time.Duration
+	onMediaReady func(ctx context.Context, mediaItemID uuid.UUID)
 }
 
 type Deps struct {
@@ -155,6 +156,7 @@ type Deps struct {
 	Hub               *telemetry.Hub
 	Logger            *slog.Logger
 	MissingGraceHours int
+	OnMediaReady      func(ctx context.Context, mediaItemID uuid.UUID)
 }
 
 func NewManager(deps Deps) (*Manager, error) {
@@ -165,14 +167,15 @@ func NewManager(deps Deps) (*Manager, error) {
 		deps.MissingGraceHours = 72
 	}
 	m := &Manager{
-		pool:   deps.Pool,
-		q:      deps.Queries,
-		prober: deps.Prober,
-		cache:  deps.Cache,
-		meta:   deps.Metadata,
-		hub:    deps.Hub,
-		logger: deps.Logger,
-		grace:  time.Duration(deps.MissingGraceHours) * time.Hour,
+		pool:         deps.Pool,
+		q:            deps.Queries,
+		prober:       deps.Prober,
+		cache:        deps.Cache,
+		meta:         deps.Metadata,
+		hub:          deps.Hub,
+		logger:       deps.Logger,
+		grace:        time.Duration(deps.MissingGraceHours) * time.Hour,
+		onMediaReady: deps.OnMediaReady,
 	}
 
 	workers := river.NewWorkers()
@@ -1005,6 +1008,9 @@ func (m *Manager) workExtractSubtitles(ctx context.Context, job *river.Job[Extra
 func (m *Manager) workFinalizeMedia(ctx context.Context, job *river.Job[FinalizeMediaArgs]) error {
 	if err := m.q.RefreshMediaItemSearchVector(ctx, job.Args.MediaItemID); err != nil {
 		return err
+	}
+	if m.onMediaReady != nil {
+		m.onMediaReady(ctx, job.Args.MediaItemID)
 	}
 	m.publish("library.item_ready", map[string]any{
 		"mediaItemId": job.Args.MediaItemID,

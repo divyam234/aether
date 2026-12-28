@@ -19248,6 +19248,14 @@ func (s *PlaybackOption) encodeFields(e *jx.Encoder) {
 		e.Int64(s.Bitrate)
 	}
 	{
+		e.FieldStart("audioTracks")
+		e.ArrStart()
+		for _, elem := range s.AudioTracks {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+	{
 		e.FieldStart("subtitleTracks")
 		e.ArrStart()
 		for _, elem := range s.SubtitleTracks {
@@ -19269,7 +19277,7 @@ func (s *PlaybackOption) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfPlaybackOption = [14]string{
+var jsonFieldsNameOfPlaybackOption = [15]string{
 	0:  "mediaFileId",
 	1:  "decision",
 	2:  "reason",
@@ -19281,9 +19289,10 @@ var jsonFieldsNameOfPlaybackOption = [14]string{
 	8:  "resolution",
 	9:  "hdrFormat",
 	10: "bitrate",
-	11: "subtitleTracks",
-	12: "vttUrl",
-	13: "spriteUrl",
+	11: "audioTracks",
+	12: "subtitleTracks",
+	13: "vttUrl",
+	14: "spriteUrl",
 }
 
 // Decode decodes PlaybackOption from json.
@@ -19417,8 +19426,26 @@ func (s *PlaybackOption) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"bitrate\"")
 			}
-		case "subtitleTracks":
+		case "audioTracks":
 			requiredBitSet[1] |= 1 << 3
+			if err := func() error {
+				s.AudioTracks = make([]AudioTrack, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem AudioTrack
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.AudioTracks = append(s.AudioTracks, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"audioTracks\"")
+			}
+		case "subtitleTracks":
+			requiredBitSet[1] |= 1 << 4
 			if err := func() error {
 				s.SubtitleTracks = make([]SubtitleTrack, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -19466,7 +19493,7 @@ func (s *PlaybackOption) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b01111111,
-		0b00001100,
+		0b00011100,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

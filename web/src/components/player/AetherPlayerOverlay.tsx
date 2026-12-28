@@ -67,6 +67,15 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
   const [popover, setPopover] = useState<PlayerPopoverKind>(null);
   const [showStats, setShowStats] = useState(false);
   const [selectedSubUrl, setSelectedSubUrl] = useState("");
+  const [selectedAudioIndex, setSelectedAudioIndex] = useState(0);
+  const [remuxSeekOffset, setRemuxSeekOffset] = useState(() =>
+    player.stream.playbackMode === "remux" &&
+    player.stream.remuxUrl &&
+    player.startPositionSeconds &&
+    player.startPositionSeconds > 1
+      ? Math.floor(player.startPositionSeconds)
+      : 0,
+  );
   const [partyState, setPartyState] = useState<WatchPartyState | null>(null);
   const [joinCode, setJoinCode] = useState("");
 
@@ -124,6 +133,7 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
     () => segmentsRes ?? playbackInfo?.segments ?? [],
     [segmentsRes, playbackInfo?.segments],
   );
+  const audioTracks = playbackInfo?.recommended?.audioTracks ?? [];
   const subtitleTracks = useMemo(() => {
     const merged = [
       ...(playbackInfo?.recommended?.subtitleTracks ?? []),
@@ -235,20 +245,63 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
     [player.media.id, player.episode?.id, queryClient],
   );
 
+  const isRemux =
+    Boolean(player.stream.remuxUrl) &&
+    (player.stream.playbackMode === "remux" || selectedAudioIndex > 0);
+
+  const activePlaybackUrl = useMemo(() => {
+    if (isRemux && player.stream.remuxUrl) {
+      const params: string[] = [];
+      if (selectedAudioIndex > 0) {
+        params.push(`audio=${selectedAudioIndex}`);
+      }
+      if (remuxSeekOffset > 0) {
+        params.push(`start=${Math.floor(remuxSeekOffset)}`);
+      }
+      if (params.length === 0) return player.stream.remuxUrl;
+      const sep = player.stream.remuxUrl.includes("?") ? "&" : "?";
+      return `${player.stream.remuxUrl}${sep}${params.join("&")}`;
+    }
+    return player.stream.url;
+  }, [
+    isRemux,
+    player.stream.remuxUrl,
+    player.stream.url,
+    selectedAudioIndex,
+    remuxSeekOffset,
+  ]);
+
+  const knownRuntime =
+    player.episode?.runtimeSeconds || player.media.runtimeSeconds || 0;
+  const effectiveDuration =
+    duration > 0 && Number.isFinite(duration)
+      ? isRemux
+        ? Math.max(knownRuntime, remuxSeekOffset + duration)
+        : duration
+      : knownRuntime;
+  const effectiveCurrentTime = (isRemux ? remuxSeekOffset : 0) + currentTime;
+
+  const streamUrl = withStreamAuth(activePlaybackUrl);
+  const isHLS =
+    !isRemux &&
+    (player.stream.playbackMode === "hls" ||
+      activePlaybackUrl.toLowerCase().includes(".m3u8"));
+
   // Heartbeat progress every 10s
   useEffect(() => {
     const id = window.setInterval(() => {
       const v = videoRef.current;
-      if (v && !v.paused && v.duration > 0) {
+      if (v && !v.paused && effectiveDuration > 0) {
+        const cur = (isRemux ? remuxSeekOffset : 0) + v.currentTime;
         void syncProgress(
-          v.currentTime,
-          v.duration,
-          v.currentTime / v.duration > 0.92,
+          cur,
+          effectiveDuration,
+          cur / effectiveDuration > 0.92,
         );
       }
     }, 10_000);
     return () => window.clearInterval(id);
-  }, [syncProgress]);
+  }, [syncProgress, effectiveDuration, isRemux, remuxSeekOffset]);
 
   // Escape & keyboard shortcuts (respect inputs & open popovers)
   useEffect(() => {
@@ -302,8 +355,8 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
     const seg = segments.find(
       (s) =>
         (s.kind === "intro" || s.kind === "credits") &&
-        currentTime >= s.startSeconds &&
-        currentTime < s.endSeconds - 1,
+        effectiveCurrentTime >= s.startSeconds &&
+        effectiveCurrentTime < s.endSeconds - 1,
     );
     if (!seg || autoSkippedRef.current.has(seg.id)) return;
 
@@ -315,39 +368,37 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
     const v = videoRef.current;
     if (!v) return;
     autoSkippedRef.current.add(seg.id);
-    v.currentTime = seg.endSeconds;
-    setCurrentTime(seg.endSeconds);
+    if (isRemux) {
+      setRemuxSeekOffset(Math.floor(seg.endSeconds));
+      setCurrentTime(0);
+    } else {
+      v.currentTime = seg.endSeconds;
+      setCurrentTime(seg.endSeconds);
+    }
     toast(seg.kind === "intro" ? "Auto-skipped intro" : "Auto-skipped credits");
   }, [
     segments,
-    currentTime,
+    effectiveCurrentTime,
+    isRemux,
     activeProfile?.preferences?.autoSkipIntro,
     activeProfile?.preferences?.autoSkipCredits,
   ]);
-
-  const activePlaybackUrl =
-    player.stream.playbackMode === "remux" && player.stream.remuxUrl
-      ? player.stream.remuxUrl
-      : player.stream.url;
-  const streamUrl = withStreamAuth(activePlaybackUrl);
-  const isHLS =
-    player.stream.playbackMode === "hls" ||
-    activePlaybackUrl.toLowerCase().includes(".m3u8");
 
   const activeSkipSegment = segments.find(
     (seg) =>
       (seg.kind === "intro" ||
         seg.kind === "credits" ||
         seg.kind === "recap") &&
-      currentTime >= seg.startSeconds &&
-      currentTime < seg.endSeconds - 1,
+      effectiveCurrentTime >= seg.startSeconds &&
+      effectiveCurrentTime < seg.endSeconds - 1,
   );
 
   const hudVisible = showHud || paused || popover !== null;
 
   const handleClose = () => {
-    const v = videoRef.current;
-    if (v && v.duration > 0) void syncProgress(v.currentTime, v.duration);
+    if (effectiveDuration > 0) {
+      void syncProgress(effectiveCurrentTime, effectiveDuration);
+    }
     closePlayer();
   };
 
@@ -359,14 +410,16 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
       void v.play();
     } else {
       v.pause();
-      if (v.duration > 0) void syncProgress(v.currentTime, v.duration);
+      if (effectiveDuration > 0) {
+        void syncProgress(effectiveCurrentTime, effectiveDuration);
+      }
     }
     if (partyState) {
       void api.POST("/watch-party/{code}/state", {
         params: { path: { code: partyState.code } },
         body: {
           isPlaying: willPlay,
-          positionSeconds: v.currentTime,
+          positionSeconds: effectiveCurrentTime,
           playbackRate: speed,
         },
       });
@@ -374,19 +427,45 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
   };
 
   const handleSeek = (nextSec: number) => {
-    const v = videoRef.current;
-    if (!v) return;
-    v.currentTime = Math.max(0, Math.min(duration || 0, nextSec));
-    setCurrentTime(v.currentTime);
+    const clamped = Math.max(
+      0,
+      effectiveDuration > 0 ? Math.min(effectiveDuration, nextSec) : nextSec,
+    );
+    if (isRemux) {
+      setRemuxSeekOffset(Math.floor(clamped));
+      setCurrentTime(0);
+    } else {
+      const v = videoRef.current;
+      if (!v) return;
+      v.currentTime = clamped;
+      setCurrentTime(clamped);
+    }
     if (partyState) {
+      const v = videoRef.current;
       void api.POST("/watch-party/{code}/state", {
         params: { path: { code: partyState.code } },
         body: {
-          isPlaying: !v.paused,
-          positionSeconds: v.currentTime,
+          isPlaying: v ? !v.paused : !paused,
+          positionSeconds: clamped,
           playbackRate: speed,
         },
       });
+    }
+  };
+
+  const handleSelectAudio = (nextIdx: number) => {
+    const curPos = Math.floor(effectiveCurrentTime);
+    setSelectedAudioIndex(nextIdx);
+    if (player.stream.remuxUrl && curPos > 1) {
+      setRemuxSeekOffset(curPos);
+      setCurrentTime(0);
+    }
+    if (
+      nextIdx > 0 &&
+      player.stream.playbackMode !== "remux" &&
+      player.stream.remuxUrl
+    ) {
+      toast("Switching audio track via server remux");
     }
   };
 
@@ -444,7 +523,11 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
     onLoadedMetadata: (e: React.SyntheticEvent<HTMLVideoElement>) => {
       const el = e.currentTarget;
       setDuration(el.duration || 0);
-      if (player.startPositionSeconds && player.startPositionSeconds > 0) {
+      if (
+        !isRemux &&
+        player.startPositionSeconds &&
+        player.startPositionSeconds > 0
+      ) {
         el.currentTime = player.startPositionSeconds;
       }
     },
@@ -519,8 +602,8 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
         {showStats && (
           <PlayerStatsOverlay
             stream={player.stream}
-            currentTime={currentTime}
-            duration={duration}
+            currentTime={effectiveCurrentTime}
+            duration={effectiveDuration}
             speed={speed}
           />
         )}
@@ -615,8 +698,8 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
             className="max-w-5xl mx-auto p-4 space-y-3"
           >
             <PlayerTimeline
-              currentTime={currentTime}
-              duration={duration}
+              currentTime={effectiveCurrentTime}
+              duration={effectiveDuration}
               segments={segments}
               onSeek={handleSeek}
             />
@@ -628,7 +711,7 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
                   <Button
                     variant="iconGhost"
                     size="icon"
-                    onClick={() => handleSeek(currentTime - 10)}
+                    onClick={() => handleSeek(effectiveCurrentTime - 10)}
                     aria-label="Seek back 10 seconds"
                   >
                     <ArrowRotateLeft className="w-4 h-4" />
@@ -656,7 +739,7 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
                   <Button
                     variant="iconGhost"
                     size="icon"
-                    onClick={() => handleSeek(currentTime + 10)}
+                    onClick={() => handleSeek(effectiveCurrentTime + 10)}
                     aria-label="Seek forward 10 seconds"
                   >
                     <ArrowRotateRight className="w-4 h-4" />
@@ -719,8 +802,22 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
                       );
                       return;
                     }
+                    if (nextStream.id === player.stream.id) {
+                      if (nextStream.playbackMode === "remux") {
+                        setRemuxSeekOffset(Math.floor(effectiveCurrentTime));
+                        setCurrentTime(0);
+                      } else {
+                        setRemuxSeekOffset(0);
+                      }
+                    } else {
+                      setSelectedAudioIndex(0);
+                      setRemuxSeekOffset(0);
+                    }
                     switchPlayerStream(nextStream);
                   }}
+                  audioTracks={audioTracks}
+                  selectedAudioIndex={selectedAudioIndex}
+                  onSelectAudio={handleSelectAudio}
                   subtitleTracks={subtitleTracks}
                   selectedSubUrl={selectedSubUrl}
                   onSelectSubtitle={setSelectedSubUrl}

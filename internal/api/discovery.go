@@ -227,6 +227,9 @@ func (h *Handler) UpdateMediaMetadata(ctx context.Context, req *oas.UpdateMediaR
 		return (*oas.UpdateMediaMetadataInternalServerError)(&e), nil
 	}
 	_ = h.queries.RefreshMediaItemSearchVector(ctx, updated.ID)
+	if h.embeddings != nil {
+		h.embeddings.IndexMediaItemAsync(updated)
+	}
 	out := toOASMediaItem(updated)
 	return &out, nil
 }

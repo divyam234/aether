@@ -85,6 +85,17 @@ function SeriesDetailRoutePage() {
   return <SeriesDetailPage mediaId={mediaId} />;
 }
 
+function SearchRoutePage() {
+  const { q, mode } = searchRoute.useSearch();
+  return (
+    <SearchPage
+      key={`${mode ?? "keyword"}:${q ?? ""}`}
+      initialQuery={q}
+      initialMode={mode}
+    />
+  );
+}
+
 const rootRoute = createRootRoute({
   component: RootLayout,
 });
@@ -140,7 +151,18 @@ const seriesDetailRoute = createRoute({
 const searchRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/search",
-  component: SearchPage,
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { q?: string; mode?: "keyword" | "vibe" } => ({
+    q: typeof search.q === "string" ? search.q : undefined,
+    mode:
+      search.mode === "vibe"
+        ? "vibe"
+        : search.mode === "keyword"
+          ? "keyword"
+          : undefined,
+  }),
+  component: SearchRoutePage,
 });
 
 const continueRoute = createRoute({

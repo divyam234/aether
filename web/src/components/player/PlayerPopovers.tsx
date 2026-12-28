@@ -1,10 +1,16 @@
 import type React from "react";
 import { Popover } from "@base-ui/react/popover";
 import { FileText, Persons, Sliders } from "@gravity-ui/icons";
-import type { StreamSource, WatchPartyState } from "@/api/client";
+import type { AudioTrack, StreamSource, WatchPartyState } from "@/api/client";
 import { cn } from "@/lib/cn";
 import type { SubtitleSettings } from "@/state/store";
-import { BaseButton, Button, Input, Tooltip } from "@/components/ui/primitives";
+import {
+  BaseButton,
+  Button,
+  Divider,
+  Input,
+  Tooltip,
+} from "@/components/ui/primitives";
 import { buttonVariants, popoverVariants } from "@/components/ui/variants";
 import { formatBitrate } from "./PlayerStatsOverlay";
 
@@ -35,6 +41,9 @@ export function PlayerPopovers({
   activeStream,
   allStreams,
   onSwitchStream,
+  audioTracks,
+  selectedAudioIndex,
+  onSelectAudio,
   subtitleTracks,
   selectedSubUrl,
   onSelectSubtitle,
@@ -54,6 +63,9 @@ export function PlayerPopovers({
   activeStream: StreamSource;
   allStreams: StreamSource[];
   onSwitchStream: (stream: StreamSource) => void;
+  audioTracks: AudioTrack[];
+  selectedAudioIndex: number;
+  onSelectAudio: (idx: number) => void;
   subtitleTracks: SubtitleTrackOption[];
   selectedSubUrl: string;
   onSelectSubtitle: (url: string) => void;
@@ -274,14 +286,14 @@ export function PlayerPopovers({
         </Popover.Portal>
       </Popover.Root>
 
-      {/* Popover: Subtitles */}
+      {/* Popover: Audio & Subtitles */}
       <Popover.Root
         open={popover === "audio"}
         onOpenChange={(open) => setPopover(open ? "audio" : null)}
       >
-        <Tooltip content="Subtitles" container={containerRef}>
+        <Tooltip content="Audio & Subtitles" container={containerRef}>
           <Popover.Trigger
-            aria-label="Subtitles"
+            aria-label="Audio & Subtitles"
             className={cn(
               buttonVariants({ variant: "iconSubtle", size: "none" }),
               "p-2",
@@ -297,7 +309,49 @@ export function PlayerPopovers({
             sideOffset={12}
             className="z-[60]"
           >
-            <Popover.Popup className={cn(pop.popup(), "w-64")}>
+            <Popover.Popup
+              className={cn(pop.popup(), "w-68 max-h-80 overflow-y-auto")}
+            >
+              {(audioTracks.length > 0 || Boolean(activeStream.remuxUrl)) && (
+                <>
+                  <div className={pop.title()}>Audio Track</div>
+                  {audioTracks.length > 0
+                    ? audioTracks.map((track, idx) => (
+                        <BaseButton
+                          key={`${track.index}-${track.codec}`}
+                          type="button"
+                          onClick={() => {
+                            onSelectAudio(idx);
+                            setPopover(null);
+                          }}
+                          className={popoverVariants({
+                            active: selectedAudioIndex === idx,
+                          }).item()}
+                        >
+                          {track.title ||
+                            track.language?.toUpperCase() ||
+                            `Track ${idx + 1}`}{" "}
+                          · {track.codec.toUpperCase()} {track.channels}ch
+                        </BaseButton>
+                      ))
+                    : ([0, 1, 2] as const).map((idx) => (
+                        <BaseButton
+                          key={`remote-audio-${idx}`}
+                          type="button"
+                          onClick={() => {
+                            onSelectAudio(idx);
+                            setPopover(null);
+                          }}
+                          className={popoverVariants({
+                            active: selectedAudioIndex === idx,
+                          }).item()}
+                        >
+                          {idx === 0 ? "Track 1 (Default)" : `Track ${idx + 1}`}
+                        </BaseButton>
+                      ))}
+                  <Divider className="my-1" />
+                </>
+              )}
               <div className={pop.title()}>Subtitles</div>
               <BaseButton
                 type="button"

@@ -2234,6 +2234,17 @@ func (s *PlaybackOption) Validate() error {
 		})
 	}
 	if err := func() error {
+		if s.AudioTracks == nil {
+			return errors.New("nil is invalid value")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "audioTracks",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if s.SubtitleTracks == nil {
 			return errors.New("nil is invalid value")
 		}

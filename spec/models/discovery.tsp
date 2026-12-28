@@ -167,6 +167,7 @@ model PlaybackOption {
   resolution?: string;
   hdrFormat?: string;
   bitrate: int64;
+  audioTracks: AudioTrack[];
   subtitleTracks: SubtitleTrack[];
   vttUrl?: string;
   spriteUrl?: string;

@@ -4,10 +4,12 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"net/url"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -75,7 +77,7 @@ func (h *Handler) handleDebridStream(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) serveProxiedStream(w http.ResponseWriter, r *http.Request, targetURL string, extraHeaders map[string]string, title, mode string) {
 	if r.URL.Query().Get("remux") == "1" && r.Method == http.MethodGet {
-		h.serveRemuxedStream(w, r, targetURL, extraHeaders, title, mode+"_remux")
+		h.serveRemuxedStream(w, r, targetURL, true, extraHeaders, title, mode+"_remux")
 		return
 	}
 
@@ -142,7 +144,40 @@ func (h *Handler) serveProxiedStream(w http.ResponseWriter, r *http.Request, tar
 	_, _ = io.Copy(cw, resp.Body)
 }
 
-func (h *Handler) serveRemuxedStream(w http.ResponseWriter, r *http.Request, targetURL string, extraHeaders map[string]string, title, mode string) {
+func buildRemuxArgs(input string, isRemote bool, extraHeaders map[string]string, startSec float64, audioIdx int) []string {
+	if audioIdx < 0 {
+		audioIdx = 0
+	} else if audioIdx > 32 {
+		audioIdx = 32
+	}
+	args := []string{
+		"-hide_banner", "-loglevel", "error",
+	}
+	if isRemote {
+		args = append(args, "-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5")
+		if len(extraHeaders) > 0 {
+			var hdrBuf strings.Builder
+			for k, v := range extraHeaders {
+				fmt.Fprintf(&hdrBuf, "%s: %s\r\n", k, v)
+			}
+			args = append(args, "-headers", hdrBuf.String())
+		}
+	}
+	if startSec > 0 && !math.IsNaN(startSec) && !math.IsInf(startSec, 0) {
+		args = append(args, "-ss", fmt.Sprintf("%.3f", startSec))
+	}
+	args = append(args,
+		"-i", input,
+		"-map", "0:v:0", "-map", fmt.Sprintf("0:a:%d?", audioIdx),
+		"-c:v", "copy",
+		"-c:a", "aac", "-b:a", "192k", "-ac", "2",
+		"-movflags", "frag_keyframe+empty_moov+default_base_moof",
+		"-f", "mp4", "pipe:1",
+	)
+	return args
+}
+
+func (h *Handler) serveRemuxedStream(w http.ResponseWriter, r *http.Request, targetURL string, isRemote bool, extraHeaders map[string]string, title, mode string) {
 	if _, err := exec.LookPath("ffmpeg"); err != nil {
 		http.Error(w, "ffmpeg not available for remux", http.StatusNotImplemented)
 		return
@@ -150,25 +185,20 @@ func (h *Handler) serveRemuxedStream(w http.ResponseWriter, r *http.Request, tar
 	streamCtx, cancel := context.WithCancel(r.Context())
 	defer cancel()
 
-	args := []string{
-		"-hide_banner", "-loglevel", "error",
-		"-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5",
-	}
-	if len(extraHeaders) > 0 {
-		var hdrBuf strings.Builder
-		for k, v := range extraHeaders {
-			fmt.Fprintf(&hdrBuf, "%s: %s\r\n", k, v)
+	var startSec float64
+	if rawStart := strings.TrimSpace(r.URL.Query().Get("start")); rawStart != "" {
+		if parsed, err := strconv.ParseFloat(rawStart, 64); err == nil && parsed > 0 && !math.IsNaN(parsed) && !math.IsInf(parsed, 0) {
+			startSec = parsed
 		}
-		args = append(args, "-headers", hdrBuf.String())
 	}
-	args = append(args,
-		"-i", targetURL,
-		"-map", "0:v:0", "-map", "0:a:0?",
-		"-c:v", "copy",
-		"-c:a", "aac", "-b:a", "192k", "-ac", "2",
-		"-movflags", "frag_keyframe+empty_moov+default_base_moof",
-		"-f", "mp4", "pipe:1",
-	)
+	audioIdx := 0
+	if rawAudio := strings.TrimSpace(r.URL.Query().Get("audio")); rawAudio != "" {
+		if parsed, err := strconv.Atoi(rawAudio); err == nil {
+			audioIdx = parsed
+		}
+	}
+
+	args := buildRemuxArgs(targetURL, isRemote, extraHeaders, startSec, audioIdx)
 
 	cmd := exec.CommandContext(streamCtx, "ffmpeg", args...)
 	stdout, err := cmd.StdoutPipe()

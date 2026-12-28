@@ -118,6 +118,9 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*App, err
 		Hub:               hub,
 		Logger:            logger,
 		MissingGraceHours: cfg.MissingGraceHours,
+		OnMediaReady: func(_ context.Context, id uuid.UUID) {
+			embeddingsEngine.IndexMediaItemByIDAsync(id)
+		},
 	})
 	if err != nil {
 		store.Close()

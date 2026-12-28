@@ -50,14 +50,20 @@ const RATING_OPTIONS = [
   { value: "8.5", label: "★ 8.5+" },
 ] as const;
 
-export function SearchPage() {
+export function SearchPage({
+  initialQuery = "",
+  initialMode = "keyword",
+}: {
+  initialQuery?: string;
+  initialMode?: SearchMode;
+} = {}) {
   const navigate = useNavigate();
   const openMedia = useOpenMedia();
   const { launchMedia } = usePlaybackLauncher();
   const { openCatalogItem, materializingId } = useMaterializeCatalog();
 
-  const [mode, setMode] = useState<SearchMode>("keyword");
-  const [query, setQuery] = useState("");
+  const [mode, setMode] = useState<SearchMode>(initialMode);
+  const [query, setQuery] = useState(initialQuery);
   const debouncedQuery = useDebouncedValue(query.trim(), 180);
   const [kind, setKind] = useState<KindFilter>("");
   const [minRatingStr, setMinRatingStr] = useState("0");

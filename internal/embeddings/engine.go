@@ -612,3 +612,81 @@ func (e *Engine) RecommendBySeeds(ctx context.Context, seedIDs []uuid.UUID, excl
 	}
 	return scored
 }
+
+// IndexMediaItemAsync incrementally computes and stores an embedding for a single item
+// in the background when semantic embeddings are enabled and the document hash changed.
+func (e *Engine) IndexMediaItemAsync(item gendb.MediaItem) {
+	if e.queries == nil {
+		return
+	}
+	cfg := e.resolveConfig(context.Background())
+	if !cfg.Enabled || !cfg.Configured {
+		return
+	}
+	doc := BuildMediaDocument(MediaDoc{
+		Kind:          item.Kind,
+		Title:         item.Title,
+		OriginalTitle: item.OriginalTitle.String,
+		Overview:      item.Overview.String,
+		Tagline:       item.Tagline.String,
+		ReleaseYear:   item.ReleaseYear.Int32,
+		Rating:        item.Rating.Float64,
+		Genres:        item.Genres,
+		Studios:       item.Studios,
+	})
+	hash := DocumentHash(cfg.Model + ":" + doc)
+	e.mu.RLock()
+	unchanged := e.indexModel == cfg.Model && e.hashes[item.ID] == hash
+	e.mu.RUnlock()
+	if unchanged {
+		return
+	}
+
+	input := FormatDocumentForModel(cfg.Model, item.Title, doc)
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		vecs, err := e.client.Embed(ctx, cfg.EndpointURL, cfg.Model, cfg.APIKey, []string{input})
+		if err != nil || len(vecs) == 0 {
+			return
+		}
+		vec := vecs[0]
+		dim := int32(len(vec))
+		encoded := EncodeVector(vec)
+		if err := e.queries.UpsertMediaEmbedding(ctx, gendb.UpsertMediaEmbeddingParams{
+			MediaItemID: item.ID,
+			Model:       cfg.Model,
+			Dimensions:  dim,
+			TextHash:    hash,
+			VectorBytes: encoded,
+		}); err != nil {
+			return
+		}
+		e.mu.Lock()
+		if e.indexModel == "" || e.indexModel == cfg.Model {
+			e.vectors[item.ID] = vec
+			e.hashes[item.ID] = hash
+			e.indexModel = cfg.Model
+			e.indexDim = dim
+		}
+		e.mu.Unlock()
+	}()
+}
+
+// IndexMediaItemByIDAsync loads a media item and triggers incremental background embedding.
+func (e *Engine) IndexMediaItemByIDAsync(mediaItemID uuid.UUID) {
+	if e.queries == nil {
+		return
+	}
+	cfg := e.resolveConfig(context.Background())
+	if !cfg.Enabled || !cfg.Configured {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	item, err := e.queries.GetMediaItem(ctx, mediaItemID)
+	if err != nil {
+		return
+	}
+	e.IndexMediaItemAsync(item)
+}

@@ -1679,6 +1679,7 @@ export interface components {
       hdrFormat?: string;
       /** Format: int64 */
       bitrate: number;
+      audioTracks: components["schemas"]["AudioTrack"][];
       subtitleTracks: components["schemas"]["SubtitleTrack"][];
       vttUrl?: string;
       spriteUrl?: string;

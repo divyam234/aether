@@ -81,6 +81,7 @@ func (h *Handler) GetPlaybackInfo(ctx context.Context, req *oas.PlaybackDecision
 			Container:      f.Container,
 			VideoCodec:     vSpec.Codec,
 			Bitrate:        f.Bitrate,
+			AudioTracks:    oasFile.AudioTracks,
 			SubtitleTracks: oasFile.SubtitleTracks,
 		}
 		if audioCodec != "" {

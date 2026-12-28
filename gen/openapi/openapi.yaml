@@ -4956,6 +4956,7 @@ components:
         - container
         - videoCodec
         - bitrate
+        - audioTracks
         - subtitleTracks
       properties:
         mediaFileId:
@@ -4981,6 +4982,10 @@ components:
         bitrate:
           type: integer
           format: int64
+        audioTracks:
+          type: array
+          items:
+            $ref: '#/components/schemas/AudioTrack'
         subtitleTracks:
           type: array
           items:

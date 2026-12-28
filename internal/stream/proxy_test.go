@@ -127,3 +127,36 @@ func TestSubtitleProxyConvertsSRTToVTT(t *testing.T) {
 		t.Fatalf("unexpected vtt body: %q", rec.Body.String())
 	}
 }
+
+func TestBuildRemuxArgsSeekAndAudio(t *testing.T) {
+	remote := buildRemuxArgs("https://cdn.example/movie.mkv", true, map[string]string{"Referer": "https://ref.example"}, 125.5, 2)
+	joined := strings.Join(remote, " ")
+	if !strings.Contains(joined, "-reconnect 1") || !strings.Contains(joined, "-headers") {
+		t.Fatalf("expected reconnect and headers for remote input, got %q", joined)
+	}
+	ssIdx := -1
+	inIdx := -1
+	for i, a := range remote {
+		if a == "-ss" {
+			ssIdx = i
+		}
+		if a == "-i" {
+			inIdx = i
+		}
+	}
+	if ssIdx == -1 || inIdx == -1 || ssIdx >= inIdx || remote[ssIdx+1] != "125.500" {
+		t.Fatalf("expected -ss 125.500 before -i, got %v", remote)
+	}
+	if !strings.Contains(joined, "-map 0:a:2?") {
+		t.Fatalf("expected audio track 2 mapping, got %q", joined)
+	}
+
+	local := buildRemuxArgs("/media/movie.mkv", false, nil, 0, -1)
+	localJoined := strings.Join(local, " ")
+	if strings.Contains(localJoined, "-reconnect") || strings.Contains(localJoined, "-ss") {
+		t.Fatalf("did not expect -reconnect or -ss for local start=0, got %q", localJoined)
+	}
+	if !strings.Contains(localJoined, "-map 0:a:0?") {
+		t.Fatalf("expected clamped audio track 0 mapping, got %q", localJoined)
+	}
+}

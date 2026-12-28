@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -241,10 +242,10 @@ func TestMDBListAndTraktCuratedLists(t *testing.T) {
 }
 
 func TestEngineExploreCalendarAndCache(t *testing.T) {
-	tmdbHits := 0
+	var tmdbHits atomic.Int64
 	today := time.Now().UTC().Format("2006-01-02")
 	tmdbSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		tmdbHits++
+		tmdbHits.Add(1)
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
 		case "/trending/movie/week":
@@ -278,14 +279,14 @@ func TestEngineExploreCalendarAndCache(t *testing.T) {
 	if len(shelves) != 2 || len(providers) != 4 {
 		t.Fatalf("expected 2 shelves and 4 providers, got %d / %d", len(shelves), len(providers))
 	}
-	hitsAfterFirst := tmdbHits
+	hitsAfterFirst := tmdbHits.Load()
 	_, _, _, _ = eng.Explore(context.Background(), uuid.Nil, 100, ExploreOptions{})
-	if tmdbHits != hitsAfterFirst {
-		t.Fatalf("expected cache hit on second Explore, hits %d -> %d", hitsAfterFirst, tmdbHits)
+	if tmdbHits.Load() != hitsAfterFirst {
+		t.Fatalf("expected cache hit on second Explore, hits %d -> %d", hitsAfterFirst, tmdbHits.Load())
 	}
 	eng.InvalidateCache()
 	_, _, _, _ = eng.Explore(context.Background(), uuid.Nil, 100, ExploreOptions{})
-	if tmdbHits == hitsAfterFirst {
+	if tmdbHits.Load() == hitsAfterFirst {
 		t.Fatalf("expected cache miss after InvalidateCache")
 	}
 

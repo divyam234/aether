@@ -391,6 +391,7 @@ func (r *Resolver) Resolve(ctx context.Context, item gendb.MediaItem, episode *g
 			ProviderName: "Local NAS",
 			Title:        strings.Join(titleParts, " · "),
 			URL:          fmt.Sprintf("/stream/direct/%s", f.ID.String()),
+			RemuxURL:     fmt.Sprintf("/stream/direct/%s?remux=1", f.ID.String()),
 			PlaybackMode: "direct_play",
 			Container:    f.Container,
 			Resolution:   res,

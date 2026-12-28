@@ -6410,6 +6410,7 @@ type PlaybackOption struct {
 	Resolution     OptString       `json:"resolution"`
 	HdrFormat      OptString       `json:"hdrFormat"`
 	Bitrate        int64           `json:"bitrate"`
+	AudioTracks    []AudioTrack    `json:"audioTracks"`
 	SubtitleTracks []SubtitleTrack `json:"subtitleTracks"`
 	VttUrl         OptString       `json:"vttUrl"`
 	SpriteUrl      OptString       `json:"spriteUrl"`
@@ -6468,6 +6469,11 @@ func (s *PlaybackOption) GetHdrFormat() OptString {
 // GetBitrate returns the value of Bitrate.
 func (s *PlaybackOption) GetBitrate() int64 {
 	return s.Bitrate
+}
+
+// GetAudioTracks returns the value of AudioTracks.
+func (s *PlaybackOption) GetAudioTracks() []AudioTrack {
+	return s.AudioTracks
 }
 
 // GetSubtitleTracks returns the value of SubtitleTracks.
@@ -6538,6 +6544,11 @@ func (s *PlaybackOption) SetHdrFormat(val OptString) {
 // SetBitrate sets the value of Bitrate.
 func (s *PlaybackOption) SetBitrate(val int64) {
 	s.Bitrate = val
+}
+
+// SetAudioTracks sets the value of AudioTracks.
+func (s *PlaybackOption) SetAudioTracks(val []AudioTrack) {
+	s.AudioTracks = val
 }
 
 // SetSubtitleTracks sets the value of SubtitleTracks.

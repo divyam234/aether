@@ -884,6 +884,13 @@ export function SourcesPage() {
     onError: (err) => toast.error(extractErrorMessage(err)),
   });
 
+  const pageLoading =
+    isLoading ||
+    debridLoading ||
+    providersLoading ||
+    listsLoading ||
+    embeddingsLoading;
+
   return (
     <div className="p-6 sm:p-10 space-y-8">
       <PageHeader
@@ -914,744 +921,654 @@ export function SourcesPage() {
         }
       />
 
-      {/* Stremio Add-ons */}
-      <section className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold">Stremio Add-ons</h2>
-          <span className="font-mono tabular-nums text-[11px] text-ink-subtle">
-            {addons.length} installed
-          </span>
+      {pageLoading ? (
+        <div className="space-y-8">
+          {(["grp-1", "grp-2", "grp-3"] as const).map((grp) => (
+            <div key={grp} className="space-y-3">
+              <div className="h-5 w-44 rounded aether-skeleton" />
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {(["c-1", "c-2"] as const).map((ck) => (
+                  <Surface
+                    key={`${grp}-${ck}`}
+                    variant="card"
+                    radius="2xl"
+                    padding="md"
+                    className="space-y-4"
+                  >
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="space-y-1.5 flex-1">
+                        <div className="h-5 w-36 rounded aether-skeleton" />
+                        <div className="h-[15px] w-56 rounded aether-skeleton" />
+                      </div>
+                      <div className="w-11 h-6 rounded-full aether-skeleton shrink-0" />
+                    </div>
+                    <div className="pt-2 border-t border-line-subtle flex items-center justify-between">
+                      <div className="h-[15px] w-32 rounded aether-skeleton" />
+                      <div className="h-6 w-28 rounded-xl aether-skeleton" />
+                    </div>
+                  </Surface>
+                ))}
+              </div>
+            </div>
+          ))}
         </div>
+      ) : (
+        <>
+          {/* Stremio Add-ons */}
+          <section className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-semibold">Stremio Add-ons</h2>
+              <span className="font-mono tabular-nums text-[11px] text-ink-subtle">
+                {addons.length} installed
+              </span>
+            </div>
 
-        {isLoading ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {(["src-sk-1", "src-sk-2"] as const).map((key) => (
-              <Surface
-                key={key}
-                variant="card"
-                radius="2xl"
-                padding="md"
-                className="space-y-4"
-              >
-                <div className="flex items-start justify-between gap-4">
-                  <div className="space-y-1.5 flex-1">
-                    <div className="h-5 w-36 rounded aether-skeleton" />
-                    <div className="h-[15px] w-56 rounded aether-skeleton" />
-                  </div>
-                  <div className="w-11 h-6 rounded-full aether-skeleton shrink-0" />
-                </div>
-                <div className="space-y-1.5">
-                  <div className="h-4 w-full rounded aether-skeleton" />
-                  <div className="h-4 w-2/3 rounded aether-skeleton" />
-                </div>
-                <div className="pt-2 border-t border-line-subtle flex items-center justify-between">
-                  <div className="h-[15px] w-40 rounded aether-skeleton" />
-                  <div className="h-6 w-28 rounded-xl aether-skeleton" />
-                </div>
-              </Surface>
-            ))}
-          </div>
-        ) : addons.length === 0 ? (
-          <EmptyState
-            icon={Cloud}
-            message="No external stream add-ons installed. Local media libraries are active automatically."
-          />
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {addons.map((addon) => (
-              <Surface
-                key={addon.id}
-                variant="card"
-                radius="2xl"
-                padding="md"
-                className="space-y-4"
-              >
-                <div className="flex items-start justify-between gap-4">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-semibold truncate">
-                        {addon.name}
-                      </span>
-                      <Badge tone="neutral" shape="tag" mono>
-                        v{addon.version}
-                      </Badge>
-                    </div>
-                    <div className="font-mono text-[10px] text-ink-faint truncate mt-1">
-                      {addon.manifestUrl}
-                    </div>
-                  </div>
-                  <Switch
-                    checked={addon.enabled}
-                    ariaLabel={`Toggle ${addon.name}`}
-                    onCheckedChange={(enabled) =>
-                      toggleAddon.mutate({ id: addon.id, enabled })
-                    }
-                  />
-                </div>
-                {addon.description && (
-                  <p className="text-xs text-ink-muted line-clamp-2">
-                    {addon.description}
-                  </p>
-                )}
-                {(addon.resources.length > 0 || addon.catalogs.length > 0) && (
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {addon.resources.map((res) => (
-                      <Badge
-                        key={res}
-                        tone={resourceBadgeTone(res)}
-                        shape="tag"
-                        mono
-                      >
-                        {res}
-                      </Badge>
-                    ))}
-                    {addon.catalogs.length > 0 && (
-                      <Badge tone="neutral" shape="tag" mono>
-                        {addon.catalogs.length}{" "}
-                        {addon.catalogs.length === 1 ? "catalog" : "catalogs"}
-                      </Badge>
-                    )}
-                  </div>
-                )}
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-line-subtle">
-                  <span className="font-mono tabular-nums text-[10px] text-ink-subtle">
-                    Priority #{addon.priority} · ID: {addon.addonId}
-                  </span>
-                  <div className="flex items-center gap-2">
-                    {addon.configurable && addon.configureUrl && (
-                      <Button
-                        variant="ghost"
-                        size="xs"
-                        onClick={() =>
-                          window.open(
-                            addon.configureUrl,
-                            "_blank",
-                            "noopener,noreferrer",
-                          )
+            {addons.length === 0 ? (
+              <EmptyState
+                icon={Cloud}
+                message="No external stream add-ons installed. Local media libraries are active automatically."
+              />
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {addons.map((addon) => (
+                  <Surface
+                    key={addon.id}
+                    variant="card"
+                    radius="2xl"
+                    padding="md"
+                    className="space-y-4"
+                  >
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm font-semibold truncate">
+                            {addon.name}
+                          </span>
+                          <Badge tone="neutral" shape="tag" mono>
+                            v{addon.version}
+                          </Badge>
+                        </div>
+                        <div className="font-mono text-[10px] text-ink-faint truncate mt-1">
+                          {addon.manifestUrl}
+                        </div>
+                      </div>
+                      <Switch
+                        checked={addon.enabled}
+                        ariaLabel={`Toggle ${addon.name}`}
+                        onCheckedChange={(enabled) =>
+                          toggleAddon.mutate({ id: addon.id, enabled })
                         }
-                      >
-                        <ArrowUpRightFromSquare className="w-3.5 h-3.5" />{" "}
-                        Configure
-                      </Button>
+                      />
+                    </div>
+                    {addon.description && (
+                      <p className="text-xs text-ink-muted line-clamp-2">
+                        {addon.description}
+                      </p>
                     )}
-                    <HoldToConfirmButton
-                      disabled={deleteAddon.isPending}
-                      onConfirm={() => deleteAddon.mutate(addon.id)}
-                      hint="Hold to remove add-on"
-                    >
-                      <TrashBin className="w-3.5 h-3.5" /> Hold to Remove
-                    </HoldToConfirmButton>
-                  </div>
-                </div>
-              </Surface>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* Multi-Debrid Services */}
-      <section className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold">Multi-Debrid Services</h2>
-          <span className="font-mono tabular-nums text-[11px] text-ink-subtle">
-            {debridAccounts.length} configured · Encrypted at rest · Priority
-            failover
-          </span>
-        </div>
-
-        {debridLoading ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {(["deb-sk-1", "deb-sk-2"] as const).map((key) => (
-              <Surface
-                key={key}
-                variant="card"
-                radius="2xl"
-                padding="md"
-                className="space-y-4"
-              >
-                <div className="flex items-start justify-between gap-4">
-                  <div className="flex items-center gap-3 flex-1">
-                    <div className="w-9 h-9 rounded-xl aether-skeleton shrink-0" />
-                    <div className="space-y-1.5 flex-1">
-                      <div className="h-5 w-40 rounded aether-skeleton" />
-                      <div className="h-[15px] w-48 rounded aether-skeleton" />
-                    </div>
-                  </div>
-                  <div className="w-11 h-6 rounded-full aether-skeleton shrink-0" />
-                </div>
-                <div className="pt-2 border-t border-line-subtle flex items-center justify-between">
-                  <div className="h-[15px] w-24 rounded aether-skeleton" />
-                  <div className="h-6 w-36 rounded-xl aether-skeleton" />
-                </div>
-              </Surface>
-            ))}
-          </div>
-        ) : debridAccounts.length === 0 ? (
-          <EmptyState
-            icon={Thunderbolt}
-            message="No debrid accounts configured. Add Real-Debrid, TorBox, AllDebrid, Premiumize, Debrid-Link, Offcloud, or EasyDebrid to stream torrent add-ons over HTTPS."
-          />
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {debridAccounts.map((acct) => (
-              <Surface
-                key={acct.id}
-                variant="card"
-                radius="2xl"
-                padding="md"
-                className="space-y-4"
-              >
-                <div className="flex items-start justify-between gap-4">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-9 h-9 rounded-xl bg-warning-soft text-warning flex items-center justify-center shrink-0">
-                      <Thunderbolt className="w-4 h-4" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-semibold truncate">
-                          {acct.label}
-                        </span>
-                        <Badge tone="neutral" shape="tag">
-                          {providerDisplayName(acct.provider)}
-                        </Badge>
-                        {acct.accountStatus && (
+                    {(addon.resources.length > 0 ||
+                      addon.catalogs.length > 0) && (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {addon.resources.map((res) => (
                           <Badge
-                            tone={debridStatusTone(acct.accountStatus)}
+                            key={res}
+                            tone={resourceBadgeTone(res)}
                             shape="tag"
                             mono
                           >
-                            {acct.accountStatus}
+                            {res}
+                          </Badge>
+                        ))}
+                        {addon.catalogs.length > 0 && (
+                          <Badge tone="neutral" shape="tag" mono>
+                            {addon.catalogs.length}{" "}
+                            {addon.catalogs.length === 1
+                              ? "catalog"
+                              : "catalogs"}
                           </Badge>
                         )}
                       </div>
-                      <div className="font-mono tabular-nums text-[10px] text-ink-faint truncate mt-1">
-                        Key: {acct.keyPreview}
-                        {acct.accountUsername
-                          ? ` · @${acct.accountUsername}`
-                          : ""}
-                        {acct.expiresAt
-                          ? ` · Expires ${new Date(acct.expiresAt).toLocaleDateString()}`
-                          : ""}
-                      </div>
-                    </div>
-                  </div>
-                  {isAdmin ? (
-                    <Switch
-                      checked={acct.enabled}
-                      ariaLabel={`Toggle ${acct.label}`}
-                      onCheckedChange={(enabled) =>
-                        toggleDebrid.mutate({ id: acct.id, enabled })
-                      }
-                    />
-                  ) : (
-                    <Badge
-                      tone={acct.enabled ? "success" : "neutral"}
-                      shape="pill"
-                      mono
-                    >
-                      {acct.enabled ? "Enabled" : "Paused"}
-                    </Badge>
-                  )}
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-line-subtle">
-                  <span className="font-mono tabular-nums text-[10px] text-ink-subtle">
-                    Priority #{acct.priority}
-                  </span>
-                  {isAdmin && (
-                    <div className="flex items-center gap-2">
-                      <Button
-                        variant="surface"
-                        size="xs"
-                        disabled={testingId === acct.id}
-                        onClick={() => testDebrid.mutate(acct.id)}
-                      >
-                        <SwapLabel
-                          active={testingId === acct.id ? "Testing…" : "Test"}
-                          options={["Test", "Testing…"]}
-                        />
-                      </Button>
-                      <HoldToConfirmButton
-                        disabled={deleteDebrid.isPending}
-                        onConfirm={() => deleteDebrid.mutate(acct.id)}
-                        hint="Hold to remove debrid account"
-                      >
-                        <TrashBin className="w-3.5 h-3.5" /> Hold to Remove
-                      </HoldToConfirmButton>
-                    </div>
-                  )}
-                </div>
-              </Surface>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* Discovery Providers */}
-      <section className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold">Discovery Providers</h2>
-          <span className="font-mono tabular-nums text-[11px] text-ink-subtle">
-            Live metadata, seasonal anime, lists &amp; release calendar
-          </span>
-        </div>
-
-        {providersLoading ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {(["dp-sk-1", "dp-sk-2", "dp-sk-3", "dp-sk-4"] as const).map(
-              (key) => (
-                <Surface
-                  key={key}
-                  variant="card"
-                  radius="2xl"
-                  padding="md"
-                  className="space-y-4"
-                >
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="flex items-center gap-3 flex-1">
-                      <div className="w-9 h-9 rounded-xl aether-skeleton shrink-0" />
-                      <div className="space-y-1.5 flex-1">
-                        <div className="h-5 w-32 rounded aether-skeleton" />
-                        <div className="h-4 w-56 rounded aether-skeleton" />
-                      </div>
-                    </div>
-                    <div className="w-11 h-6 rounded-full aether-skeleton shrink-0" />
-                  </div>
-                  <div className="pt-2 border-t border-line-subtle flex items-center justify-between">
-                    <div className="h-[15px] w-28 rounded aether-skeleton" />
-                    <div className="h-6 w-32 rounded-xl aether-skeleton" />
-                  </div>
-                </Surface>
-              ),
-            )}
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {discoveryProviders.map((p) => {
-              const meta = DISCOVERY_PROVIDER_META[p.provider];
-              const badgeTone = !p.enabled
-                ? "neutral"
-                : p.fromEnv
-                  ? "info"
-                  : p.configured
-                    ? "success"
-                    : "warning";
-              const badgeLabel = !p.enabled
-                ? "Disabled"
-                : p.fromEnv
-                  ? "Env Key"
-                  : p.configured
-                    ? "Active"
-                    : "Key Required";
-
-              return (
-                <Surface
-                  key={p.provider}
-                  variant="card"
-                  radius="2xl"
-                  padding="md"
-                  className="space-y-4"
-                >
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-9 h-9 rounded-xl bg-info-soft text-info flex items-center justify-center shrink-0">
-                        <Globe className="w-4 h-4" />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-semibold">
-                            {meta.name}
-                          </span>
-                          <Badge tone={badgeTone} shape="tag" mono>
-                            {badgeLabel}
-                          </Badge>
-                        </div>
-                        <p className="text-[11px] text-ink-muted mt-0.5 line-clamp-1">
-                          {meta.description}
-                        </p>
-                      </div>
-                    </div>
-                    {isAdmin ? (
-                      <Switch
-                        checked={p.enabled}
-                        ariaLabel={`Toggle ${meta.name}`}
-                        onCheckedChange={(enabled) =>
-                          toggleDiscoveryProvider.mutate({
-                            provider: p.provider,
-                            enabled,
-                          })
-                        }
-                      />
-                    ) : (
-                      <Badge tone={badgeTone} shape="pill" mono>
-                        {badgeLabel}
-                      </Badge>
                     )}
-                  </div>
-
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-line-subtle">
-                    <span className="font-mono tabular-nums text-[10px] text-ink-subtle">
-                      {p.keyPreview
-                        ? `Key: ${p.keyPreview}`
-                        : p.requiresKey
-                          ? "No API key stored"
-                          : "Public GraphQL"}
-                    </span>
-                    {isAdmin && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-line-subtle">
+                      <span className="font-mono tabular-nums text-[10px] text-ink-subtle">
+                        Priority #{addon.priority} · ID: {addon.addonId}
+                      </span>
                       <div className="flex items-center gap-2">
-                        {p.requiresKey && (
+                        {addon.configurable && addon.configureUrl && (
+                          <Button
+                            variant="ghost"
+                            size="xs"
+                            onClick={() =>
+                              window.open(
+                                addon.configureUrl,
+                                "_blank",
+                                "noopener,noreferrer",
+                              )
+                            }
+                          >
+                            <ArrowUpRightFromSquare className="w-3.5 h-3.5" />{" "}
+                            Configure
+                          </Button>
+                        )}
+                        <HoldToConfirmButton
+                          disabled={deleteAddon.isPending}
+                          onConfirm={() => deleteAddon.mutate(addon.id)}
+                          hint="Hold to remove add-on"
+                        >
+                          <TrashBin className="w-3.5 h-3.5" /> Hold to Remove
+                        </HoldToConfirmButton>
+                      </div>
+                    </div>
+                  </Surface>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {/* Multi-Debrid Services */}
+          <section className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold">Multi-Debrid Services</h2>
+              <span className="font-mono tabular-nums text-[11px] text-ink-subtle">
+                {debridAccounts.length} configured · Encrypted at rest ·
+                Priority failover
+              </span>
+            </div>
+
+            {debridAccounts.length === 0 ? (
+              <EmptyState
+                icon={Thunderbolt}
+                message="No debrid accounts configured. Add Real-Debrid, TorBox, AllDebrid, Premiumize, Debrid-Link, Offcloud, or EasyDebrid to stream torrent add-ons over HTTPS."
+              />
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {debridAccounts.map((acct) => (
+                  <Surface
+                    key={acct.id}
+                    variant="card"
+                    radius="2xl"
+                    padding="md"
+                    className="space-y-4"
+                  >
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-9 h-9 rounded-xl bg-warning-soft text-warning flex items-center justify-center shrink-0">
+                          <Thunderbolt className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-sm font-semibold truncate">
+                              {acct.label}
+                            </span>
+                            <Badge tone="neutral" shape="tag">
+                              {providerDisplayName(acct.provider)}
+                            </Badge>
+                            {acct.accountStatus && (
+                              <Badge
+                                tone={debridStatusTone(acct.accountStatus)}
+                                shape="tag"
+                                mono
+                              >
+                                {acct.accountStatus}
+                              </Badge>
+                            )}
+                          </div>
+                          <div className="font-mono tabular-nums text-[10px] text-ink-faint truncate mt-1">
+                            Key: {acct.keyPreview}
+                            {acct.accountUsername
+                              ? ` · @${acct.accountUsername}`
+                              : ""}
+                            {acct.expiresAt
+                              ? ` · Expires ${new Date(acct.expiresAt).toLocaleDateString()}`
+                              : ""}
+                          </div>
+                        </div>
+                      </div>
+                      {isAdmin ? (
+                        <Switch
+                          checked={acct.enabled}
+                          ariaLabel={`Toggle ${acct.label}`}
+                          onCheckedChange={(enabled) =>
+                            toggleDebrid.mutate({ id: acct.id, enabled })
+                          }
+                        />
+                      ) : (
+                        <Badge
+                          tone={acct.enabled ? "success" : "neutral"}
+                          shape="pill"
+                          mono
+                        >
+                          {acct.enabled ? "Enabled" : "Paused"}
+                        </Badge>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-line-subtle">
+                      <span className="font-mono tabular-nums text-[10px] text-ink-subtle">
+                        Priority #{acct.priority}
+                      </span>
+                      {isAdmin && (
+                        <div className="flex items-center gap-2">
                           <Button
                             variant="surface"
                             size="xs"
-                            data-testid={`configure-provider-${p.provider}`}
+                            disabled={testingId === acct.id}
+                            onClick={() => testDebrid.mutate(acct.id)}
+                          >
+                            <SwapLabel
+                              active={
+                                testingId === acct.id ? "Testing…" : "Test"
+                              }
+                              options={["Test", "Testing…"]}
+                            />
+                          </Button>
+                          <HoldToConfirmButton
+                            disabled={deleteDebrid.isPending}
+                            onConfirm={() => deleteDebrid.mutate(acct.id)}
+                            hint="Hold to remove debrid account"
+                          >
+                            <TrashBin className="w-3.5 h-3.5" /> Hold to Remove
+                          </HoldToConfirmButton>
+                        </div>
+                      )}
+                    </div>
+                  </Surface>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {/* Discovery Providers */}
+          <section className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold">Discovery Providers</h2>
+              <span className="font-mono tabular-nums text-[11px] text-ink-subtle">
+                Live metadata, seasonal anime, lists &amp; release calendar
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {discoveryProviders.map((p) => {
+                const meta = DISCOVERY_PROVIDER_META[p.provider];
+                const badgeTone = !p.enabled
+                  ? "neutral"
+                  : p.fromEnv
+                    ? "info"
+                    : p.configured
+                      ? "success"
+                      : "warning";
+                const badgeLabel = !p.enabled
+                  ? "Disabled"
+                  : p.fromEnv
+                    ? "Env Key"
+                    : p.configured
+                      ? "Active"
+                      : "Key Required";
+
+                return (
+                  <Surface
+                    key={p.provider}
+                    variant="card"
+                    radius="2xl"
+                    padding="md"
+                    className="space-y-4"
+                  >
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-9 h-9 rounded-xl bg-info-soft text-info flex items-center justify-center shrink-0">
+                          <Globe className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-sm font-semibold">
+                              {meta.name}
+                            </span>
+                            <Badge tone={badgeTone} shape="tag" mono>
+                              {badgeLabel}
+                            </Badge>
+                          </div>
+                          <p className="text-[11px] text-ink-muted mt-0.5 line-clamp-1">
+                            {meta.description}
+                          </p>
+                        </div>
+                      </div>
+                      {isAdmin ? (
+                        <Switch
+                          checked={p.enabled}
+                          ariaLabel={`Toggle ${meta.name}`}
+                          onCheckedChange={(enabled) =>
+                            toggleDiscoveryProvider.mutate({
+                              provider: p.provider,
+                              enabled,
+                            })
+                          }
+                        />
+                      ) : (
+                        <Badge tone={badgeTone} shape="pill" mono>
+                          {badgeLabel}
+                        </Badge>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-line-subtle">
+                      <span className="font-mono tabular-nums text-[10px] text-ink-subtle">
+                        {p.keyPreview
+                          ? `Key: ${p.keyPreview}`
+                          : p.requiresKey
+                            ? "No API key stored"
+                            : "Public GraphQL"}
+                      </span>
+                      {isAdmin && (
+                        <div className="flex items-center gap-2">
+                          {p.requiresKey && (
+                            <Button
+                              variant="surface"
+                              size="xs"
+                              data-testid={`configure-provider-${p.provider}`}
+                              onClick={() =>
+                                setActiveDialog({
+                                  kind: "discovery-key",
+                                  provider: p.provider,
+                                })
+                              }
+                            >
+                              <Key className="w-3.5 h-3.5" /> Configure Key
+                            </Button>
+                          )}
+                          <Button
+                            variant="surface"
+                            size="xs"
+                            disabled={
+                              testingDiscovery === p.provider ||
+                              (p.requiresKey && !p.configured)
+                            }
                             onClick={() =>
-                              setActiveDialog({
-                                kind: "discovery-key",
-                                provider: p.provider,
-                              })
+                              testDiscoveryProvider.mutate(p.provider)
                             }
                           >
-                            <Key className="w-3.5 h-3.5" /> Configure Key
+                            <SwapLabel
+                              active={
+                                testingDiscovery === p.provider
+                                  ? "Testing…"
+                                  : "Test"
+                              }
+                              options={["Test", "Testing…"]}
+                            />
                           </Button>
-                        )}
-                        <Button
-                          variant="surface"
-                          size="xs"
-                          disabled={
-                            testingDiscovery === p.provider ||
-                            (p.requiresKey && !p.configured)
-                          }
-                          onClick={() =>
-                            testDiscoveryProvider.mutate(p.provider)
-                          }
-                        >
-                          <SwapLabel
-                            active={
-                              testingDiscovery === p.provider
-                                ? "Testing…"
-                                : "Test"
-                            }
-                            options={["Test", "Testing…"]}
-                          />
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                </Surface>
-              );
-            })}
-          </div>
-        )}
-      </section>
-
-      {/* Curated Shelves (MDBList & Trakt) */}
-      <section className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-sm font-semibold">
-              Curated Shelves (MDBList &amp; Trakt)
-            </h2>
-            <p className="font-mono tabular-nums text-[11px] text-ink-subtle mt-0.5">
-              {curatedLists.length} configured
-            </p>
-          </div>
-          {isAdmin && (
-            <Button
-              variant="surface"
-              size="sm"
-              data-testid="add-curated-list-btn"
-              onClick={() => setActiveDialog({ kind: "curated-list" })}
-            >
-              <Plus className="w-4 h-4" /> Add Curated List
-            </Button>
-          )}
-        </div>
-
-        {listsLoading ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {(["cl-sk-1", "cl-sk-2"] as const).map((key) => (
-              <Surface
-                key={key}
-                variant="card"
-                radius="2xl"
-                padding="md"
-                className="space-y-4"
-              >
-                <div className="flex items-start justify-between gap-4">
-                  <div className="space-y-1.5 flex-1">
-                    <div className="h-5 w-40 rounded aether-skeleton" />
-                    <div className="h-[15px] w-48 rounded aether-skeleton" />
-                  </div>
-                  <div className="w-11 h-6 rounded-full aether-skeleton shrink-0" />
-                </div>
-                <div className="pt-2 border-t border-line-subtle flex items-center justify-between">
-                  <div className="h-[15px] w-24 rounded aether-skeleton" />
-                  <div className="h-6 w-28 rounded-xl aether-skeleton" />
-                </div>
-              </Surface>
-            ))}
-          </div>
-        ) : curatedLists.length === 0 ? (
-          <EmptyState
-            icon={ListUl}
-            message="No curated lists configured. Add Trakt presets like trending/movies or MDBList URLs to display custom shelves in Discover."
-          />
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {curatedLists.map((list) => (
-              <Surface
-                key={list.id}
-                variant="card"
-                radius="2xl"
-                padding="md"
-                className="space-y-4"
-              >
-                <div className="flex items-start justify-between gap-4">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-semibold truncate">
-                        {list.name}
-                      </span>
-                      <Badge tone="neutral" shape="tag">
-                        {list.provider === "trakt" ? "Trakt" : "MDBList"}
-                      </Badge>
-                      <Badge tone="info" shape="tag" mono>
-                        {list.kind}
-                      </Badge>
+                        </div>
+                      )}
                     </div>
-                    <div className="font-mono text-[10px] text-ink-faint truncate mt-1">
-                      {list.externalRef}
-                    </div>
-                  </div>
-                  {isAdmin ? (
-                    <Switch
-                      checked={list.enabled}
-                      ariaLabel={`Toggle ${list.name}`}
-                      onCheckedChange={(enabled) =>
-                        toggleCuratedList.mutate({ id: list.id, enabled })
-                      }
-                    />
-                  ) : (
-                    <Badge
-                      tone={list.enabled ? "success" : "neutral"}
-                      shape="pill"
-                      mono
-                    >
-                      {list.enabled ? "Enabled" : "Paused"}
-                    </Badge>
-                  )}
-                </div>
+                  </Surface>
+                );
+              })}
+            </div>
+          </section>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-line-subtle">
-                  <span className="font-mono tabular-nums text-[10px] text-ink-subtle">
-                    Priority #{list.priority}
-                  </span>
-                  {isAdmin && (
-                    <HoldToConfirmButton
-                      disabled={deleteCuratedList.isPending}
-                      onConfirm={() => deleteCuratedList.mutate(list.id)}
-                      hint="Hold to remove curated list"
-                    >
-                      <TrashBin className="w-3.5 h-3.5" /> Hold to Remove
-                    </HoldToConfirmButton>
-                  )}
-                </div>
-              </Surface>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* Local AI & Semantic Search */}
-      <section className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold">
-            Local AI &amp; Semantic Search (llama.cpp)
-          </h2>
-          <span className="font-mono tabular-nums text-[11px] text-ink-subtle">
-            Optional · Vibe Search &amp; Multi-Cluster For You
-          </span>
-        </div>
-
-        {embeddingsLoading || !embeddingStatus ? (
-          <Surface
-            variant="card"
-            radius="2xl"
-            padding="md"
-            className="space-y-4"
-          >
-            <div className="flex items-start justify-between gap-4">
-              <div className="flex items-center gap-3 flex-1">
-                <div className="w-9 h-9 rounded-xl aether-skeleton shrink-0" />
-                <div className="space-y-1.5 flex-1">
-                  <div className="h-5 w-48 rounded aether-skeleton" />
-                  <div className="h-[15px] w-64 rounded aether-skeleton" />
-                </div>
+          {/* Curated Shelves (MDBList & Trakt) */}
+          <section className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-semibold">
+                  Curated Shelves (MDBList &amp; Trakt)
+                </h2>
+                <p className="font-mono tabular-nums text-[11px] text-ink-subtle mt-0.5">
+                  {curatedLists.length} configured
+                </p>
               </div>
-              <div className="w-11 h-6 rounded-full aether-skeleton shrink-0" />
+              {isAdmin && (
+                <Button
+                  variant="surface"
+                  size="sm"
+                  data-testid="add-curated-list-btn"
+                  onClick={() => setActiveDialog({ kind: "curated-list" })}
+                >
+                  <Plus className="w-4 h-4" /> Add Curated List
+                </Button>
+              )}
             </div>
-            <div className="h-2 w-full rounded-full aether-skeleton" />
-            <div className="pt-2 border-t border-line-subtle flex items-center justify-between">
-              <div className="h-[15px] w-64 rounded aether-skeleton" />
-              <div className="h-6 w-48 rounded-xl aether-skeleton" />
-            </div>
-          </Surface>
-        ) : (
-          (() => {
-            const pct =
-              embeddingStatus.totalMediaCount > 0
-                ? Math.min(
-                    100,
-                    Math.round(
-                      (embeddingStatus.indexedCount /
-                        embeddingStatus.totalMediaCount) *
-                        100,
-                    ),
-                  )
-                : 0;
-            const statusTone = embeddingStatus.indexing
-              ? "info"
-              : embeddingStatus.enabled
-                ? embeddingStatus.fromEnv
-                  ? "info"
-                  : "success"
-                : "neutral";
-            const statusLabel = embeddingStatus.indexing
-              ? "Indexing…"
-              : embeddingStatus.enabled
-                ? embeddingStatus.fromEnv
-                  ? "Env Config"
-                  : "Active"
-                : "Disabled";
 
-            return (
-              <Surface
-                variant="card"
-                radius="2xl"
-                padding="md"
-                className="space-y-4"
-              >
-                <div className="flex items-start justify-between gap-4">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-9 h-9 rounded-xl bg-info-soft text-info flex items-center justify-center shrink-0">
-                      <Cpu className="w-4 h-4" />
+            {curatedLists.length === 0 ? (
+              <EmptyState
+                icon={ListUl}
+                message="No curated lists configured. Add Trakt presets like trending/movies or MDBList URLs to display custom shelves in Discover."
+              />
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {curatedLists.map((list) => (
+                  <Surface
+                    key={list.id}
+                    variant="card"
+                    radius="2xl"
+                    padding="md"
+                    className="space-y-4"
+                  >
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-semibold truncate">
+                            {list.name}
+                          </span>
+                          <Badge tone="neutral" shape="tag">
+                            {list.provider === "trakt" ? "Trakt" : "MDBList"}
+                          </Badge>
+                          <Badge tone="info" shape="tag" mono>
+                            {list.kind}
+                          </Badge>
+                        </div>
+                        <div className="font-mono text-[10px] text-ink-faint truncate mt-1">
+                          {list.externalRef}
+                        </div>
+                      </div>
+                      {isAdmin ? (
+                        <Switch
+                          checked={list.enabled}
+                          ariaLabel={`Toggle ${list.name}`}
+                          onCheckedChange={(enabled) =>
+                            toggleCuratedList.mutate({ id: list.id, enabled })
+                          }
+                        />
+                      ) : (
+                        <Badge
+                          tone={list.enabled ? "success" : "neutral"}
+                          shape="pill"
+                          mono
+                        >
+                          {list.enabled ? "Enabled" : "Paused"}
+                        </Badge>
+                      )}
                     </div>
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-semibold">
-                          Semantic Embeddings
-                        </span>
-                        <Badge tone={statusTone} shape="tag" mono>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-line-subtle">
+                      <span className="font-mono tabular-nums text-[10px] text-ink-subtle">
+                        Priority #{list.priority}
+                      </span>
+                      {isAdmin && (
+                        <HoldToConfirmButton
+                          disabled={deleteCuratedList.isPending}
+                          onConfirm={() => deleteCuratedList.mutate(list.id)}
+                          hint="Hold to remove curated list"
+                        >
+                          <TrashBin className="w-3.5 h-3.5" /> Hold to Remove
+                        </HoldToConfirmButton>
+                      )}
+                    </div>
+                  </Surface>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {/* Local AI & Semantic Search */}
+          <section className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold">
+                Local AI &amp; Semantic Search (llama.cpp)
+              </h2>
+              <span className="font-mono tabular-nums text-[11px] text-ink-subtle">
+                Optional · Vibe Search &amp; Multi-Cluster For You
+              </span>
+            </div>
+
+            {embeddingStatus &&
+              (() => {
+                const pct =
+                  embeddingStatus.totalMediaCount > 0
+                    ? Math.min(
+                        100,
+                        Math.round(
+                          (embeddingStatus.indexedCount /
+                            embeddingStatus.totalMediaCount) *
+                            100,
+                        ),
+                      )
+                    : 0;
+                const statusTone = embeddingStatus.indexing
+                  ? "info"
+                  : embeddingStatus.enabled
+                    ? embeddingStatus.fromEnv
+                      ? "info"
+                      : "success"
+                    : "neutral";
+                const statusLabel = embeddingStatus.indexing
+                  ? "Indexing…"
+                  : embeddingStatus.enabled
+                    ? embeddingStatus.fromEnv
+                      ? "Env Config"
+                      : "Active"
+                    : "Disabled";
+
+                return (
+                  <Surface
+                    variant="card"
+                    radius="2xl"
+                    padding="md"
+                    className="space-y-4"
+                  >
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-9 h-9 rounded-xl bg-info-soft text-info flex items-center justify-center shrink-0">
+                          <Cpu className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-sm font-semibold">
+                              Semantic Embeddings
+                            </span>
+                            <Badge tone={statusTone} shape="tag" mono>
+                              {statusLabel}
+                            </Badge>
+                            <Badge tone="neutral" shape="tag" mono>
+                              {embeddingStatus.model}
+                            </Badge>
+                            {embeddingStatus.dimensions > 0 && (
+                              <Badge tone="neutral" shape="tag" mono>
+                                {embeddingStatus.dimensions}d
+                              </Badge>
+                            )}
+                          </div>
+                          <div className="font-mono text-[10px] text-ink-faint truncate mt-1">
+                            {embeddingStatus.endpointUrl}
+                            {embeddingStatus.keyPreview
+                              ? ` · Key: ${embeddingStatus.keyPreview}`
+                              : ""}
+                          </div>
+                        </div>
+                      </div>
+                      {isAdmin ? (
+                        <Switch
+                          checked={embeddingStatus.enabled}
+                          ariaLabel="Toggle Local Embeddings"
+                          onCheckedChange={(enabled) =>
+                            toggleEmbeddings.mutate(enabled)
+                          }
+                        />
+                      ) : (
+                        <Badge tone={statusTone} shape="pill" mono>
                           {statusLabel}
                         </Badge>
-                        <Badge tone="neutral" shape="tag" mono>
-                          {embeddingStatus.model}
-                        </Badge>
-                        {embeddingStatus.dimensions > 0 && (
-                          <Badge tone="neutral" shape="tag" mono>
-                            {embeddingStatus.dimensions}d
-                          </Badge>
-                        )}
-                      </div>
-                      <div className="font-mono text-[10px] text-ink-faint truncate mt-1">
-                        {embeddingStatus.endpointUrl}
-                        {embeddingStatus.keyPreview
-                          ? ` · Key: ${embeddingStatus.keyPreview}`
-                          : ""}
-                      </div>
+                      )}
                     </div>
-                  </div>
-                  {isAdmin ? (
-                    <Switch
-                      checked={embeddingStatus.enabled}
-                      ariaLabel="Toggle Local Embeddings"
-                      onCheckedChange={(enabled) =>
-                        toggleEmbeddings.mutate(enabled)
-                      }
-                    />
-                  ) : (
-                    <Badge tone={statusTone} shape="pill" mono>
-                      {statusLabel}
-                    </Badge>
-                  )}
-                </div>
 
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between text-[11px]">
-                    <span className="text-ink-muted">
-                      Vector Index Coverage
-                    </span>
-                    <span className="font-mono tabular-nums text-ink-subtle">
-                      {embeddingStatus.indexedCount} /{" "}
-                      {embeddingStatus.totalMediaCount} titles ({pct}%)
-                    </span>
-                  </div>
-                  <ProgressBar
-                    value={pct}
-                    size="md"
-                    ariaLabel="Vector index coverage"
-                  />
-                  {embeddingStatus.lastError && (
-                    <p className="text-xs text-danger">
-                      {embeddingStatus.lastError}
-                    </p>
-                  )}
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-line-subtle">
-                  <span className="font-mono text-[10px] text-ink-subtle">
-                    OpenAI-compatible /v1/embeddings (llama-server, Ollama) ·
-                    Stored in Postgres BYTEA
-                  </span>
-                  {isAdmin && (
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Button
-                        variant="surface"
-                        size="xs"
-                        data-testid="configure-embeddings-btn"
-                        onClick={() => setActiveDialog({ kind: "embeddings" })}
-                      >
-                        Configure
-                      </Button>
-                      <Button
-                        variant="surface"
-                        size="xs"
-                        disabled={testEmbeddings.isPending}
-                        onClick={() => testEmbeddings.mutate()}
-                      >
-                        <SwapLabel
-                          active={
-                            testEmbeddings.isPending ? "Testing…" : "Test"
-                          }
-                          options={["Test", "Testing…"]}
-                        />
-                      </Button>
-                      <Button
-                        variant="accent"
-                        size="xs"
-                        disabled={
-                          !embeddingStatus.enabled ||
-                          embeddingStatus.indexing ||
-                          reindexEmbeddings.isPending
-                        }
-                        onClick={() => reindexEmbeddings.mutate()}
-                      >
-                        <ArrowsRotateRight className="w-3.5 h-3.5" />
-                        <SwapLabel
-                          active={
-                            embeddingStatus.indexing ? "Indexing…" : "Re-index"
-                          }
-                          options={["Re-index", "Indexing…"]}
-                        />
-                      </Button>
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="text-ink-muted">
+                          Vector Index Coverage
+                        </span>
+                        <span className="font-mono tabular-nums text-ink-subtle">
+                          {embeddingStatus.indexedCount} /{" "}
+                          {embeddingStatus.totalMediaCount} titles ({pct}%)
+                        </span>
+                      </div>
+                      <ProgressBar
+                        value={pct}
+                        size="md"
+                        ariaLabel="Vector index coverage"
+                      />
+                      {embeddingStatus.lastError && (
+                        <p className="text-xs text-danger">
+                          {embeddingStatus.lastError}
+                        </p>
+                      )}
                     </div>
-                  )}
-                </div>
-              </Surface>
-            );
-          })()
-        )}
-      </section>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-line-subtle">
+                      <span className="font-mono text-[10px] text-ink-subtle">
+                        OpenAI-compatible /v1/embeddings (llama-server, Ollama)
+                        · Stored in Postgres BYTEA
+                      </span>
+                      {isAdmin && (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Button
+                            variant="surface"
+                            size="xs"
+                            data-testid="configure-embeddings-btn"
+                            onClick={() =>
+                              setActiveDialog({ kind: "embeddings" })
+                            }
+                          >
+                            Configure
+                          </Button>
+                          <Button
+                            variant="surface"
+                            size="xs"
+                            disabled={testEmbeddings.isPending}
+                            onClick={() => testEmbeddings.mutate()}
+                          >
+                            <SwapLabel
+                              active={
+                                testEmbeddings.isPending ? "Testing…" : "Test"
+                              }
+                              options={["Test", "Testing…"]}
+                            />
+                          </Button>
+                          <Button
+                            variant="accent"
+                            size="xs"
+                            disabled={
+                              !embeddingStatus.enabled ||
+                              embeddingStatus.indexing ||
+                              reindexEmbeddings.isPending
+                            }
+                            onClick={() => reindexEmbeddings.mutate()}
+                          >
+                            <ArrowsRotateRight className="w-3.5 h-3.5" />
+                            <SwapLabel
+                              active={
+                                embeddingStatus.indexing
+                                  ? "Indexing…"
+                                  : "Re-index"
+                              }
+                              options={["Re-index", "Indexing…"]}
+                            />
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  </Surface>
+                );
+              })()}
+          </section>
+        </>
+      )}
 
       {activeDialog?.kind === "addon" && (
         <InstallAddonDialog onClose={() => setActiveDialog(null)} />

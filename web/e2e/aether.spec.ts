@@ -178,9 +178,15 @@ test.describe.serial("AETHER Silky Rail E2E", () => {
     await page.getByTestId("profile-save-btn").click();
     await expect(page.getByText("Living Room")).toBeVisible();
 
-    // 8b. Vibe AI Search integration check
-    await page.goto("/search");
-    await page.getByTestId("search-mode-vibe").click();
+    // 8b. Unified ⌘K -> Vibe AI Search jump check
+    await page.getByTestId("rail-search-btn").click();
+    await page
+      .getByPlaceholder(/search movies, series, anime/i)
+      .fill("cyberpunk noir");
+    await page.getByTestId("cmdk-vibe-jump").click();
+    await expect(page.getByTestId("search-page-input")).toHaveValue(
+      "cyberpunk noir",
+    );
     await expect(
       page.getByText(/Local AI Vibe Search is disabled/i),
     ).toBeVisible();

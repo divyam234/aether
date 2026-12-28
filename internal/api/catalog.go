@@ -288,6 +288,9 @@ func (h *Handler) MaterializeCatalogItem(ctx context.Context, req *oas.Materiali
 		return (*oas.MaterializeCatalogItemInternalServerError)(&e), nil
 	}
 	_ = h.queries.RefreshMediaItemSearchVector(ctx, item.ID)
+	if h.embeddings != nil {
+		h.embeddings.IndexMediaItemAsync(item)
+	}
 
 	// Populate seasons & episodes when materializing a series with remote meta videos.
 	if kind == "series" && len(extraVideos) > 0 {
