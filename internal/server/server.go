@@ -19,6 +19,7 @@ import (
 	"github.com/divyam234/aether/internal/db"
 	"github.com/divyam234/aether/internal/debrid"
 	"github.com/divyam234/aether/internal/discovery"
+	"github.com/divyam234/aether/internal/embeddings"
 	"github.com/divyam234/aether/internal/jobs"
 	"github.com/divyam234/aether/internal/media"
 	"github.com/divyam234/aether/internal/resolver"
@@ -37,11 +38,12 @@ type App struct {
 	Prober   *media.Prober
 	Auth     *auth.Service
 	Hub      *telemetry.Hub
-	Jobs     *jobs.Manager
-	Resolver *resolver.Resolver
-	Watcher  *scanner.Watcher
-	Handler  http.Handler
-	Logger   *slog.Logger
+	Jobs       *jobs.Manager
+	Resolver   *resolver.Resolver
+	Embeddings *embeddings.Engine
+	Watcher    *scanner.Watcher
+	Handler    http.Handler
+	Logger     *slog.Logger
 }
 
 func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*App, error) {
@@ -78,6 +80,32 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*App, err
 		store.Close()
 		return nil, fmt.Errorf("init discovery engine: %w", err)
 	}
+	embeddingsEngine, err := embeddings.NewEngine(store.Queries, cfg.JWTSecret, embeddings.EnvDefaults{
+		EndpointURL: cfg.EmbeddingURL,
+		Model:       cfg.EmbeddingModel,
+		APIKey:      cfg.EmbeddingAPIKey,
+	})
+	if err != nil {
+		store.Close()
+		return nil, fmt.Errorf("init embeddings engine: %w", err)
+	}
+	discoveryEngine.SetSemanticRecommender(func(rCtx context.Context, seedIDs []uuid.UUID, exclude map[uuid.UUID]bool, limit int) []discovery.SemanticPick {
+		scored := embeddingsEngine.RecommendBySeeds(rCtx, seedIDs, exclude, limit)
+		if len(scored) == 0 {
+			return nil
+		}
+		out := make([]discovery.SemanticPick, 0, len(scored))
+		for _, s := range scored {
+			pct := int32(s.Score * 100)
+			if pct < 0 {
+				pct = 0
+			} else if pct > 100 {
+				pct = 100
+			}
+			out = append(out, discovery.SemanticPick{ID: s.ID, MatchPercent: pct})
+		}
+		return out
+	})
 	proxySigner := stream.NewTokenSigner(cfg.JWTSecret)
 	streamResolver := resolver.New(store.Queries, cfg.AddonTimeout, cfg.StreamCacheTTL).WithProxyAndDebrid(debridMgr, proxySigner)
 
@@ -115,6 +143,7 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*App, err
 		Resolver:   streamResolver,
 		Debrid:     debridMgr,
 		Discovery:  discoveryEngine,
+		Embeddings: embeddingsEngine,
 		Watcher:    watcher,
 		Hub:        hub,
 		WatchParty: wpMgr,
@@ -146,11 +175,12 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*App, err
 		Prober:   prober,
 		Auth:     authSvc,
 		Hub:      hub,
-		Jobs:     jobsMgr,
-		Resolver: streamResolver,
-		Watcher:  watcher,
-		Handler:  withCORS(root),
-		Logger:   logger,
+		Jobs:       jobsMgr,
+		Resolver:   streamResolver,
+		Embeddings: embeddingsEngine,
+		Watcher:    watcher,
+		Handler:    withCORS(root),
+		Logger:     logger,
 	}, nil
 }
 
@@ -159,6 +189,9 @@ func (a *App) StartBackground(ctx context.Context) error {
 		return err
 	}
 	a.Hub.StartTelemetryLoop(ctx, 3*time.Second)
+	if a.Embeddings != nil {
+		go func() { _ = a.Embeddings.LoadIndex(ctx) }()
+	}
 
 	// Register existing auto-scan libraries with fsnotify watcher.
 	if libs, err := a.Store.Queries.ListLibraries(ctx); err == nil {

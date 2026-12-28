@@ -57,6 +57,7 @@ var operationRolesBearerAuth = map[string][]string{
 	GetCollectionOperation:           []string{},
 	GetContinueWatchingOperation:     []string{},
 	GetCurrentUserOperation:          []string{},
+	GetEmbeddingStatusOperation:      []string{},
 	GetHomeHubOperation:              []string{},
 	GetMediaDetailOperation:          []string{},
 	GetNextUpOperation:               []string{},
@@ -86,6 +87,7 @@ var operationRolesBearerAuth = map[string][]string{
 	MarkPlayedOperation:              []string{},
 	MaterializeCatalogItemOperation:  []string{},
 	RefreshMediaOperation:            []string{},
+	ReindexEmbeddingsOperation:       []string{},
 	RemoveCollectionItemOperation:    []string{},
 	ReplaceMediaSegmentsOperation:    []string{},
 	ResolveMediaStreamsOperation:     []string{},
@@ -94,11 +96,13 @@ var operationRolesBearerAuth = map[string][]string{
 	StopActiveStreamOperation:        []string{},
 	TestDebridAccountOperation:       []string{},
 	TestDiscoveryProviderOperation:   []string{},
+	TestEmbeddingProviderOperation:   []string{},
 	TriggerLibraryScanOperation:      []string{},
 	UpdateAddonOperation:             []string{},
 	UpdateCollectionOperation:        []string{},
 	UpdateCuratedListOperation:       []string{},
 	UpdateDebridAccountOperation:     []string{},
+	UpdateEmbeddingConfigOperation:   []string{},
 	UpdateLibraryOperation:           []string{},
 	UpdateMediaMetadataOperation:     []string{},
 	UpdatePlaybackProgressOperation:  []string{},
@@ -106,6 +110,7 @@ var operationRolesBearerAuth = map[string][]string{
 	UpdateUserRoleOperation:          []string{},
 	UpdateWatchPartyStateOperation:   []string{},
 	UpsertDiscoveryProviderOperation: []string{},
+	VibeSearchOperation:              []string{},
 }
 
 // GetRolesForBearerAuth returns the required roles for the given operation.

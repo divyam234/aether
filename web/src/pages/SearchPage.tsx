@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Magnifier } from "@gravity-ui/icons";
+import { MagicWand, Magnifier } from "@gravity-ui/icons";
 import { api } from "@/api/client";
 import { cn } from "@/lib/cn";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
@@ -10,14 +11,31 @@ import { usePlaybackLauncher } from "@/hooks/usePlaybackLauncher";
 import { CatalogPosterCard } from "@/components/media/CatalogPosterCard";
 import { PosterCard } from "@/components/media/PosterCard";
 import {
+  Badge,
+  Button,
   EmptyState,
+  FilterPill,
   Input,
   PageHeader,
   PosterGridSkeleton,
+  SegmentedTabs,
   Select,
 } from "@/components/ui/primitives";
 
 type KindFilter = "" | "movie" | "series";
+type SearchMode = "keyword" | "vibe";
+
+const SEARCH_MODE_ITEMS = [
+  { value: "keyword", label: "Keyword", testId: "search-mode-keyword" },
+  { value: "vibe", label: "Vibe AI", testId: "search-mode-vibe" },
+] as const;
+
+const VIBE_PROMPTS = [
+  "Rainy cyberpunk detective noir",
+  "Cozy Studio Ghibli comfort fantasy",
+  "Mind-bending time loop sci-fi",
+  "Slow-burn psychological mystery",
+] as const;
 
 const KIND_OPTIONS = [
   { value: "", label: "All Types" },
@@ -33,10 +51,12 @@ const RATING_OPTIONS = [
 ] as const;
 
 export function SearchPage() {
+  const navigate = useNavigate();
   const openMedia = useOpenMedia();
   const { launchMedia } = usePlaybackLauncher();
   const { openCatalogItem, materializingId } = useMaterializeCatalog();
 
+  const [mode, setMode] = useState<SearchMode>("keyword");
   const [query, setQuery] = useState("");
   const debouncedQuery = useDebouncedValue(query.trim(), 180);
   const [kind, setKind] = useState<KindFilter>("");
@@ -69,6 +89,7 @@ export function SearchPage() {
         resultKey: `${debouncedQuery}:${kind}`,
       };
     },
+    enabled: mode === "keyword",
     placeholderData: (prev) => prev,
   });
 
@@ -88,8 +109,38 @@ export function SearchPage() {
         resultKey: `remote:${debouncedQuery}:${kind}`,
       };
     },
-    enabled: debouncedQuery.length >= 2,
+    enabled: mode === "keyword" && debouncedQuery.length >= 2,
     placeholderData: (prev) => prev,
+  });
+
+  const { data: embeddingStatus } = useQuery({
+    queryKey: ["embedding-status"],
+    queryFn: async () => {
+      const { data: res } = await api.GET("/ai/embeddings/status");
+      return res ?? null;
+    },
+    enabled: mode === "vibe",
+  });
+
+  const { data: vibeData, isFetching: vibeFetching } = useQuery({
+    queryKey: ["vibe-search", debouncedQuery, kind],
+    queryFn: async () => {
+      const { data: res } = await api.GET("/search/vibe", {
+        params: {
+          query: {
+            q: debouncedQuery,
+            kind: kind || undefined,
+            limit: 24,
+          },
+        },
+      });
+      return res ?? null;
+    },
+    enabled:
+      mode === "vibe" &&
+      debouncedQuery.length >= 2 &&
+      !!embeddingStatus?.enabled &&
+      (embeddingStatus?.indexedCount ?? 0) > 0,
   });
 
   const filtered = useMemo(
@@ -114,14 +165,40 @@ export function SearchPage() {
     });
   }, [debouncedQuery, filtered, remoteData?.items, minRating]);
 
-  const updating = (isFetching || remoteFetching) && !isLoading;
+  const vibeHits = useMemo(
+    () =>
+      (vibeData?.items ?? []).filter(
+        (hit) =>
+          minRating === 0 ||
+          (typeof hit.item.rating === "number" && hit.item.rating >= minRating),
+      ),
+    [vibeData?.items, minRating],
+  );
+
+  const updating =
+    mode === "keyword"
+      ? (isFetching || remoteFetching) && !isLoading
+      : vibeFetching && !!vibeData;
 
   return (
     <div className="p-6 sm:p-10 space-y-6">
       <PageHeader
-        icon={Magnifier}
+        icon={mode === "vibe" ? MagicWand : Magnifier}
         title="Search"
-        subtitle="Full-text search across local libraries and connected catalog add-ons"
+        subtitle={
+          mode === "vibe"
+            ? "Natural-language semantic search powered by your local llama.cpp embeddings"
+            : "Full-text search across local libraries and connected catalog add-ons"
+        }
+        actions={
+          <SegmentedTabs
+            items={SEARCH_MODE_ITEMS}
+            value={mode}
+            onChange={setMode}
+            pill
+            size="sm"
+          />
+        }
       />
 
       <div className="flex flex-wrap items-center gap-3">
@@ -130,7 +207,11 @@ export function SearchPage() {
             data-testid="search-page-input"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search titles, directors, genres..."
+            placeholder={
+              mode === "vibe"
+                ? "Describe a mood, atmosphere, or plot — e.g. rainy cyberpunk detective noir..."
+                : "Search titles, directors, genres..."
+            }
             className="pr-20"
           />
           <span
@@ -159,7 +240,80 @@ export function SearchPage() {
         />
       </div>
 
-      {isLoading ? (
+      {mode === "vibe" && (
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar h-9">
+          {VIBE_PROMPTS.map((prompt) => (
+            <FilterPill
+              key={prompt}
+              active={query === prompt}
+              onClick={() => setQuery(prompt)}
+            >
+              {prompt}
+            </FilterPill>
+          ))}
+        </div>
+      )}
+
+      {mode === "vibe" ? (
+        embeddingStatus && !embeddingStatus.enabled ? (
+          <EmptyState
+            icon={MagicWand}
+            message="Local AI Vibe Search is disabled. Connect a llama.cpp or Ollama /v1/embeddings server in Sources & Add-ons."
+            action={
+              <Button
+                variant="accent"
+                size="sm"
+                onClick={() => void navigate({ to: "/sources" })}
+              >
+                Configure Local AI
+              </Button>
+            }
+          />
+        ) : embeddingStatus && embeddingStatus.indexedCount === 0 ? (
+          <EmptyState
+            icon={MagicWand}
+            message="Local AI is enabled, but no titles are embedded yet. Run Re-index in Sources & Add-ons."
+            action={
+              <Button
+                variant="surface"
+                size="sm"
+                onClick={() => void navigate({ to: "/sources" })}
+              >
+                Open Sources &amp; Add-ons
+              </Button>
+            }
+          />
+        ) : debouncedQuery.length < 2 ? (
+          <EmptyState
+            icon={MagicWand}
+            message="Describe a mood, theme, or pick a prompt above to search by semantic vibe."
+          />
+        ) : vibeFetching && !vibeData ? (
+          <PosterGridSkeleton count={12} />
+        ) : vibeHits.length === 0 ? (
+          <EmptyState
+            icon={MagicWand}
+            message="No semantic matches found for this vibe."
+          />
+        ) : (
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+            {vibeHits.map((hit) => (
+              <div key={hit.item.id} className="space-y-1.5">
+                <PosterCard
+                  item={hit.item}
+                  onOpen={openMedia}
+                  onPlay={(m) => void launchMedia(m)}
+                />
+                <div className="px-0.5">
+                  <Badge tone="accent" shape="tag" mono>
+                    {hit.matchPercent}% vibe
+                  </Badge>
+                </div>
+              </div>
+            ))}
+          </div>
+        )
+      ) : isLoading ? (
         <PosterGridSkeleton count={12} />
       ) : filtered.length === 0 && remoteFiltered.length === 0 ? (
         <EmptyState message="No matching titles found." />

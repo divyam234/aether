@@ -350,3 +350,45 @@ model ReleaseCalendarResponse {
   days: int32;
   items: CalendarEntry[];
 }
+
+model EmbeddingStatus {
+  enabled: boolean;
+  configured: boolean;
+  endpointUrl: string;
+  `model`: string;
+  dimensions: int32;
+  keyPreview?: string;
+  fromEnv: boolean;
+  indexedCount: int64;
+  totalMediaCount: int64;
+  indexing: boolean;
+  lastError?: string;
+  lastRunAt?: utcDateTime;
+}
+
+model UpdateEmbeddingConfigRequest {
+  enabled?: boolean;
+  endpointUrl?: string;
+  `model`?: string;
+  apiKey?: string;
+}
+
+model EmbeddingTestResponse {
+  ok: boolean;
+  status: string;
+  dimensions?: int32;
+  latencyMs?: int64;
+  message?: string;
+}
+
+model VibeSearchHit {
+  item: MediaItem;
+  score: float64;
+  matchPercent: int32;
+}
+
+model VibeSearchResponse {
+  query: string;
+  `model`: string;
+  items: VibeSearchHit[];
+}

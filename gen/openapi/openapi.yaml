@@ -191,6 +191,150 @@ paths:
         - Addons
       security:
         - BearerAuth: []
+  /ai/embeddings/config:
+    put:
+      operationId: updateEmbeddingConfig
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmbeddingStatus'
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Discovery
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateEmbeddingConfigRequest'
+      security:
+        - BearerAuth: []
+  /ai/embeddings/reindex:
+    post:
+      operationId: reindexEmbeddings
+      parameters: []
+      responses:
+        '202':
+          description: The request has been accepted for processing, but processing has not yet completed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmbeddingStatus'
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Discovery
+      security:
+        - BearerAuth: []
+  /ai/embeddings/status:
+    get:
+      operationId: getEmbeddingStatus
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmbeddingStatus'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Discovery
+      security:
+        - BearerAuth: []
+  /ai/embeddings/test:
+    post:
+      operationId: testEmbeddingProvider
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmbeddingTestResponse'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Discovery
+      security:
+        - BearerAuth: []
   /auth/device/authorize:
     post:
       operationId: authorizeDeviceCode
@@ -2848,6 +2992,61 @@ paths:
         - Search
       security:
         - BearerAuth: []
+  /search/vibe:
+    get:
+      operationId: vibeSearch
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+          explode: false
+        - name: kind
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/MediaKind'
+          explode: false
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 48
+            default: 18
+          explode: false
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VibeSearchResponse'
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Discovery
+      security:
+        - BearerAuth: []
   /server/jobs:
     get:
       operationId: listServerJobs
@@ -4089,6 +4288,65 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/DiscoveryItem'
+    EmbeddingStatus:
+      type: object
+      required:
+        - enabled
+        - configured
+        - endpointUrl
+        - model
+        - dimensions
+        - fromEnv
+        - indexedCount
+        - totalMediaCount
+        - indexing
+      properties:
+        enabled:
+          type: boolean
+        configured:
+          type: boolean
+        endpointUrl:
+          type: string
+        model:
+          type: string
+        dimensions:
+          type: integer
+          format: int32
+        keyPreview:
+          type: string
+        fromEnv:
+          type: boolean
+        indexedCount:
+          type: integer
+          format: int64
+        totalMediaCount:
+          type: integer
+          format: int64
+        indexing:
+          type: boolean
+        lastError:
+          type: string
+        lastRunAt:
+          type: string
+          format: date-time
+    EmbeddingTestResponse:
+      type: object
+      required:
+        - ok
+        - status
+      properties:
+        ok:
+          type: boolean
+        status:
+          type: string
+        dimensions:
+          type: integer
+          format: int32
+        latencyMs:
+          type: integer
+          format: int64
+        message:
+          type: string
     Episode:
       type: object
       required:
@@ -5174,6 +5432,17 @@ components:
           format: int32
         enabled:
           type: boolean
+    UpdateEmbeddingConfigRequest:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        endpointUrl:
+          type: string
+        model:
+          type: string
+        apiKey:
+          type: string
     UpdateLibraryRequest:
       type: object
       properties:
@@ -5349,6 +5618,36 @@ components:
     Uuid:
       type: string
       format: uuid
+    VibeSearchHit:
+      type: object
+      required:
+        - item
+        - score
+        - matchPercent
+      properties:
+        item:
+          $ref: '#/components/schemas/MediaItem'
+        score:
+          type: number
+          format: double
+        matchPercent:
+          type: integer
+          format: int32
+    VibeSearchResponse:
+      type: object
+      required:
+        - query
+        - model
+        - items
+      properties:
+        query:
+          type: string
+        model:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/VibeSearchHit'
     VideoTrack:
       type: object
       required:

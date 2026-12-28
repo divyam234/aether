@@ -15,6 +15,8 @@ type Querier interface {
 	AddCollectionItem(ctx context.Context, arg AddCollectionItemParams) error
 	AuthorizeDeviceCode(ctx context.Context, arg AuthorizeDeviceCodeParams) (DeviceCode, error)
 	ConsumeDeviceCode(ctx context.Context, deviceCode string) error
+	CountAllMediaItems(ctx context.Context) (int64, error)
+	CountMediaEmbeddingsByModel(ctx context.Context, model string) (int64, error)
 	CountMediaItems(ctx context.Context, arg CountMediaItemsParams) (int64, error)
 	CountUsers(ctx context.Context) (int64, error)
 	CreateAddon(ctx context.Context, arg CreateAddonParams) (Addon, error)
@@ -29,6 +31,7 @@ type Querier interface {
 	CreateRefreshToken(ctx context.Context, arg CreateRefreshTokenParams) (RefreshToken, error)
 	CreateUser(ctx context.Context, arg CreateUserParams) (User, error)
 	DeleteAddon(ctx context.Context, id uuid.UUID) (int64, error)
+	DeleteAllMediaEmbeddings(ctx context.Context) error
 	DeleteCollection(ctx context.Context, arg DeleteCollectionParams) (int64, error)
 	DeleteCuratedList(ctx context.Context, id uuid.UUID) (int64, error)
 	DeleteDebridAccount(ctx context.Context, id uuid.UUID) (int64, error)
@@ -50,12 +53,14 @@ type Querier interface {
 	GetDeviceCode(ctx context.Context, deviceCode string) (DeviceCode, error)
 	GetDeviceCodeByUserCode(ctx context.Context, userCode string) (DeviceCode, error)
 	GetDiscoveryProvider(ctx context.Context, provider string) (DiscoveryProvider, error)
+	GetEmbeddingConfig(ctx context.Context) (EmbeddingConfig, error)
 	GetEpisode(ctx context.Context, id uuid.UUID) (Episode, error)
 	GetLatestPlaybackProgress(ctx context.Context, arg GetLatestPlaybackProgressParams) (PlaybackProgress, error)
 	GetLibrary(ctx context.Context, id uuid.UUID) (Library, error)
 	GetMediaFile(ctx context.Context, id uuid.UUID) (MediaFile, error)
 	GetMediaFileByPath(ctx context.Context, filePath string) (MediaFile, error)
 	GetMediaItem(ctx context.Context, id uuid.UUID) (MediaItem, error)
+	GetMediaItemsByIDs(ctx context.Context, arg GetMediaItemsByIDsParams) ([]MediaItem, error)
 	GetNextEpisodeAfter(ctx context.Context, arg GetNextEpisodeAfterParams) (Episode, error)
 	GetPerson(ctx context.Context, id uuid.UUID) (Person, error)
 	GetProfileByID(ctx context.Context, id uuid.UUID) (Profile, error)
@@ -65,6 +70,7 @@ type Querier interface {
 	GetUserByUsername(ctx context.Context, username string) (User, error)
 	InsertMediaSegment(ctx context.Context, arg InsertMediaSegmentParams) (MediaSegment, error)
 	ListAddons(ctx context.Context) ([]Addon, error)
+	ListAllMediaItemsForEmbedding(ctx context.Context) ([]ListAllMediaItemsForEmbeddingRow, error)
 	ListCollectionMediaItems(ctx context.Context, collectionID uuid.UUID) ([]MediaItem, error)
 	ListCollectionsByProfile(ctx context.Context, profileID uuid.UUID) ([]ListCollectionsByProfileRow, error)
 	ListCompletedSeriesProgress(ctx context.Context, arg ListCompletedSeriesProgressParams) ([]ListCompletedSeriesProgressRow, error)
@@ -79,6 +85,7 @@ type Querier interface {
 	ListEpisodesByMediaItem(ctx context.Context, mediaItemID uuid.UUID) ([]Episode, error)
 	ListGenresWithCounts(ctx context.Context, maxRatingRank int16) ([]ListGenresWithCountsRow, error)
 	ListLibraries(ctx context.Context) ([]Library, error)
+	ListMediaEmbeddingsByModel(ctx context.Context, model string) ([]ListMediaEmbeddingsByModelRow, error)
 	ListMediaExternalIDPresence(ctx context.Context) ([]ListMediaExternalIDPresenceRow, error)
 	ListMediaFilesByEpisode(ctx context.Context, episodeID uuid.NullUUID) ([]MediaFile, error)
 	ListMediaFilesByLibrary(ctx context.Context, libraryID uuid.UUID) ([]MediaFile, error)
@@ -123,9 +130,11 @@ type Querier interface {
 	UpdateUserPassword(ctx context.Context, arg UpdateUserPasswordParams) error
 	UpdateUserRole(ctx context.Context, arg UpdateUserRoleParams) (User, error)
 	UpsertDiscoveryProvider(ctx context.Context, arg UpsertDiscoveryProviderParams) (DiscoveryProvider, error)
+	UpsertEmbeddingConfig(ctx context.Context, arg UpsertEmbeddingConfigParams) (EmbeddingConfig, error)
 	UpsertEpisode(ctx context.Context, arg UpsertEpisodeParams) (Episode, error)
 	UpsertEpisodePlaybackProgress(ctx context.Context, arg UpsertEpisodePlaybackProgressParams) (PlaybackProgress, error)
 	UpsertMediaCredit(ctx context.Context, arg UpsertMediaCreditParams) error
+	UpsertMediaEmbedding(ctx context.Context, arg UpsertMediaEmbeddingParams) error
 	UpsertMoviePlaybackProgress(ctx context.Context, arg UpsertMoviePlaybackProgressParams) (PlaybackProgress, error)
 	UpsertPerson(ctx context.Context, arg UpsertPersonParams) (Person, error)
 	UpsertSeason(ctx context.Context, arg UpsertSeasonParams) (Season, error)

@@ -38,12 +38,20 @@ type tasteSeed struct {
 	AniListID string
 }
 
+type SemanticPick struct {
+	ID           uuid.UUID
+	MatchPercent int32
+}
+
+type SemanticRecommenderFunc func(ctx context.Context, seedIDs []uuid.UUID, exclude map[uuid.UUID]bool, limit int) []SemanticPick
+
 type Engine struct {
-	queries    *gendb.Queries
-	cipher     *debrid.KeyCipher
-	envTMDBKey string
-	offline    bool
-	cacheTTL   time.Duration
+	queries             *gendb.Queries
+	cipher              *debrid.KeyCipher
+	envTMDBKey          string
+	offline             bool
+	cacheTTL            time.Duration
+	semanticRecommender SemanticRecommenderFunc
 
 	tmdb    *TMDBClient
 	anilist *AniListClient
@@ -94,6 +102,12 @@ func (e *Engine) WithEndpoints(tmdbBase, anilistEndpoint, mdblistBase, traktBase
 		e.trakt.baseURL = traktBase
 	}
 	return e
+}
+
+func (e *Engine) SetSemanticRecommender(fn SemanticRecommenderFunc) {
+	e.mu.Lock()
+	e.semanticRecommender = fn
+	e.mu.Unlock()
 }
 
 func (e *Engine) InvalidateCache() {
@@ -553,10 +567,12 @@ func (e *Engine) buildForYouShelf(ctx context.Context, profileID uuid.UUID, maxR
 	studioWeights := make(map[string]float64)
 	seenLocal := make(map[uuid.UUID]bool)
 	seenExternal := make(map[string]bool)
+	var seedLocalIDs []uuid.UUID
 	var tmdbSeeds []tasteSeed
 	var aniSeeds []tasteSeed
 
 	for _, sig := range signals {
+		seedLocalIDs = append(seedLocalIDs, sig.ID)
 		weight := 1.0
 		if sig.IsCompleted {
 			weight = 3.0
@@ -635,6 +651,67 @@ func (e *Engine) buildForYouShelf(ctx context.Context, profileID uuid.UUID, maxR
 				for _, r := range recs {
 					r.Reason = "Because you watched " + seed.Title
 					addCandidate(r)
+				}
+			}
+		}
+	}
+
+	// 1b. Local multi-cluster semantic vector recommendations (llama.cpp embeddings).
+	e.mu.RLock()
+	semRec := e.semanticRecommender
+	e.mu.RUnlock()
+	if semRec != nil && len(seedLocalIDs) > 0 {
+		exclude := make(map[uuid.UUID]bool, len(seedLocalIDs))
+		for _, id := range seedLocalIDs {
+			exclude[id] = true
+		}
+		if picks := semRec(ctx, seedLocalIDs, exclude, 12); len(picks) > 0 {
+			pickIDs := make([]uuid.UUID, len(picks))
+			for i, p := range picks {
+				pickIDs[i] = p.ID
+			}
+			if rows, rErr := e.queries.GetMediaItemsByIDs(ctx, gendb.GetMediaItemsByIDsParams{
+				Ids:           pickIDs,
+				MaxRatingRank: maxRatingRank,
+			}); rErr == nil && len(rows) > 0 {
+				rowMap := make(map[uuid.UUID]gendb.MediaItem, len(rows))
+				for _, r := range rows {
+					rowMap[r.ID] = r
+				}
+				for _, p := range picks {
+					m, ok := rowMap[p.ID]
+					if !ok || seenLocal[m.ID] {
+						continue
+					}
+					var ext map[string]string
+					_ = json.Unmarshal(m.ExternalIds, &ext)
+					if ext == nil {
+						ext = make(map[string]string)
+					}
+					id := m.ID
+					var poster, backdrop string
+					if m.PosterKey.Valid {
+						poster = assetRef(m.PosterKey.String)
+					}
+					if m.BackdropKey.Valid {
+						backdrop = assetRef(m.BackdropKey.String)
+					}
+					addCandidate(Item{
+						ID:             "semantic:" + id.String(),
+						Kind:           m.Kind,
+						Title:          m.Title,
+						Overview:       m.Overview.String,
+						ReleaseYear:    m.ReleaseYear.Int32,
+						Rating:         m.Rating.Float64,
+						Genres:         m.Genres,
+						PosterURL:      poster,
+						BackdropURL:    backdrop,
+						ExternalIDs:    ext,
+						SourceProvider: "ai",
+						SourceName:     "For You",
+						LocalMediaID:   &id,
+						Reason:         fmt.Sprintf("Matches your vibe · %d%%", p.MatchPercent),
+					})
 				}
 			}
 		}

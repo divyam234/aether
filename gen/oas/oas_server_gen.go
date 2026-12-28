@@ -100,6 +100,10 @@ type Handler interface {
 	//
 	// GET /auth/me
 	GetCurrentUser(ctx context.Context) (GetCurrentUserRes, error)
+	// GetEmbeddingStatus implements getEmbeddingStatus operation.
+	//
+	// GET /ai/embeddings/status
+	GetEmbeddingStatus(ctx context.Context) (GetEmbeddingStatusRes, error)
 	// GetHealth implements getHealth operation.
 	//
 	// GET /health
@@ -236,6 +240,10 @@ type Handler interface {
 	//
 	// POST /auth/register
 	RegisterUser(ctx context.Context, req *RegisterRequest) (RegisterUserRes, error)
+	// ReindexEmbeddings implements reindexEmbeddings operation.
+	//
+	// POST /ai/embeddings/reindex
+	ReindexEmbeddings(ctx context.Context) (ReindexEmbeddingsRes, error)
 	// RemoveCollectionItem implements removeCollectionItem operation.
 	//
 	// DELETE /collections/{collectionId}/items/{mediaItemId}
@@ -272,6 +280,10 @@ type Handler interface {
 	//
 	// POST /discovery/providers/{provider}/test
 	TestDiscoveryProvider(ctx context.Context, params TestDiscoveryProviderParams) (TestDiscoveryProviderRes, error)
+	// TestEmbeddingProvider implements testEmbeddingProvider operation.
+	//
+	// POST /ai/embeddings/test
+	TestEmbeddingProvider(ctx context.Context) (TestEmbeddingProviderRes, error)
 	// TriggerLibraryScan implements triggerLibraryScan operation.
 	//
 	// POST /libraries/{libraryId}/scan
@@ -292,6 +304,10 @@ type Handler interface {
 	//
 	// PATCH /debrid/{accountId}
 	UpdateDebridAccount(ctx context.Context, req *UpdateDebridAccountRequest, params UpdateDebridAccountParams) (UpdateDebridAccountRes, error)
+	// UpdateEmbeddingConfig implements updateEmbeddingConfig operation.
+	//
+	// PUT /ai/embeddings/config
+	UpdateEmbeddingConfig(ctx context.Context, req *UpdateEmbeddingConfigRequest) (UpdateEmbeddingConfigRes, error)
 	// UpdateLibrary implements updateLibrary operation.
 	//
 	// PATCH /libraries/{libraryId}
@@ -320,6 +336,10 @@ type Handler interface {
 	//
 	// PUT /discovery/providers/{provider}
 	UpsertDiscoveryProvider(ctx context.Context, req *UpsertDiscoveryProviderRequest, params UpsertDiscoveryProviderParams) (UpsertDiscoveryProviderRes, error)
+	// VibeSearch implements vibeSearch operation.
+	//
+	// GET /search/vibe
+	VibeSearch(ctx context.Context, params VibeSearchParams) (VibeSearchRes, error)
 }
 
 // Server implements http server based on OpenAPI v3 specification and

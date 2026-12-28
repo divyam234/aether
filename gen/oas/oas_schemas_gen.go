@@ -3035,6 +3035,207 @@ func (s *DiscoveryShelf) SetItems(val []DiscoveryItem) {
 	s.Items = val
 }
 
+// Ref: #/components/schemas/EmbeddingStatus
+type EmbeddingStatus struct {
+	Enabled         bool        `json:"enabled"`
+	Configured      bool        `json:"configured"`
+	EndpointUrl     string      `json:"endpointUrl"`
+	Model           string      `json:"model"`
+	Dimensions      int32       `json:"dimensions"`
+	KeyPreview      OptString   `json:"keyPreview"`
+	FromEnv         bool        `json:"fromEnv"`
+	IndexedCount    int64       `json:"indexedCount"`
+	TotalMediaCount int64       `json:"totalMediaCount"`
+	Indexing        bool        `json:"indexing"`
+	LastError       OptString   `json:"lastError"`
+	LastRunAt       OptDateTime `json:"lastRunAt"`
+}
+
+// GetEnabled returns the value of Enabled.
+func (s *EmbeddingStatus) GetEnabled() bool {
+	return s.Enabled
+}
+
+// GetConfigured returns the value of Configured.
+func (s *EmbeddingStatus) GetConfigured() bool {
+	return s.Configured
+}
+
+// GetEndpointUrl returns the value of EndpointUrl.
+func (s *EmbeddingStatus) GetEndpointUrl() string {
+	return s.EndpointUrl
+}
+
+// GetModel returns the value of Model.
+func (s *EmbeddingStatus) GetModel() string {
+	return s.Model
+}
+
+// GetDimensions returns the value of Dimensions.
+func (s *EmbeddingStatus) GetDimensions() int32 {
+	return s.Dimensions
+}
+
+// GetKeyPreview returns the value of KeyPreview.
+func (s *EmbeddingStatus) GetKeyPreview() OptString {
+	return s.KeyPreview
+}
+
+// GetFromEnv returns the value of FromEnv.
+func (s *EmbeddingStatus) GetFromEnv() bool {
+	return s.FromEnv
+}
+
+// GetIndexedCount returns the value of IndexedCount.
+func (s *EmbeddingStatus) GetIndexedCount() int64 {
+	return s.IndexedCount
+}
+
+// GetTotalMediaCount returns the value of TotalMediaCount.
+func (s *EmbeddingStatus) GetTotalMediaCount() int64 {
+	return s.TotalMediaCount
+}
+
+// GetIndexing returns the value of Indexing.
+func (s *EmbeddingStatus) GetIndexing() bool {
+	return s.Indexing
+}
+
+// GetLastError returns the value of LastError.
+func (s *EmbeddingStatus) GetLastError() OptString {
+	return s.LastError
+}
+
+// GetLastRunAt returns the value of LastRunAt.
+func (s *EmbeddingStatus) GetLastRunAt() OptDateTime {
+	return s.LastRunAt
+}
+
+// SetEnabled sets the value of Enabled.
+func (s *EmbeddingStatus) SetEnabled(val bool) {
+	s.Enabled = val
+}
+
+// SetConfigured sets the value of Configured.
+func (s *EmbeddingStatus) SetConfigured(val bool) {
+	s.Configured = val
+}
+
+// SetEndpointUrl sets the value of EndpointUrl.
+func (s *EmbeddingStatus) SetEndpointUrl(val string) {
+	s.EndpointUrl = val
+}
+
+// SetModel sets the value of Model.
+func (s *EmbeddingStatus) SetModel(val string) {
+	s.Model = val
+}
+
+// SetDimensions sets the value of Dimensions.
+func (s *EmbeddingStatus) SetDimensions(val int32) {
+	s.Dimensions = val
+}
+
+// SetKeyPreview sets the value of KeyPreview.
+func (s *EmbeddingStatus) SetKeyPreview(val OptString) {
+	s.KeyPreview = val
+}
+
+// SetFromEnv sets the value of FromEnv.
+func (s *EmbeddingStatus) SetFromEnv(val bool) {
+	s.FromEnv = val
+}
+
+// SetIndexedCount sets the value of IndexedCount.
+func (s *EmbeddingStatus) SetIndexedCount(val int64) {
+	s.IndexedCount = val
+}
+
+// SetTotalMediaCount sets the value of TotalMediaCount.
+func (s *EmbeddingStatus) SetTotalMediaCount(val int64) {
+	s.TotalMediaCount = val
+}
+
+// SetIndexing sets the value of Indexing.
+func (s *EmbeddingStatus) SetIndexing(val bool) {
+	s.Indexing = val
+}
+
+// SetLastError sets the value of LastError.
+func (s *EmbeddingStatus) SetLastError(val OptString) {
+	s.LastError = val
+}
+
+// SetLastRunAt sets the value of LastRunAt.
+func (s *EmbeddingStatus) SetLastRunAt(val OptDateTime) {
+	s.LastRunAt = val
+}
+
+func (*EmbeddingStatus) getEmbeddingStatusRes()    {}
+func (*EmbeddingStatus) reindexEmbeddingsRes()     {}
+func (*EmbeddingStatus) updateEmbeddingConfigRes() {}
+
+// Ref: #/components/schemas/EmbeddingTestResponse
+type EmbeddingTestResponse struct {
+	Ok         bool      `json:"ok"`
+	Status     string    `json:"status"`
+	Dimensions OptInt32  `json:"dimensions"`
+	LatencyMs  OptInt64  `json:"latencyMs"`
+	Message    OptString `json:"message"`
+}
+
+// GetOk returns the value of Ok.
+func (s *EmbeddingTestResponse) GetOk() bool {
+	return s.Ok
+}
+
+// GetStatus returns the value of Status.
+func (s *EmbeddingTestResponse) GetStatus() string {
+	return s.Status
+}
+
+// GetDimensions returns the value of Dimensions.
+func (s *EmbeddingTestResponse) GetDimensions() OptInt32 {
+	return s.Dimensions
+}
+
+// GetLatencyMs returns the value of LatencyMs.
+func (s *EmbeddingTestResponse) GetLatencyMs() OptInt64 {
+	return s.LatencyMs
+}
+
+// GetMessage returns the value of Message.
+func (s *EmbeddingTestResponse) GetMessage() OptString {
+	return s.Message
+}
+
+// SetOk sets the value of Ok.
+func (s *EmbeddingTestResponse) SetOk(val bool) {
+	s.Ok = val
+}
+
+// SetStatus sets the value of Status.
+func (s *EmbeddingTestResponse) SetStatus(val string) {
+	s.Status = val
+}
+
+// SetDimensions sets the value of Dimensions.
+func (s *EmbeddingTestResponse) SetDimensions(val OptInt32) {
+	s.Dimensions = val
+}
+
+// SetLatencyMs sets the value of LatencyMs.
+func (s *EmbeddingTestResponse) SetLatencyMs(val OptInt64) {
+	s.LatencyMs = val
+}
+
+// SetMessage sets the value of Message.
+func (s *EmbeddingTestResponse) SetMessage(val OptString) {
+	s.Message = val
+}
+
+func (*EmbeddingTestResponse) testEmbeddingProviderRes() {}
+
 // Ref: #/components/schemas/Episode
 type Episode struct {
 	ID             UUID        `json:"id"`
@@ -3340,6 +3541,14 @@ func (*GetCurrentUserInternalServerError) getCurrentUserRes() {}
 type GetCurrentUserUnauthorized ErrorEnvelope
 
 func (*GetCurrentUserUnauthorized) getCurrentUserRes() {}
+
+type GetEmbeddingStatusInternalServerError ErrorEnvelope
+
+func (*GetEmbeddingStatusInternalServerError) getEmbeddingStatusRes() {}
+
+type GetEmbeddingStatusUnauthorized ErrorEnvelope
+
+func (*GetEmbeddingStatusUnauthorized) getEmbeddingStatusRes() {}
 
 type GetHomeHubInternalServerError ErrorEnvelope
 
@@ -6744,6 +6953,22 @@ type RegisterUserInternalServerError ErrorEnvelope
 
 func (*RegisterUserInternalServerError) registerUserRes() {}
 
+type ReindexEmbeddingsBadRequest ErrorEnvelope
+
+func (*ReindexEmbeddingsBadRequest) reindexEmbeddingsRes() {}
+
+type ReindexEmbeddingsForbidden ErrorEnvelope
+
+func (*ReindexEmbeddingsForbidden) reindexEmbeddingsRes() {}
+
+type ReindexEmbeddingsInternalServerError ErrorEnvelope
+
+func (*ReindexEmbeddingsInternalServerError) reindexEmbeddingsRes() {}
+
+type ReindexEmbeddingsUnauthorized ErrorEnvelope
+
+func (*ReindexEmbeddingsUnauthorized) reindexEmbeddingsRes() {}
+
 // Ref: #/components/schemas/ReleaseCalendarResponse
 type ReleaseCalendarResponse struct {
 	Days  int32           `json:"days"`
@@ -7833,6 +8058,18 @@ type TestDiscoveryProviderUnauthorized ErrorEnvelope
 
 func (*TestDiscoveryProviderUnauthorized) testDiscoveryProviderRes() {}
 
+type TestEmbeddingProviderForbidden ErrorEnvelope
+
+func (*TestEmbeddingProviderForbidden) testEmbeddingProviderRes() {}
+
+type TestEmbeddingProviderInternalServerError ErrorEnvelope
+
+func (*TestEmbeddingProviderInternalServerError) testEmbeddingProviderRes() {}
+
+type TestEmbeddingProviderUnauthorized ErrorEnvelope
+
+func (*TestEmbeddingProviderUnauthorized) testEmbeddingProviderRes() {}
+
 type TriggerLibraryScanForbidden ErrorEnvelope
 
 func (*TriggerLibraryScanForbidden) triggerLibraryScanRes() {}
@@ -8107,6 +8344,70 @@ func (s *UpdateDebridAccountRequest) SetEnabled(val OptBool) {
 type UpdateDebridAccountUnauthorized ErrorEnvelope
 
 func (*UpdateDebridAccountUnauthorized) updateDebridAccountRes() {}
+
+type UpdateEmbeddingConfigBadRequest ErrorEnvelope
+
+func (*UpdateEmbeddingConfigBadRequest) updateEmbeddingConfigRes() {}
+
+type UpdateEmbeddingConfigForbidden ErrorEnvelope
+
+func (*UpdateEmbeddingConfigForbidden) updateEmbeddingConfigRes() {}
+
+type UpdateEmbeddingConfigInternalServerError ErrorEnvelope
+
+func (*UpdateEmbeddingConfigInternalServerError) updateEmbeddingConfigRes() {}
+
+// Ref: #/components/schemas/UpdateEmbeddingConfigRequest
+type UpdateEmbeddingConfigRequest struct {
+	Enabled     OptBool   `json:"enabled"`
+	EndpointUrl OptString `json:"endpointUrl"`
+	Model       OptString `json:"model"`
+	ApiKey      OptString `json:"apiKey"`
+}
+
+// GetEnabled returns the value of Enabled.
+func (s *UpdateEmbeddingConfigRequest) GetEnabled() OptBool {
+	return s.Enabled
+}
+
+// GetEndpointUrl returns the value of EndpointUrl.
+func (s *UpdateEmbeddingConfigRequest) GetEndpointUrl() OptString {
+	return s.EndpointUrl
+}
+
+// GetModel returns the value of Model.
+func (s *UpdateEmbeddingConfigRequest) GetModel() OptString {
+	return s.Model
+}
+
+// GetApiKey returns the value of ApiKey.
+func (s *UpdateEmbeddingConfigRequest) GetApiKey() OptString {
+	return s.ApiKey
+}
+
+// SetEnabled sets the value of Enabled.
+func (s *UpdateEmbeddingConfigRequest) SetEnabled(val OptBool) {
+	s.Enabled = val
+}
+
+// SetEndpointUrl sets the value of EndpointUrl.
+func (s *UpdateEmbeddingConfigRequest) SetEndpointUrl(val OptString) {
+	s.EndpointUrl = val
+}
+
+// SetModel sets the value of Model.
+func (s *UpdateEmbeddingConfigRequest) SetModel(val OptString) {
+	s.Model = val
+}
+
+// SetApiKey sets the value of ApiKey.
+func (s *UpdateEmbeddingConfigRequest) SetApiKey(val OptString) {
+	s.ApiKey = val
+}
+
+type UpdateEmbeddingConfigUnauthorized ErrorEnvelope
+
+func (*UpdateEmbeddingConfigUnauthorized) updateEmbeddingConfigRes() {}
 
 type UpdateLibraryBadRequest ErrorEnvelope
 
@@ -8824,6 +9125,94 @@ func (s *UserRole) UnmarshalText(data []byte) error {
 		return errors.Errorf("invalid value: %q", data)
 	}
 }
+
+type VibeSearchBadRequest ErrorEnvelope
+
+func (*VibeSearchBadRequest) vibeSearchRes() {}
+
+// Ref: #/components/schemas/VibeSearchHit
+type VibeSearchHit struct {
+	Item         MediaItem `json:"item"`
+	Score        float64   `json:"score"`
+	MatchPercent int32     `json:"matchPercent"`
+}
+
+// GetItem returns the value of Item.
+func (s *VibeSearchHit) GetItem() MediaItem {
+	return s.Item
+}
+
+// GetScore returns the value of Score.
+func (s *VibeSearchHit) GetScore() float64 {
+	return s.Score
+}
+
+// GetMatchPercent returns the value of MatchPercent.
+func (s *VibeSearchHit) GetMatchPercent() int32 {
+	return s.MatchPercent
+}
+
+// SetItem sets the value of Item.
+func (s *VibeSearchHit) SetItem(val MediaItem) {
+	s.Item = val
+}
+
+// SetScore sets the value of Score.
+func (s *VibeSearchHit) SetScore(val float64) {
+	s.Score = val
+}
+
+// SetMatchPercent sets the value of MatchPercent.
+func (s *VibeSearchHit) SetMatchPercent(val int32) {
+	s.MatchPercent = val
+}
+
+type VibeSearchInternalServerError ErrorEnvelope
+
+func (*VibeSearchInternalServerError) vibeSearchRes() {}
+
+// Ref: #/components/schemas/VibeSearchResponse
+type VibeSearchResponse struct {
+	Query string          `json:"query"`
+	Model string          `json:"model"`
+	Items []VibeSearchHit `json:"items"`
+}
+
+// GetQuery returns the value of Query.
+func (s *VibeSearchResponse) GetQuery() string {
+	return s.Query
+}
+
+// GetModel returns the value of Model.
+func (s *VibeSearchResponse) GetModel() string {
+	return s.Model
+}
+
+// GetItems returns the value of Items.
+func (s *VibeSearchResponse) GetItems() []VibeSearchHit {
+	return s.Items
+}
+
+// SetQuery sets the value of Query.
+func (s *VibeSearchResponse) SetQuery(val string) {
+	s.Query = val
+}
+
+// SetModel sets the value of Model.
+func (s *VibeSearchResponse) SetModel(val string) {
+	s.Model = val
+}
+
+// SetItems sets the value of Items.
+func (s *VibeSearchResponse) SetItems(val []VibeSearchHit) {
+	s.Items = val
+}
+
+func (*VibeSearchResponse) vibeSearchRes() {}
+
+type VibeSearchUnauthorized ErrorEnvelope
+
+func (*VibeSearchUnauthorized) vibeSearchRes() {}
 
 // Ref: #/components/schemas/VideoTrack
 type VideoTrack struct {

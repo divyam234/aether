@@ -93,6 +93,10 @@ type GetCurrentUserRes interface {
 	getCurrentUserRes()
 }
 
+type GetEmbeddingStatusRes interface {
+	getEmbeddingStatusRes()
+}
+
 type GetHealthRes interface {
 	getHealthRes()
 }
@@ -229,6 +233,10 @@ type RegisterUserRes interface {
 	registerUserRes()
 }
 
+type ReindexEmbeddingsRes interface {
+	reindexEmbeddingsRes()
+}
+
 type RemoveCollectionItemRes interface {
 	removeCollectionItemRes()
 }
@@ -265,6 +273,10 @@ type TestDiscoveryProviderRes interface {
 	testDiscoveryProviderRes()
 }
 
+type TestEmbeddingProviderRes interface {
+	testEmbeddingProviderRes()
+}
+
 type TriggerLibraryScanRes interface {
 	triggerLibraryScanRes()
 }
@@ -283,6 +295,10 @@ type UpdateCuratedListRes interface {
 
 type UpdateDebridAccountRes interface {
 	updateDebridAccountRes()
+}
+
+type UpdateEmbeddingConfigRes interface {
+	updateEmbeddingConfigRes()
 }
 
 type UpdateLibraryRes interface {
@@ -311,4 +327,8 @@ type UpdateWatchPartyStateRes interface {
 
 type UpsertDiscoveryProviderRes interface {
 	upsertDiscoveryProviderRes()
+}
+
+type VibeSearchRes interface {
+	vibeSearchRes()
 }

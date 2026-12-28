@@ -354,3 +354,54 @@ interface ExploreDiscoveryRoutes {
     | NotFoundError
     | InternalError;
 }
+
+@tag("Discovery")
+@useAuth(BearerAuth)
+interface SemanticEmbeddingRoutes {
+  @get
+  @route("/ai/embeddings/status")
+  @operationId("getEmbeddingStatus")
+  status(): JsonResponse<200, EmbeddingStatus> | UnauthorizedError | InternalError;
+
+  @put
+  @route("/ai/embeddings/config")
+  @operationId("updateEmbeddingConfig")
+  updateConfig(@body body: UpdateEmbeddingConfigRequest):
+    | JsonResponse<200, EmbeddingStatus>
+    | BadRequestError
+    | UnauthorizedError
+    | ForbiddenError
+    | InternalError;
+
+  @post
+  @route("/ai/embeddings/test")
+  @operationId("testEmbeddingProvider")
+  test():
+    | JsonResponse<200, EmbeddingTestResponse>
+    | UnauthorizedError
+    | ForbiddenError
+    | InternalError;
+
+  @post
+  @route("/ai/embeddings/reindex")
+  @operationId("reindexEmbeddings")
+  reindex():
+    | JsonResponse<202, EmbeddingStatus>
+    | BadRequestError
+    | UnauthorizedError
+    | ForbiddenError
+    | InternalError;
+
+  @get
+  @route("/search/vibe")
+  @operationId("vibeSearch")
+  vibeSearch(
+    @query q: string,
+    @query kind?: MediaKind,
+    @query @minValue(1) @maxValue(48) limit?: int32 = 18,
+  ):
+    | JsonResponse<200, VibeSearchResponse>
+    | BadRequestError
+    | UnauthorizedError
+    | InternalError;
+}

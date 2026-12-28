@@ -88,6 +88,17 @@ type DiscoveryProvider struct {
 	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
 }
 
+type EmbeddingConfig struct {
+	ID              int16              `json:"id"`
+	Enabled         bool               `json:"enabled"`
+	EndpointUrl     string             `json:"endpoint_url"`
+	Model           string             `json:"model"`
+	ApiKeyEncrypted []byte             `json:"api_key_encrypted"`
+	KeyPreview      string             `json:"key_preview"`
+	Dimensions      int32              `json:"dimensions"`
+	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
+}
+
 type Episode struct {
 	ID             uuid.UUID          `json:"id"`
 	SeasonID       uuid.UUID          `json:"season_id"`
@@ -121,6 +132,15 @@ type MediaCredit struct {
 	Role          string      `json:"role"`
 	CharacterName pgtype.Text `json:"character_name"`
 	CreditOrder   int32       `json:"credit_order"`
+}
+
+type MediaEmbedding struct {
+	MediaItemID uuid.UUID          `json:"media_item_id"`
+	Model       string             `json:"model"`
+	Dimensions  int32              `json:"dimensions"`
+	TextHash    string             `json:"text_hash"`
+	VectorBytes []byte             `json:"vector_bytes"`
+	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
 }
 
 type MediaFile struct {

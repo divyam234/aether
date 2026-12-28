@@ -144,6 +144,25 @@ test.describe.serial("AETHER Silky Rail E2E", () => {
     await curatedSwitch.click();
     await expect(curatedSwitch).toHaveAttribute("aria-checked", "false");
 
+    // 6e. Live Local AI Embeddings Config & Toggle
+    await page.getByTestId("configure-embeddings-btn").click();
+    await page
+      .getByTestId("embedding-endpoint-input")
+      .fill("http://127.0.0.1:11434/v1/embeddings");
+    await page
+      .getByTestId("embedding-model-input")
+      .fill("qwen3-embedding-0.6b");
+    await page.getByTestId("embedding-save-btn").click();
+    await expect(page.getByText("qwen3-embedding-0.6b")).toBeVisible();
+    await expect(
+      page.getByText(/127\.0\.0\.1:11434\/v1\/embeddings/),
+    ).toBeVisible();
+    const embSwitch = page.getByRole("switch", {
+      name: "Toggle Local Embeddings",
+    });
+    await embSwitch.click();
+    await expect(embSwitch).toHaveAttribute("aria-checked", "false");
+
     // 7. Live Collection Creation on Watchlist
     await rail.getByRole("button", { name: "Watchlist", exact: true }).click();
     await page.getByTestId("new-collection-btn").click();
@@ -158,6 +177,13 @@ test.describe.serial("AETHER Silky Rail E2E", () => {
     await page.getByTestId("profile-name-input").fill("Living Room");
     await page.getByTestId("profile-save-btn").click();
     await expect(page.getByText("Living Room")).toBeVisible();
+
+    // 8b. Vibe AI Search integration check
+    await page.goto("/search");
+    await page.getByTestId("search-mode-vibe").click();
+    await expect(
+      page.getByText(/Local AI Vibe Search is disabled/i),
+    ).toBeVisible();
 
     // 9. Zero runtime page errors
     expect(pageErrors).toEqual([]);

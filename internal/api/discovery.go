@@ -349,6 +349,37 @@ func (h *Handler) GetSimilarMedia(ctx context.Context, params oas.GetSimilarMedi
 	if params.Limit.Set {
 		limit = params.Limit.Value
 	}
+	maxRank := h.maxRatingRankForProfile(ctx)
+	if h.embeddings != nil {
+		if sem := h.embeddings.SimilarIDs(ctx, item.ID, int(limit)); len(sem) > 0 {
+			ids := make([]uuid.UUID, len(sem))
+			for i, s := range sem {
+				ids[i] = s.ID
+			}
+			if rows, rErr := h.queries.GetMediaItemsByIDs(ctx, gendb.GetMediaItemsByIDsParams{
+				Ids:           ids,
+				MaxRatingRank: maxRank,
+			}); rErr == nil && len(rows) > 0 {
+				byID := make(map[uuid.UUID]gendb.MediaItem, len(rows))
+				for _, r := range rows {
+					byID[r.ID] = r
+				}
+				ordered := make([]gendb.MediaItem, 0, len(rows))
+				for _, s := range sem {
+					if r, ok := byID[s.ID]; ok {
+						ordered = append(ordered, r)
+					}
+				}
+				items := toOASMediaSlice(ordered)
+				return &oas.MediaListResponse{
+					Items:  items,
+					Total:  int64(len(items)),
+					Limit:  limit,
+					Offset: 0,
+				}, nil
+			}
+		}
+	}
 	genres := item.Genres
 	if genres == nil {
 		genres = []string{}
@@ -357,7 +388,7 @@ func (h *Handler) GetSimilarMedia(ctx context.Context, params oas.GetSimilarMedi
 		ID:            item.ID,
 		Kind:          item.Kind,
 		Limit:         limit,
-		MaxRatingRank: h.maxRatingRankForProfile(ctx),
+		MaxRatingRank: maxRank,
 		Genres:        genres,
 	})
 	if err != nil {

@@ -2,8 +2,10 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useStore } from "@tanstack/react-store";
 import {
+  ArrowsRotateRight,
   ArrowUpRightFromSquare,
   Cloud,
+  Cpu,
   Globe,
   Key,
   ListUl,
@@ -20,6 +22,7 @@ import {
   type CuratedListProvider,
   type DebridProvider,
   type DiscoveryProviderKind,
+  type EmbeddingStatus,
 } from "@/api/client";
 import { appStore } from "@/state/store";
 import {
@@ -31,6 +34,7 @@ import {
   HoldToConfirmButton,
   Input,
   PageHeader,
+  ProgressBar,
   Select,
   Surface,
   SwapLabel,
@@ -42,7 +46,16 @@ type ActiveSourcesDialog =
   | { kind: "debrid" }
   | { kind: "discovery-key"; provider: DiscoveryProviderKind }
   | { kind: "curated-list" }
+  | { kind: "embeddings" }
   | null;
+
+const EMBEDDING_MODEL_PRESETS = [
+  { value: "embeddinggemma-300m", label: "EmbeddingGemma-300M (Recommended)" },
+  { value: "qwen3-embedding-0.6b", label: "Qwen3-Embedding-0.6B" },
+  { value: "qwen3-embedding-4b", label: "Qwen3-Embedding-4B" },
+  { value: "nomic-embed-text", label: "Nomic Embed Text" },
+  { value: "custom", label: "Custom Model ID" },
+] as const;
 
 const DEBRID_PROVIDER_OPTIONS = [
   { value: "realdebrid", label: "Real-Debrid" },
@@ -497,6 +510,128 @@ function AddCuratedListDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
+function ConfigureEmbeddingsDialog({
+  status,
+  onClose,
+}: {
+  status: EmbeddingStatus;
+  onClose: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const initialPreset = EMBEDDING_MODEL_PRESETS.some(
+    (p) => p.value === status.model && p.value !== "custom",
+  )
+    ? status.model
+    : "custom";
+  const [preset, setPreset] = useState(initialPreset);
+  const [endpointUrl, setEndpointUrl] = useState(status.endpointUrl);
+  const [model, setModel] = useState(status.model);
+  const [apiKey, setApiKey] = useState("");
+
+  const saveConfig = useMutation({
+    mutationFn: async () => {
+      const { data, error } = await api.PUT("/ai/embeddings/config", {
+        body: {
+          enabled: true,
+          endpointUrl: endpointUrl.trim(),
+          model: model.trim(),
+          apiKey: apiKey.trim() || undefined,
+        },
+      });
+      if (error || !data) throw new Error(extractErrorMessage(error));
+      return data;
+    },
+    onSuccess: () => {
+      toast.success("Saved local AI embedding configuration");
+      onClose();
+      void queryClient.invalidateQueries({ queryKey: ["embedding-status"] });
+      void queryClient.invalidateQueries({ queryKey: ["discover-explore"] });
+      void queryClient.invalidateQueries({ queryKey: ["vibe-search"] });
+    },
+    onError: (err) => toast.error(extractErrorMessage(err)),
+  });
+
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      title="Configure Local AI Embeddings"
+      description="Connect an OpenAI-compatible /v1/embeddings server (llama-server, Ollama, or remote API)."
+    >
+      <div className="space-y-3">
+        <FormField label="Model Preset" htmlFor="embedding-preset">
+          <Select
+            id="embedding-preset"
+            value={preset}
+            onValueChange={(val) => {
+              setPreset(val);
+              if (val !== "custom") setModel(val);
+            }}
+            options={EMBEDDING_MODEL_PRESETS}
+            fullWidth
+          />
+        </FormField>
+        <FormField label="Endpoint URL" htmlFor="embedding-endpoint">
+          <Input
+            id="embedding-endpoint"
+            data-testid="embedding-endpoint-input"
+            mono
+            value={endpointUrl}
+            onChange={(e) => setEndpointUrl(e.target.value)}
+            placeholder="http://127.0.0.1:8080/v1/embeddings"
+          />
+        </FormField>
+        <FormField label="Model ID" htmlFor="embedding-model">
+          <Input
+            id="embedding-model"
+            data-testid="embedding-model-input"
+            mono
+            value={model}
+            onChange={(e) => {
+              const next = e.target.value;
+              setModel(next);
+              const matched = EMBEDDING_MODEL_PRESETS.some(
+                (p) => p.value === next && p.value !== "custom",
+              );
+              setPreset(matched ? next : "custom");
+            }}
+            placeholder="embeddinggemma-300m"
+          />
+        </FormField>
+        <FormField label="API Key (optional)" htmlFor="embedding-apikey">
+          <Input
+            id="embedding-apikey"
+            data-testid="embedding-apikey-input"
+            type="password"
+            mono
+            value={apiKey}
+            onChange={(e) => setApiKey(e.target.value)}
+            placeholder="Optional Bearer token (leave blank for local llama.cpp)"
+          />
+        </FormField>
+        <div className="flex justify-end gap-2 pt-2">
+          <Button variant="ghost" size="sm" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button
+            variant="accent"
+            size="sm"
+            data-testid="embedding-save-btn"
+            disabled={
+              !endpointUrl.trim() || !model.trim() || saveConfig.isPending
+            }
+            onClick={() => saveConfig.mutate()}
+          >
+            Save &amp; Enable
+          </Button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
 export function SourcesPage() {
   const queryClient = useQueryClient();
   const user = useStore(appStore, (s) => s.user);
@@ -544,6 +679,15 @@ export function SourcesPage() {
       const { data } = await api.GET("/discovery/lists");
       return data?.items ?? [];
     },
+  });
+
+  const { data: embeddingStatus, isLoading: embeddingsLoading } = useQuery({
+    queryKey: ["embedding-status"],
+    queryFn: async () => {
+      const { data } = await api.GET("/ai/embeddings/status");
+      return data ?? null;
+    },
+    refetchInterval: (query) => (query.state.data?.indexing ? 2000 : false),
   });
 
   const toggleAddon = useMutation({
@@ -689,6 +833,53 @@ export function SourcesPage() {
     onSuccess: () => {
       toast.success("Curated list removed");
       invalidateDiscoveryAll();
+    },
+    onError: (err) => toast.error(extractErrorMessage(err)),
+  });
+
+  const toggleEmbeddings = useMutation({
+    mutationFn: async (enabled: boolean) => {
+      const { error } = await api.PUT("/ai/embeddings/config", {
+        body: { enabled },
+      });
+      if (error) throw new Error(extractErrorMessage(error));
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["embedding-status"] });
+      void queryClient.invalidateQueries({ queryKey: ["discover-explore"] });
+    },
+    onError: (err) => toast.error(extractErrorMessage(err)),
+  });
+
+  const testEmbeddings = useMutation({
+    mutationFn: async () => {
+      const { data, error } = await api.POST("/ai/embeddings/test");
+      if (error || !data) throw new Error(extractErrorMessage(error));
+      return data;
+    },
+    onSuccess: (res) => {
+      if (res.ok) {
+        toast.success(
+          res.message ||
+            `Embedding server ready (${res.dimensions ?? "?"}d, ${res.latencyMs ?? 0} ms)`,
+        );
+      } else {
+        toast.error(res.message || "Embedding connection test failed");
+      }
+      void queryClient.invalidateQueries({ queryKey: ["embedding-status"] });
+    },
+    onError: (err) => toast.error(extractErrorMessage(err)),
+  });
+
+  const reindexEmbeddings = useMutation({
+    mutationFn: async () => {
+      const { data, error } = await api.POST("/ai/embeddings/reindex");
+      if (error || !data) throw new Error(extractErrorMessage(error));
+      return data;
+    },
+    onSuccess: () => {
+      toast.success("Semantic re-index started");
+      void queryClient.invalidateQueries({ queryKey: ["embedding-status"] });
     },
     onError: (err) => toast.error(extractErrorMessage(err)),
   });
@@ -1271,6 +1462,197 @@ export function SourcesPage() {
         )}
       </section>
 
+      {/* Local AI & Semantic Search */}
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold">
+            Local AI &amp; Semantic Search (llama.cpp)
+          </h2>
+          <span className="font-mono tabular-nums text-[11px] text-ink-subtle">
+            Optional · Vibe Search &amp; Multi-Cluster For You
+          </span>
+        </div>
+
+        {embeddingsLoading || !embeddingStatus ? (
+          <Surface
+            variant="card"
+            radius="2xl"
+            padding="md"
+            className="space-y-4"
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex items-center gap-3 flex-1">
+                <div className="w-9 h-9 rounded-xl aether-skeleton shrink-0" />
+                <div className="space-y-1.5 flex-1">
+                  <div className="h-5 w-48 rounded aether-skeleton" />
+                  <div className="h-[15px] w-64 rounded aether-skeleton" />
+                </div>
+              </div>
+              <div className="w-11 h-6 rounded-full aether-skeleton shrink-0" />
+            </div>
+            <div className="h-2 w-full rounded-full aether-skeleton" />
+            <div className="pt-2 border-t border-line-subtle flex items-center justify-between">
+              <div className="h-[15px] w-64 rounded aether-skeleton" />
+              <div className="h-6 w-48 rounded-xl aether-skeleton" />
+            </div>
+          </Surface>
+        ) : (
+          (() => {
+            const pct =
+              embeddingStatus.totalMediaCount > 0
+                ? Math.min(
+                    100,
+                    Math.round(
+                      (embeddingStatus.indexedCount /
+                        embeddingStatus.totalMediaCount) *
+                        100,
+                    ),
+                  )
+                : 0;
+            const statusTone = embeddingStatus.indexing
+              ? "info"
+              : embeddingStatus.enabled
+                ? embeddingStatus.fromEnv
+                  ? "info"
+                  : "success"
+                : "neutral";
+            const statusLabel = embeddingStatus.indexing
+              ? "Indexing…"
+              : embeddingStatus.enabled
+                ? embeddingStatus.fromEnv
+                  ? "Env Config"
+                  : "Active"
+                : "Disabled";
+
+            return (
+              <Surface
+                variant="card"
+                radius="2xl"
+                padding="md"
+                className="space-y-4"
+              >
+                <div className="flex items-start justify-between gap-4">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-9 h-9 rounded-xl bg-info-soft text-info flex items-center justify-center shrink-0">
+                      <Cpu className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-semibold">
+                          Semantic Embeddings
+                        </span>
+                        <Badge tone={statusTone} shape="tag" mono>
+                          {statusLabel}
+                        </Badge>
+                        <Badge tone="neutral" shape="tag" mono>
+                          {embeddingStatus.model}
+                        </Badge>
+                        {embeddingStatus.dimensions > 0 && (
+                          <Badge tone="neutral" shape="tag" mono>
+                            {embeddingStatus.dimensions}d
+                          </Badge>
+                        )}
+                      </div>
+                      <div className="font-mono text-[10px] text-ink-faint truncate mt-1">
+                        {embeddingStatus.endpointUrl}
+                        {embeddingStatus.keyPreview
+                          ? ` · Key: ${embeddingStatus.keyPreview}`
+                          : ""}
+                      </div>
+                    </div>
+                  </div>
+                  {isAdmin ? (
+                    <Switch
+                      checked={embeddingStatus.enabled}
+                      ariaLabel="Toggle Local Embeddings"
+                      onCheckedChange={(enabled) =>
+                        toggleEmbeddings.mutate(enabled)
+                      }
+                    />
+                  ) : (
+                    <Badge tone={statusTone} shape="pill" mono>
+                      {statusLabel}
+                    </Badge>
+                  )}
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="text-ink-muted">
+                      Vector Index Coverage
+                    </span>
+                    <span className="font-mono tabular-nums text-ink-subtle">
+                      {embeddingStatus.indexedCount} /{" "}
+                      {embeddingStatus.totalMediaCount} titles ({pct}%)
+                    </span>
+                  </div>
+                  <ProgressBar
+                    value={pct}
+                    size="md"
+                    ariaLabel="Vector index coverage"
+                  />
+                  {embeddingStatus.lastError && (
+                    <p className="text-xs text-danger">
+                      {embeddingStatus.lastError}
+                    </p>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-line-subtle">
+                  <span className="font-mono text-[10px] text-ink-subtle">
+                    OpenAI-compatible /v1/embeddings (llama-server, Ollama) ·
+                    Stored in Postgres BYTEA
+                  </span>
+                  {isAdmin && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        variant="surface"
+                        size="xs"
+                        data-testid="configure-embeddings-btn"
+                        onClick={() => setActiveDialog({ kind: "embeddings" })}
+                      >
+                        Configure
+                      </Button>
+                      <Button
+                        variant="surface"
+                        size="xs"
+                        disabled={testEmbeddings.isPending}
+                        onClick={() => testEmbeddings.mutate()}
+                      >
+                        <SwapLabel
+                          active={
+                            testEmbeddings.isPending ? "Testing…" : "Test"
+                          }
+                          options={["Test", "Testing…"]}
+                        />
+                      </Button>
+                      <Button
+                        variant="accent"
+                        size="xs"
+                        disabled={
+                          !embeddingStatus.enabled ||
+                          embeddingStatus.indexing ||
+                          reindexEmbeddings.isPending
+                        }
+                        onClick={() => reindexEmbeddings.mutate()}
+                      >
+                        <ArrowsRotateRight className="w-3.5 h-3.5" />
+                        <SwapLabel
+                          active={
+                            embeddingStatus.indexing ? "Indexing…" : "Re-index"
+                          }
+                          options={["Re-index", "Indexing…"]}
+                        />
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              </Surface>
+            );
+          })()
+        )}
+      </section>
+
       {activeDialog?.kind === "addon" && (
         <InstallAddonDialog onClose={() => setActiveDialog(null)} />
       )}
@@ -1285,6 +1667,12 @@ export function SourcesPage() {
       )}
       {activeDialog?.kind === "curated-list" && (
         <AddCuratedListDialog onClose={() => setActiveDialog(null)} />
+      )}
+      {activeDialog?.kind === "embeddings" && embeddingStatus && (
+        <ConfigureEmbeddingsDialog
+          status={embeddingStatus}
+          onClose={() => setActiveDialog(null)}
+        />
       )}
     </div>
   );
