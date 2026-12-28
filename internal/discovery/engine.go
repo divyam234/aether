@@ -399,14 +399,10 @@ func (e *Engine) fetchRemoteShelves(ctx context.Context, states map[string]provi
 	hasFilters := opts.Genre != "" || opts.YearMin > 0 || opts.YearMax > 0 || opts.MinRating > 0 || opts.Sort != ""
 
 	if wantCatalog {
-		if opts.Kind == "" || opts.Kind == "movie" {
-			jobs = append(jobs, func() *Shelf {
-				var catItems []catalogsync.CatalogItem
-				var err error
-				title := "Trending Movies"
-				subtitle := "Popular worldwide this week from local catalog"
-				if hasFilters {
-					catItems, err = e.catalog.DiscoverItems(ctx, catalogsync.DiscoverOptions{
+		if hasFilters {
+			if opts.Kind == "" || opts.Kind == "movie" {
+				jobs = append(jobs, func() *Shelf {
+					catItems, err := e.catalog.DiscoverItems(ctx, catalogsync.DiscoverOptions{
 						Kind:      "movie",
 						Genre:     opts.Genre,
 						YearMin:   opts.YearMin,
@@ -415,29 +411,19 @@ func (e *Engine) fetchRemoteShelves(ctx context.Context, states map[string]provi
 						Sort:      opts.Sort,
 						Limit:     24,
 					})
-					title = "Discover Movies"
-					subtitle = "Filtered from local catalog"
-				} else {
-					catItems, _, err = e.catalog.ListShelfPage(ctx, "trending:movie", 1, 24)
-				}
-				if err != nil || len(catItems) == 0 {
-					return nil
-				}
-				items := make([]Item, 0, len(catItems))
-				for _, ci := range catItems {
-					items = append(items, catalogItemToDiscoveryItem(ci, ""))
-				}
-				return &Shelf{ID: "catalog-movies", Title: title, Subtitle: subtitle, Provider: ProviderCatalog, Kind: "movie", Items: items}
-			})
-		}
-		if opts.Kind == "" || opts.Kind == "series" {
-			jobs = append(jobs, func() *Shelf {
-				var catItems []catalogsync.CatalogItem
-				var err error
-				title := "Trending Series"
-				subtitle := "Popular TV this week from local catalog"
-				if hasFilters {
-					catItems, err = e.catalog.DiscoverItems(ctx, catalogsync.DiscoverOptions{
+					if err != nil || len(catItems) == 0 {
+						return nil
+					}
+					items := make([]Item, 0, len(catItems))
+					for _, ci := range catItems {
+						items = append(items, catalogItemToDiscoveryItem(ci, ""))
+					}
+					return &Shelf{ID: "catalog-movies", Title: "Discover Movies", Subtitle: "Filtered from local catalog", Provider: ProviderCatalog, Kind: "movie", Items: items}
+				})
+			}
+			if opts.Kind == "" || opts.Kind == "series" {
+				jobs = append(jobs, func() *Shelf {
+					catItems, err := e.catalog.DiscoverItems(ctx, catalogsync.DiscoverOptions{
 						Kind:      "series",
 						Genre:     opts.Genre,
 						YearMin:   opts.YearMin,
@@ -446,20 +432,53 @@ func (e *Engine) fetchRemoteShelves(ctx context.Context, states map[string]provi
 						Sort:      opts.Sort,
 						Limit:     24,
 					})
-					title = "Discover Series"
-					subtitle = "Filtered from local catalog"
-				} else {
-					catItems, _, err = e.catalog.ListShelfPage(ctx, "trending:series", 1, 24)
+					if err != nil || len(catItems) == 0 {
+						return nil
+					}
+					items := make([]Item, 0, len(catItems))
+					for _, ci := range catItems {
+						items = append(items, catalogItemToDiscoveryItem(ci, ""))
+					}
+					return &Shelf{ID: "catalog-series", Title: "Discover Series", Subtitle: "Filtered from local catalog", Provider: ProviderCatalog, Kind: "series", Items: items}
+				})
+			}
+		} else {
+			type catalogShelfDef struct {
+				key      string
+				id       string
+				title    string
+				subtitle string
+				kind     string
+			}
+			shelfDefs := []catalogShelfDef{
+				{key: "trending:movie", id: "catalog-movies", title: "Trending Movies", subtitle: "Popular worldwide this week from local catalog", kind: "movie"},
+				{key: "trending:series", id: "catalog-series", title: "Trending Series", subtitle: "Popular TV this week from local catalog", kind: "series"},
+				{key: "trending:movie:day", id: "catalog-trending-movie-day", title: "Trending Movies Today", subtitle: "Rising movies today from local catalog", kind: "movie"},
+				{key: "trending:series:day", id: "catalog-trending-series-day", title: "Trending Series Today", subtitle: "Rising TV shows today from local catalog", kind: "series"},
+				{key: "popular:movie", id: "catalog-popular-movie", title: "Popular Movies", subtitle: "Most popular movies from local catalog", kind: "movie"},
+				{key: "popular:series", id: "catalog-popular-series", title: "Popular Series", subtitle: "Most popular TV shows from local catalog", kind: "series"},
+				{key: "now_playing:movie", id: "catalog-now-playing-movie", title: "Now Playing in Theaters", subtitle: "Recent theatrical releases from local catalog", kind: "movie"},
+				{key: "upcoming:movie", id: "catalog-upcoming-movie", title: "Upcoming Movies", subtitle: "Arriving soon in theaters from local catalog", kind: "movie"},
+				{key: "on_the_air:series", id: "catalog-on-the-air-series", title: "On The Air", subtitle: "Currently airing series from local catalog", kind: "series"},
+				{key: "airing_today:series", id: "catalog-airing-today-series", title: "Airing Today", subtitle: "Series with episodes airing today", kind: "series"},
+			}
+			for _, def := range shelfDefs {
+				if opts.Kind != "" && opts.Kind != def.kind {
+					continue
 				}
-				if err != nil || len(catItems) == 0 {
-					return nil
-				}
-				items := make([]Item, 0, len(catItems))
-				for _, ci := range catItems {
-					items = append(items, catalogItemToDiscoveryItem(ci, ""))
-				}
-				return &Shelf{ID: "catalog-series", Title: title, Subtitle: subtitle, Provider: ProviderCatalog, Kind: "series", Items: items}
-			})
+				d := def
+				jobs = append(jobs, func() *Shelf {
+					catItems, _, err := e.catalog.ListShelfPage(ctx, d.key, 1, 24)
+					if err != nil || len(catItems) == 0 {
+						return nil
+					}
+					items := make([]Item, 0, len(catItems))
+					for _, ci := range catItems {
+						items = append(items, catalogItemToDiscoveryItem(ci, ""))
+					}
+					return &Shelf{ID: d.id, Title: d.title, Subtitle: d.subtitle, Provider: ProviderCatalog, Kind: d.kind, Items: items}
+				})
+			}
 		}
 	}
 
