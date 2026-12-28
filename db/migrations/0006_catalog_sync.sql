@@ -33,6 +33,7 @@ CREATE TABLE IF NOT EXISTS /* TEMPLATE: schema */catalog_items (
     rating         DOUBLE PRECISION NOT NULL DEFAULT 0,
     votes          INTEGER NOT NULL DEFAULT 0,
     content_rating TEXT NOT NULL DEFAULT '',
+    metadata       JSONB NOT NULL DEFAULT '{}'::jsonb,
     dimensions     INTEGER NOT NULL DEFAULT 0,
     embedding      halfvec,
     updated_at     TIMESTAMPTZ NOT NULL DEFAULT NOW()

@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	gendb "github.com/divyam234/aether/gen/db"
+	"github.com/divyam234/aether/internal/catalogsync"
 	"github.com/divyam234/aether/internal/debrid"
 )
 
@@ -56,12 +57,11 @@ type SemanticRecommenderFunc func(ctx context.Context, posSeeds []SeedSignal, ne
 type Engine struct {
 	queries             *gendb.Queries
 	cipher              *debrid.KeyCipher
-	envTMDBKey          string
 	offline             bool
 	cacheTTL            time.Duration
 	semanticRecommender SemanticRecommenderFunc
 
-	tmdb    *TMDBClient
+	catalog *catalogsync.Syncer
 	anilist *AniListClient
 	mdblist *MDBListClient
 	trakt   *TraktClient
@@ -72,7 +72,7 @@ type Engine struct {
 	detailCache  map[string]cacheEntry[*ResolvedMetadata]
 }
 
-func NewEngine(queries *gendb.Queries, jwtSecret, envTMDBKey string) (*Engine, error) {
+func NewEngine(queries *gendb.Queries, jwtSecret string) (*Engine, error) {
 	cipher, err := debrid.NewKeyCipher(jwtSecret)
 	if err != nil {
 		return nil, err
@@ -82,10 +82,8 @@ func NewEngine(queries *gendb.Queries, jwtSecret, envTMDBKey string) (*Engine, e
 	return &Engine{
 		queries:     queries,
 		cipher:      cipher,
-		envTMDBKey:  strings.TrimSpace(envTMDBKey),
 		offline:     offline,
 		cacheTTL:    defaultCacheTTL,
-		tmdb:        NewTMDBClient(httpClient),
 		anilist:     NewAniListClient(httpClient),
 		mdblist:     NewMDBListClient(httpClient),
 		trakt:       NewTraktClient(httpClient),
@@ -95,11 +93,16 @@ func NewEngine(queries *gendb.Queries, jwtSecret, envTMDBKey string) (*Engine, e
 	}, nil
 }
 
+// SetCatalogSyncer wires the local Postgres catalog store used for shelves, search,
+// recommendations, calendar, and metadata lookups without external TMDB API calls.
+func (e *Engine) SetCatalogSyncer(s *catalogsync.Syncer) {
+	e.mu.Lock()
+	e.catalog = s
+	e.mu.Unlock()
+}
+
 // WithEndpoints overrides upstream base URLs for deterministic testing.
-func (e *Engine) WithEndpoints(tmdbBase, anilistEndpoint, mdblistBase, traktBase string) *Engine {
-	if tmdbBase != "" {
-		e.tmdb.baseURL = tmdbBase
-	}
+func (e *Engine) WithEndpoints(anilistEndpoint, mdblistBase, traktBase string) *Engine {
 	if anilistEndpoint != "" {
 		e.anilist.endpoint = anilistEndpoint
 	}
@@ -141,8 +144,8 @@ func (e *Engine) loadProviderStates(ctx context.Context) map[string]providerStat
 		}
 	}
 
-	out := make(map[string]providerState, 4)
-	for _, p := range []string{ProviderTMDB, ProviderAniList, ProviderMDBList, ProviderTrakt} {
+	out := make(map[string]providerState, 3)
+	for _, p := range []string{ProviderAniList, ProviderMDBList, ProviderTrakt} {
 		row, hasRow := rowsMap[p]
 		st := providerState{
 			Config: ProviderConfig{
@@ -176,15 +179,6 @@ func (e *Engine) loadProviderStates(ctx context.Context) map[string]providerStat
 			}
 		}
 
-		if p == ProviderTMDB && st.APIKey == "" && e.envTMDBKey != "" {
-			st.APIKey = e.envTMDBKey
-			st.Config.Configured = true
-			st.Config.FromEnv = true
-			st.Config.KeyPreview = debrid.MaskKey(e.envTMDBKey)
-			if !hasRow {
-				st.Config.Enabled = true
-			}
-		}
 
 		out[p] = st
 	}
@@ -193,7 +187,7 @@ func (e *Engine) loadProviderStates(ctx context.Context) map[string]providerStat
 
 func (e *Engine) ListProviders(ctx context.Context) []ProviderConfig {
 	states := e.loadProviderStates(ctx)
-	order := []string{ProviderTMDB, ProviderAniList, ProviderMDBList, ProviderTrakt}
+	order := []string{ProviderAniList, ProviderMDBList, ProviderTrakt}
 	out := make([]ProviderConfig, 0, len(order))
 	for _, p := range order {
 		out = append(out, states[p].Config)
@@ -256,8 +250,6 @@ func (e *Engine) TestProvider(ctx context.Context, provider string) (*TestResult
 	states := e.loadProviderStates(ctx)
 	st := states[provider]
 	switch provider {
-	case ProviderTMDB:
-		return e.tmdb.Test(ctx, st.APIKey)
 	case ProviderAniList:
 		return e.anilist.Test(ctx)
 	case ProviderMDBList:
@@ -341,7 +333,7 @@ func (e *Engine) hydrateShelves(ctx context.Context, shelves []Shelf) []Shelf {
 
 func (e *Engine) Explore(ctx context.Context, profileID uuid.UUID, maxRatingRank int16, opts ExploreOptions) ([]Shelf, []ProviderConfig, []gendb.CuratedList, error) {
 	states := e.loadProviderStates(ctx)
-	order := []string{ProviderTMDB, ProviderAniList, ProviderMDBList, ProviderTrakt}
+	order := []string{ProviderAniList, ProviderMDBList, ProviderTrakt}
 	configs := make([]ProviderConfig, 0, len(order))
 	for _, p := range order {
 		configs = append(configs, states[p].Config)
@@ -399,55 +391,74 @@ func (e *Engine) fetchRemoteShelves(ctx context.Context, states map[string]provi
 	}
 	var jobs []func() *Shelf
 
-	wantTMDB := (opts.Provider == "" || opts.Provider == ProviderTMDB) && states[ProviderTMDB].Config.Configured && states[ProviderTMDB].Config.Enabled
+	wantCatalog := (opts.Provider == "" || opts.Provider == ProviderCatalog) && e.catalog != nil
 	wantAniList := (opts.Provider == "" || opts.Provider == ProviderAniList) && states[ProviderAniList].Config.Enabled
 	wantMDBList := (opts.Provider == "" || opts.Provider == ProviderMDBList) && states[ProviderMDBList].Config.Configured && states[ProviderMDBList].Config.Enabled
 	wantTrakt := (opts.Provider == "" || opts.Provider == ProviderTrakt) && states[ProviderTrakt].Config.Configured && states[ProviderTrakt].Config.Enabled
 
 	hasFilters := opts.Genre != "" || opts.YearMin > 0 || opts.YearMax > 0 || opts.MinRating > 0 || opts.Sort != ""
 
-	if wantTMDB {
-		key := states[ProviderTMDB].APIKey
+	if wantCatalog {
 		if opts.Kind == "" || opts.Kind == "movie" {
 			jobs = append(jobs, func() *Shelf {
-				var items []Item
+				var catItems []catalogsync.CatalogItem
 				var err error
 				title := "Trending Movies"
-				subtitle := "Popular worldwide this week on TMDB"
+				subtitle := "Popular worldwide this week from local catalog"
 				if hasFilters {
-					moOpts := opts
-					moOpts.Kind = "movie"
-					items, err = e.tmdb.Discover(ctx, key, moOpts)
+					catItems, err = e.catalog.DiscoverItems(ctx, catalogsync.DiscoverOptions{
+						Kind:      "movie",
+						Genre:     opts.Genre,
+						YearMin:   opts.YearMin,
+						YearMax:   opts.YearMax,
+						MinRating: opts.MinRating,
+						Sort:      opts.Sort,
+						Limit:     24,
+					})
 					title = "Discover Movies"
-					subtitle = "Filtered from TMDB"
+					subtitle = "Filtered from local catalog"
 				} else {
-					items, err = e.tmdb.Trending(ctx, key, "movie")
+					catItems, _, err = e.catalog.ListShelfPage(ctx, "trending:movie", 1, 24)
 				}
-				if err != nil || len(items) == 0 {
+				if err != nil || len(catItems) == 0 {
 					return nil
 				}
-				return &Shelf{ID: "tmdb-movies", Title: title, Subtitle: subtitle, Provider: ProviderTMDB, Kind: "movie", Items: items}
+				items := make([]Item, 0, len(catItems))
+				for _, ci := range catItems {
+					items = append(items, catalogItemToDiscoveryItem(ci, ""))
+				}
+				return &Shelf{ID: "catalog-movies", Title: title, Subtitle: subtitle, Provider: ProviderCatalog, Kind: "movie", Items: items}
 			})
 		}
 		if opts.Kind == "" || opts.Kind == "series" {
 			jobs = append(jobs, func() *Shelf {
-				var items []Item
+				var catItems []catalogsync.CatalogItem
 				var err error
 				title := "Trending Series"
-				subtitle := "Popular TV this week on TMDB"
+				subtitle := "Popular TV this week from local catalog"
 				if hasFilters {
-					tvOpts := opts
-					tvOpts.Kind = "series"
-					items, err = e.tmdb.Discover(ctx, key, tvOpts)
+					catItems, err = e.catalog.DiscoverItems(ctx, catalogsync.DiscoverOptions{
+						Kind:      "series",
+						Genre:     opts.Genre,
+						YearMin:   opts.YearMin,
+						YearMax:   opts.YearMax,
+						MinRating: opts.MinRating,
+						Sort:      opts.Sort,
+						Limit:     24,
+					})
 					title = "Discover Series"
-					subtitle = "Filtered from TMDB"
+					subtitle = "Filtered from local catalog"
 				} else {
-					items, err = e.tmdb.Trending(ctx, key, "series")
+					catItems, _, err = e.catalog.ListShelfPage(ctx, "trending:series", 1, 24)
 				}
-				if err != nil || len(items) == 0 {
+				if err != nil || len(catItems) == 0 {
 					return nil
 				}
-				return &Shelf{ID: "tmdb-series", Title: title, Subtitle: subtitle, Provider: ProviderTMDB, Kind: "series", Items: items}
+				items := make([]Item, 0, len(catItems))
+				for _, ci := range catItems {
+					items = append(items, catalogItemToDiscoveryItem(ci, ""))
+				}
+				return &Shelf{ID: "catalog-series", Title: title, Subtitle: subtitle, Provider: ProviderCatalog, Kind: "series", Items: items}
 			})
 		}
 	}
@@ -734,23 +745,21 @@ func (e *Engine) buildForYouShelf(ctx context.Context, profileID uuid.UUID, maxR
 		}
 	}
 
-	// 1. Remote live recommendations from top weighted seeds (TMDB & AniList arms).
-	if !e.offline {
-		if states[ProviderTMDB].Config.Configured && states[ProviderTMDB].Config.Enabled {
-			key := states[ProviderTMDB].APIKey
-			var tmdbItems []Item
-			for _, seed := range tmdbSeeds {
-				recs, rErr := e.tmdb.Recommendations(ctx, key, seed.Kind, seed.TMDBID)
-				if rErr != nil {
-					continue
-				}
-				for _, r := range recs {
-					r.Reason = "Because you watched " + seed.Title
-					tmdbItems = append(tmdbItems, r)
-				}
+	// 1. Local Postgres catalog vector recommendations from top weighted seeds + remote AniList arm.
+	if e.catalog != nil && len(tmdbSeeds) > 0 {
+		var catRecs []Item
+		for _, seed := range tmdbSeeds {
+			recs, rErr := e.catalog.RecommendByTMDBID(ctx, seed.Kind, seed.TMDBID, 20)
+			if rErr != nil {
+				continue
 			}
-			addArmList(tmdbItems, 1.10, 2)
+			for _, ci := range recs {
+				catRecs = append(catRecs, catalogItemToDiscoveryItem(ci, "Because you watched "+seed.Title))
+			}
 		}
+		addArmList(catRecs, 1.15, 2)
+	}
+	if !e.offline {
 		if states[ProviderAniList].Config.Enabled {
 			var aniItems []Item
 			for _, seed := range aniSeeds {
@@ -1108,43 +1117,43 @@ func (e *Engine) ReleaseCalendar(ctx context.Context, profileID uuid.UUID, maxRa
 
 	states := e.loadProviderStates(ctx)
 	var rawEntries []CalendarEntry
+	if e.catalog != nil {
+		now := time.Now().UTC()
+		startDate := now.Format("2006-01-02")
+		endDate := now.AddDate(0, 0, days).Format("2006-01-02")
+		if slots, err := e.catalog.ListCalendar(ctx, startDate, endDate); err == nil {
+			for _, slot := range slots {
+				ext := map[string]string{}
+				if parts := strings.Split(slot.ID, ":"); len(parts) == 3 && parts[0] == "tmdb" {
+					ext["tmdb"] = parts[2]
+				}
+				rawEntries = append(rawEntries, CalendarEntry{
+					ID:             slot.ID,
+					Kind:           slot.Kind,
+					Title:          slot.Title,
+					AirDate:        slot.ReleaseDate,
+					PosterURL:      slot.Poster,
+					ExternalIDs:    ext,
+					SourceProvider: ProviderCatalog,
+					SourceName:     "Catalog",
+				})
+			}
+		}
+	}
 	if !e.offline {
 		cacheKey := fmt.Sprintf("cal:%d", days)
 		e.mu.RLock()
 		ent, ok := e.calCache[cacheKey]
 		e.mu.RUnlock()
 		if ok && time.Now().Before(ent.expiresAt) {
-			rawEntries = ent.value
-		} else {
-			var wg sync.WaitGroup
-			var mu sync.Mutex
-			if states[ProviderAniList].Config.Enabled {
-				wg.Add(1)
-				go func() {
-					defer wg.Done()
-					if items, err := e.anilist.AiringSchedule(ctx, time.Now(), days); err == nil {
-						mu.Lock()
-						rawEntries = append(rawEntries, items...)
-						mu.Unlock()
-					}
-				}()
+			rawEntries = append(rawEntries, ent.value...)
+		} else if states[ProviderAniList].Config.Enabled {
+			if items, err := e.anilist.AiringSchedule(ctx, time.Now(), days); err == nil {
+				e.mu.Lock()
+				e.calCache[cacheKey] = cacheEntry[[]CalendarEntry]{value: items, expiresAt: time.Now().Add(e.cacheTTL)}
+				e.mu.Unlock()
+				rawEntries = append(rawEntries, items...)
 			}
-			if states[ProviderTMDB].Config.Configured && states[ProviderTMDB].Config.Enabled {
-				key := states[ProviderTMDB].APIKey
-				wg.Add(1)
-				go func() {
-					defer wg.Done()
-					if items, err := e.tmdb.UpcomingCalendar(ctx, key, time.Now(), days); err == nil {
-						mu.Lock()
-						rawEntries = append(rawEntries, items...)
-						mu.Unlock()
-					}
-				}()
-			}
-			wg.Wait()
-			e.mu.Lock()
-			e.calCache[cacheKey] = cacheEntry[[]CalendarEntry]{value: rawEntries, expiresAt: time.Now().Add(e.cacheTTL)}
-			e.mu.Unlock()
 		}
 	}
 
@@ -1209,26 +1218,20 @@ func (e *Engine) ReleaseCalendar(ctx context.Context, profileID uuid.UUID, maxRa
 }
 
 func (e *Engine) ResolveMetadata(ctx context.Context, kind string, extIDs map[string]string) (*ResolvedMetadata, error) {
-	if e.offline || extIDs == nil {
+	if extIDs == nil {
+		return nil, nil
+	}
+
+	if tmdbID := strings.TrimSpace(extIDs["tmdb"]); tmdbID != "" && e.catalog != nil {
+		if item, err := e.catalog.LookupByTMDBID(ctx, kind, tmdbID); err == nil && item != nil {
+			return catalogItemToResolvedMetadata(*item), nil
+		}
+	}
+
+	if e.offline {
 		return nil, nil
 	}
 	states := e.loadProviderStates(ctx)
-
-	if tmdbID := strings.TrimSpace(extIDs["tmdb"]); tmdbID != "" && states[ProviderTMDB].Config.Configured && states[ProviderTMDB].Config.Enabled {
-		ck := "tmdb:" + kind + ":" + tmdbID
-		e.mu.RLock()
-		if ent, ok := e.detailCache[ck]; ok && time.Now().Before(ent.expiresAt) {
-			e.mu.RUnlock()
-			return ent.value, nil
-		}
-		e.mu.RUnlock()
-		if meta, err := e.tmdb.FetchDetail(ctx, states[ProviderTMDB].APIKey, kind, tmdbID); err == nil && meta != nil {
-			e.mu.Lock()
-			e.detailCache[ck] = cacheEntry[*ResolvedMetadata]{value: meta, expiresAt: time.Now().Add(e.cacheTTL)}
-			e.mu.Unlock()
-			return meta, nil
-		}
-	}
 
 	if aniID := strings.TrimSpace(extIDs["anilist"]); aniID != "" && states[ProviderAniList].Config.Enabled {
 		ck := "anilist:" + aniID
@@ -1247,4 +1250,41 @@ func (e *Engine) ResolveMetadata(ctx context.Context, kind string, extIDs map[st
 	}
 
 	return nil, nil
+}
+
+
+func catalogItemToDiscoveryItem(ci catalogsync.CatalogItem, reason string) Item {
+	return Item{
+		ID:             ci.ID,
+		Kind:           ci.Kind,
+		Title:          ci.Title,
+		Overview:       ci.Overview,
+		ReleaseYear:    ci.ReleaseYear(),
+		Rating:         ci.VoteAverage,
+		Genres:         ci.GenreNames(),
+		PosterURL:      ci.PosterURL(),
+		BackdropURL:    ci.BackdropURL(),
+		ExternalIDs:    ci.ExternalIDsMap(),
+		SourceProvider: ProviderCatalog,
+		SourceName:     "Catalog",
+		Reason:         reason,
+	}
+}
+
+func catalogItemToResolvedMetadata(ci catalogsync.CatalogItem) *ResolvedMetadata {
+	runtimeSecs := ci.Runtime * 60
+	if runtimeSecs == 0 && len(ci.EpisodeRunTime) > 0 {
+		runtimeSecs = ci.EpisodeRunTime[0] * 60
+	}
+	return &ResolvedMetadata{
+		Title:       ci.Title,
+		Overview:    ci.Overview,
+		ReleaseYear: ci.ReleaseYear(),
+		Rating:      ci.VoteAverage,
+		RuntimeSecs: int32(runtimeSecs),
+		Genres:      ci.GenreNames(),
+		PosterURL:   ci.PosterURL(),
+		BackdropURL: ci.BackdropURL(),
+		ExternalIDs: ci.ExternalIDsMap(),
+	}
 }

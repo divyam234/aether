@@ -76,16 +76,18 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*App, err
 	authSvc := auth.NewService(store.Queries, cfg.JWTSecret, cfg.AccessTokenTTL, cfg.RefreshTokenTTL)
 	authSvc.SetAllowRegistration(cfg.AllowRegistration)
 	hub := telemetry.NewHub()
-	metaProvider := scanner.NewTMDBProvider(cfg.TMDBAPIKey)
+	catalogSyncer := catalogsync.NewSyncer(store.Pool, cfg.CatalogBaseURL, logger)
+	metaProvider := scanner.NewCatalogMetadataProvider(catalogSyncer)
 	debridMgr, err := debrid.NewManager(store.Queries, cfg.JWTSecret)
 	if err != nil {
 		store.Close()
 		return nil, fmt.Errorf("init debrid manager: %w", err)
 	}
-	discoveryEngine, err := discovery.NewEngine(store.Queries, cfg.JWTSecret, cfg.TMDBAPIKey)
+	discoveryEngine, err := discovery.NewEngine(store.Queries, cfg.JWTSecret)
 	if err != nil {
 		store.Close()
 		return nil, fmt.Errorf("init discovery engine: %w", err)
+	discoveryEngine.SetCatalogSyncer(catalogSyncer)
 	}
 	embeddingsEngine, err := embeddings.NewEngine(store.Queries, cfg.JWTSecret, embeddings.EnvDefaults{
 		EndpointURL: cfg.EmbeddingURL,
@@ -125,7 +127,6 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*App, err
 	proxySigner := stream.NewTokenSigner(cfg.JWTSecret)
 	streamResolver := resolver.New(store.Queries, cfg.AddonTimeout, cfg.StreamCacheTTL).WithProxyAndDebrid(debridMgr, proxySigner)
 
-	catalogSyncer := catalogsync.NewSyncer(store.Pool, cfg.CatalogBaseURL, logger)
 	jobsMgr, err := jobs.NewManager(jobs.Deps{
 		Pool:              store.Pool,
 		Schema:            schema,

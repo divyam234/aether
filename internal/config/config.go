@@ -19,7 +19,6 @@ type Config struct {
 	RefreshTokenTTL   time.Duration
 	DataDir           string
 	CacheDir          string
-	TMDBAPIKey        string
 	EmbeddingURL      string
 	EmbeddingModel    string
 	EmbeddingAPIKey   string
@@ -44,7 +43,6 @@ func Load() Config {
 		RefreshTokenTTL:   time.Duration(getEnvInt("AETHER_REFRESH_TTL_HOURS", 24*30)) * time.Hour,
 		DataDir:           dataDir,
 		CacheDir:          cacheDir,
-		TMDBAPIKey:        os.Getenv("AETHER_TMDB_API_KEY"),
 		EmbeddingURL:      strings.TrimSpace(os.Getenv("AETHER_EMBEDDING_URL")),
 		EmbeddingModel:    getEnv("AETHER_EMBEDDING_MODEL", "embeddinggemma-300m"),
 		EmbeddingAPIKey:   strings.TrimSpace(os.Getenv("AETHER_EMBEDDING_API_KEY")),

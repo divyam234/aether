@@ -14,109 +14,6 @@ import (
 	"github.com/google/uuid"
 )
 
-func TestTMDBTrendingDiscoverCalendarAndDetail(t *testing.T) {
-	today := time.Now().UTC().Format("2006-01-02")
-	var gotBearer, gotQueryKey, gotGenre string
-
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if auth := r.Header.Get("Authorization"); auth != "" {
-			gotBearer = auth
-		}
-		if k := r.URL.Query().Get("api_key"); k != "" {
-			gotQueryKey = k
-		}
-		if g := r.URL.Query().Get("with_genres"); g != "" {
-			gotGenre = g
-		}
-		w.Header().Set("Content-Type", "application/json")
-		switch r.URL.Path {
-		case "/trending/movie/week":
-			_ = json.NewEncoder(w).Encode(map[string]any{
-				"results": []map[string]any{{
-					"id": 603, "title": "The Matrix", "release_date": "1999-03-31",
-					"vote_average": 8.7, "genre_ids": []int{28, 878}, "poster_path": "/matrix.jpg",
-				}},
-			})
-		case "/discover/movie":
-			_ = json.NewEncoder(w).Encode(map[string]any{
-				"results": []map[string]any{{
-					"id": 157336, "title": "Interstellar", "release_date": "2014-11-05",
-					"vote_average": 8.6, "genre_ids": []int{878, 18},
-				}},
-			})
-		case "/movie/upcoming":
-			_ = json.NewEncoder(w).Encode(map[string]any{
-				"results": []map[string]any{
-					{"id": 999, "title": "Tomorrow Film", "release_date": today, "vote_average": 7.5},
-					{"id": 1000, "title": "Far Future", "release_date": "2099-01-01", "vote_average": 7.0},
-				},
-			})
-		case "/tv/on_the_air":
-			_ = json.NewEncoder(w).Encode(map[string]any{"results": []map[string]any{}})
-		case "/tv/1399":
-			_ = json.NewEncoder(w).Encode(map[string]any{
-				"id": 1399, "name": "Test Series", "first_air_date": "2020-01-01",
-				"vote_average": 8.9, "genres": []map[string]any{{"name": "Drama"}},
-				"external_ids": map[string]any{"imdb_id": "tt0944947", "tvdb_id": 121361},
-			})
-		case "/tv/1399/season/1":
-			_ = json.NewEncoder(w).Encode(map[string]any{
-				"episodes": []map[string]any{
-					{"season_number": 1, "episode_number": 1, "name": "Pilot", "overview": "First ep"},
-				},
-			})
-		default:
-			http.NotFound(w, r)
-		}
-	}))
-	defer srv.Close()
-
-	client := NewTMDBClient(srv.Client())
-	client.baseURL = srv.URL
-
-	trending, err := client.Trending(context.Background(), "v3-short-key", "movie")
-	if err != nil {
-		t.Fatalf("Trending error: %v", err)
-	}
-	if gotQueryKey != "v3-short-key" {
-		t.Fatalf("expected v3 query key, got %q", gotQueryKey)
-	}
-	if len(trending) != 1 || trending[0].ExternalIDs["tmdb"] != "603" {
-		t.Fatalf("unexpected trending items: %+v", trending)
-	}
-
-	v4Token := "eyJhbGciOiJIUzI1NiJ9." + strings.Repeat("a", 50)
-	disc, err := client.Discover(context.Background(), v4Token, ExploreOptions{Kind: "movie", Genre: "Sci-Fi", MinRating: 8.0})
-	if err != nil {
-		t.Fatalf("Discover error: %v", err)
-	}
-	if gotBearer != "Bearer "+v4Token {
-		t.Fatalf("expected v4 Bearer header, got %q", gotBearer)
-	}
-	if gotGenre != "878" {
-		t.Fatalf("expected Sci-Fi genre ID 878, got %q", gotGenre)
-	}
-	if len(disc) != 1 || disc[0].Title != "Interstellar" {
-		t.Fatalf("unexpected discover items: %+v", disc)
-	}
-
-	cal, err := client.UpcomingCalendar(context.Background(), "v3-short-key", time.Now().UTC(), 14)
-	if err != nil {
-		t.Fatalf("UpcomingCalendar error: %v", err)
-	}
-	if len(cal) != 1 || cal[0].Title != "Tomorrow Film" {
-		t.Fatalf("expected only in-window release, got %+v", cal)
-	}
-
-	detail, err := client.FetchDetail(context.Background(), "v3-short-key", "series", "1399")
-	if err != nil {
-		t.Fatalf("FetchDetail error: %v", err)
-	}
-	if detail.ExternalIDs["imdb"] != "tt0944947" || len(detail.Episodes) != 1 || detail.Episodes[0].Title != "Pilot" {
-		t.Fatalf("unexpected detail: %+v", detail)
-	}
-}
-
 func TestAniListSeasonalTrendingScheduleAndDetail(t *testing.T) {
 	airAt := time.Now().UTC().Add(24 * time.Hour).Unix()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -242,51 +139,48 @@ func TestMDBListAndTraktCuratedLists(t *testing.T) {
 }
 
 func TestEngineExploreCalendarAndCache(t *testing.T) {
-	var tmdbHits atomic.Int64
-	today := time.Now().UTC().Format("2006-01-02")
-	tmdbSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		tmdbHits.Add(1)
-		w.Header().Set("Content-Type", "application/json")
-		switch r.URL.Path {
-		case "/trending/movie/week":
-			_ = json.NewEncoder(w).Encode(map[string]any{"results": []map[string]any{{"id": 1, "title": "Alpha", "release_date": "2026-01-01"}}})
-		case "/trending/tv/week":
-			_ = json.NewEncoder(w).Encode(map[string]any{"results": []map[string]any{{"id": 2, "name": "Beta", "first_air_date": "2026-02-01"}}})
-		case "/movie/upcoming":
-			_ = json.NewEncoder(w).Encode(map[string]any{"results": []map[string]any{{"id": 1, "title": "Alpha", "release_date": today}}})
-		default:
-			_ = json.NewEncoder(w).Encode(map[string]any{"results": []map[string]any{}})
-		}
-	}))
-	defer tmdbSrv.Close()
-
+	var aniHits atomic.Int64
 	aniSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		aniHits.Add(1)
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"Page": map[string]any{"media": []map[string]any{}, "airingSchedules": []map[string]any{}}}})
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"data": map[string]any{
+				"Page": map[string]any{
+					"media": []map[string]any{{
+						"id": 154587, "title": map[string]any{"english": "Frieren"},
+						"averageScore": 92, "seasonYear": 2026, "format": "TV",
+					}},
+					"airingSchedules": []map[string]any{{
+						"id": 42, "airingAt": time.Now().UTC().Add(24 * time.Hour).Unix(), "episode": 5,
+						"media": map[string]any{"id": 154587, "title": map[string]any{"english": "Frieren"}, "format": "TV"},
+					}},
+				},
+			},
+		})
 	}))
 	defer aniSrv.Close()
 
-	eng, err := NewEngine(nil, "test-jwt-secret", "tmdb-env-key")
+	eng, err := NewEngine(nil, "test-jwt-secret")
 	if err != nil {
 		t.Fatalf("NewEngine error: %v", err)
 	}
-	eng.WithEndpoints(tmdbSrv.URL, aniSrv.URL, "", "")
+	eng.WithEndpoints(aniSrv.URL, "", "")
 
 	shelves, providers, _, err := eng.Explore(context.Background(), uuid.Nil, 100, ExploreOptions{})
 	if err != nil {
 		t.Fatalf("Explore error: %v", err)
 	}
-	if len(shelves) != 2 || len(providers) != 4 {
-		t.Fatalf("expected 2 shelves and 4 providers, got %d / %d", len(shelves), len(providers))
+	if len(shelves) != 2 || len(providers) != 3 {
+		t.Fatalf("expected 2 shelves and 3 providers, got %d / %d", len(shelves), len(providers))
 	}
-	hitsAfterFirst := tmdbHits.Load()
+	hitsAfterFirst := aniHits.Load()
 	_, _, _, _ = eng.Explore(context.Background(), uuid.Nil, 100, ExploreOptions{})
-	if tmdbHits.Load() != hitsAfterFirst {
-		t.Fatalf("expected cache hit on second Explore, hits %d -> %d", hitsAfterFirst, tmdbHits.Load())
+	if aniHits.Load() != hitsAfterFirst {
+		t.Fatalf("expected cache hit on second Explore, hits %d -> %d", hitsAfterFirst, aniHits.Load())
 	}
 	eng.InvalidateCache()
 	_, _, _, _ = eng.Explore(context.Background(), uuid.Nil, 100, ExploreOptions{})
-	if tmdbHits.Load() == hitsAfterFirst {
+	if aniHits.Load() == hitsAfterFirst {
 		t.Fatalf("expected cache miss after InvalidateCache")
 	}
 
@@ -294,7 +188,7 @@ func TestEngineExploreCalendarAndCache(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ReleaseCalendar error: %v", err)
 	}
-	if len(cal) != 1 || cal[0].Title != "Alpha" {
+	if len(cal) != 1 || cal[0].Title != "Frieren" {
 		t.Fatalf("unexpected calendar: %+v", cal)
 	}
 

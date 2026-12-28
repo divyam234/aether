@@ -92,17 +92,21 @@ func (s *Syncer) SyncNow(ctx context.Context) (*SyncResult, error) {
 			backdrop := item.BackdropURL()
 			contentRating := item.ContentRatingUS()
 
+			metaJSON := rec.Meta
+			if len(metaJSON) == 0 {
+				metaJSON = []byte(`{}`)
+			}
 			if len(rec.Vector) > 0 {
 				vec := pgvector.NewHalfVector(rec.Vector)
 				batch.Queue(gendb.RenderSchema(`
 INSERT INTO /* TEMPLATE: schema */catalog_items (
     id, kind, title, original_title, overview, tagline, release_year,
     genres, studios, directors, cast_names, poster, backdrop, ext,
-    rating, votes, content_rating, dimensions, embedding, updated_at
+    rating, votes, content_rating, metadata, dimensions, embedding, updated_at
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7,
     $8, $9, $10, $11, $12, $13, $14,
-    $15, $16, $17, $18, $19, NOW()
+    $15, $16, $17, $18, $19, $20, NOW()
 )
 ON CONFLICT (id) DO UPDATE SET
     kind = EXCLUDED.kind,
@@ -121,23 +125,24 @@ ON CONFLICT (id) DO UPDATE SET
     rating = EXCLUDED.rating,
     votes = EXCLUDED.votes,
     content_rating = EXCLUDED.content_rating,
+    metadata = EXCLUDED.metadata,
     dimensions = EXCLUDED.dimensions,
     embedding = EXCLUDED.embedding,
     updated_at = NOW()
 `), item.ID, item.Kind, item.Title, item.OriginalTitle, item.Overview, item.Tagline, year,
 					genres, studios, directors, castNames, poster, backdrop, extJSON,
-					item.VoteAverage, item.VoteCount, contentRating, len(rec.Vector), vec)
+					item.VoteAverage, item.VoteCount, contentRating, metaJSON, len(rec.Vector), vec)
 			} else {
 				// Metadata-only update (vec_dims=0): preserve existing embedding and dimensions.
 				batch.Queue(gendb.RenderSchema(`
 INSERT INTO /* TEMPLATE: schema */catalog_items (
     id, kind, title, original_title, overview, tagline, release_year,
     genres, studios, directors, cast_names, poster, backdrop, ext,
-    rating, votes, content_rating, updated_at
+    rating, votes, content_rating, metadata, updated_at
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7,
     $8, $9, $10, $11, $12, $13, $14,
-    $15, $16, $17, NOW()
+    $15, $16, $17, $18, NOW()
 )
 ON CONFLICT (id) DO UPDATE SET
     kind = EXCLUDED.kind,
@@ -156,10 +161,11 @@ ON CONFLICT (id) DO UPDATE SET
     rating = EXCLUDED.rating,
     votes = EXCLUDED.votes,
     content_rating = EXCLUDED.content_rating,
+    metadata = EXCLUDED.metadata,
     updated_at = NOW()
 `), item.ID, item.Kind, item.Title, item.OriginalTitle, item.Overview, item.Tagline, year,
 					genres, studios, directors, castNames, poster, backdrop, extJSON,
-					item.VoteAverage, item.VoteCount, contentRating)
+					item.VoteAverage, item.VoteCount, contentRating, metaJSON)
 			}
 		case OpDeleteItem:
 			del, err := rec.DecodeDelete()
@@ -368,6 +374,176 @@ ORDER BY s.ord
 		items = append(items, it)
 	}
 	return items, total, rows.Err()
+}
+
+// LookupByTMDBID returns the full typed CatalogItem from local Postgres catalog_items.
+func (s *Syncer) LookupByTMDBID(ctx context.Context, kind, tmdbID string) (*CatalogItem, error) {
+	id := fmt.Sprintf("tmdb:%s:%s", kind, strings.TrimSpace(tmdbID))
+	var raw []byte
+	err := s.pool.QueryRow(ctx, gendb.RenderSchema(`
+SELECT metadata
+FROM /* TEMPLATE: schema */catalog_items
+WHERE id = $1
+`), id).Scan(&raw)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if len(raw) == 0 {
+		return nil, nil
+	}
+	var item CatalogItem
+	if err := json.Unmarshal(raw, &item); err != nil {
+		return nil, err
+	}
+	return &item, nil
+}
+
+// SearchItems performs local Postgres title search against catalog_items.
+func (s *Syncer) SearchItems(ctx context.Context, kind, title string, year int, limit int) ([]CatalogItem, error) {
+	if limit <= 0 || limit > 50 {
+		limit = 10
+	}
+	q := strings.TrimSpace(title)
+	if q == "" {
+		return nil, nil
+	}
+	rows, err := s.pool.Query(ctx, gendb.RenderSchema(`
+SELECT metadata
+FROM /* TEMPLATE: schema */catalog_items
+WHERE ($1 = '' OR kind = $1)
+  AND (LOWER(title) = LOWER($2) OR LOWER(original_title) = LOWER($2) OR title ILIKE '%' || $2 || '%' OR original_title ILIKE '%' || $2 || '%')
+  AND ($3 = 0 OR ABS(release_year - $3) <= 1)
+ORDER BY
+  CASE WHEN LOWER(title) = LOWER($2) OR LOWER(original_title) = LOWER($2) THEN 0 ELSE 1 END,
+  CASE WHEN $3 > 0 AND release_year = $3 THEN 0 ELSE 1 END,
+  votes DESC,
+  rating DESC
+LIMIT $4
+`), kind, q, year, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	return scanMetadataItems(rows)
+}
+
+// DiscoverOptions defines local Postgres filtering over catalog_items.
+type DiscoverOptions struct {
+	Kind      string
+	Genre     string
+	YearMin   int32
+	YearMax   int32
+	MinRating float64
+	Sort      string
+	Limit     int
+	Offset    int
+}
+
+// DiscoverItems queries catalog_items locally with genre, year, rating, and sort filters.
+func (s *Syncer) DiscoverItems(ctx context.Context, opts DiscoverOptions) ([]CatalogItem, error) {
+	if opts.Limit <= 0 || opts.Limit > 100 {
+		opts.Limit = 24
+	}
+	if opts.Offset < 0 {
+		opts.Offset = 0
+	}
+	orderBy := "votes DESC, rating DESC"
+	switch strings.ToLower(strings.TrimSpace(opts.Sort)) {
+	case "rating", "top_rated":
+		orderBy = "rating DESC, votes DESC"
+	case "newest", "year", "release_date":
+		orderBy = "release_year DESC, votes DESC"
+	}
+	query := gendb.RenderSchema(fmt.Sprintf(`
+SELECT metadata
+FROM /* TEMPLATE: schema */catalog_items
+WHERE ($1 = '' OR kind = $1)
+  AND ($2 = '' OR $2 = ANY(genres))
+  AND ($3 = 0 OR release_year >= $3)
+  AND ($4 = 0 OR release_year <= $4)
+  AND ($5 = 0 OR rating >= $5)
+ORDER BY %s
+LIMIT $6 OFFSET $7
+`, orderBy))
+	rows, err := s.pool.Query(ctx, query, opts.Kind, strings.TrimSpace(opts.Genre), opts.YearMin, opts.YearMax, opts.MinRating, opts.Limit, opts.Offset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	return scanMetadataItems(rows)
+}
+
+// ListCalendar returns upcoming catalog_calendar slots within [startDate, endDate] (YYYY-MM-DD).
+func (s *Syncer) ListCalendar(ctx context.Context, startDate, endDate string) ([]CalendarSlot, error) {
+	rows, err := s.pool.Query(ctx, gendb.RenderSchema(`
+SELECT id, kind, title, release_date, poster
+FROM /* TEMPLATE: schema */catalog_calendar
+WHERE release_date >= $1 AND release_date <= $2
+ORDER BY release_date ASC, title ASC
+`), startDate, endDate)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []CalendarSlot
+	for rows.Next() {
+		var slot CalendarSlot
+		if err := rows.Scan(&slot.ID, &slot.Kind, &slot.Title, &slot.ReleaseDate, &slot.Poster); err != nil {
+			return nil, err
+		}
+		out = append(out, slot)
+	}
+	return out, rows.Err()
+}
+
+// RecommendByTMDBID returns semantically similar items using local pgvector cosine distance.
+func (s *Syncer) RecommendByTMDBID(ctx context.Context, kind, tmdbID string, limit int) ([]CatalogItem, error) {
+	if limit <= 0 || limit > 50 {
+		limit = 20
+	}
+	seedID := fmt.Sprintf("tmdb:%s:%s", kind, strings.TrimSpace(tmdbID))
+	rows, err := s.pool.Query(ctx, gendb.RenderSchema(`
+WITH seed AS (
+    SELECT embedding
+    FROM /* TEMPLATE: schema */catalog_items
+    WHERE id = $1 AND embedding IS NOT NULL AND dimensions = 768
+)
+SELECT c.metadata
+FROM /* TEMPLATE: schema */catalog_items c, seed
+WHERE c.id <> $1
+  AND c.embedding IS NOT NULL
+  AND c.dimensions = 768
+  AND ($2 = '' OR c.kind = $2)
+ORDER BY (c.embedding::halfvec(768)) <=> (seed.embedding::halfvec(768))
+LIMIT $3
+`), seedID, kind, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	return scanMetadataItems(rows)
+}
+
+func scanMetadataItems(rows pgx.Rows) ([]CatalogItem, error) {
+	var out []CatalogItem
+	for rows.Next() {
+		var raw []byte
+		if err := rows.Scan(&raw); err != nil {
+			return nil, err
+		}
+		if len(raw) == 0 {
+			continue
+		}
+		var item CatalogItem
+		if err := json.Unmarshal(raw, &item); err != nil {
+			continue
+		}
+		out = append(out, item)
+	}
+	return out, rows.Err()
 }
 
 func (s *Syncer) loadState(ctx context.Context) (SyncState, error) {

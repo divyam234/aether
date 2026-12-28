@@ -8,7 +8,7 @@ import (
 )
 
 const (
-	ProviderTMDB    = "tmdb"
+	ProviderCatalog = "catalog"
 	ProviderAniList = "anilist"
 	ProviderMDBList = "mdblist"
 	ProviderTrakt   = "trakt"
@@ -16,7 +16,7 @@ const (
 
 func IsValidProvider(p string) bool {
 	switch p {
-	case ProviderTMDB, ProviderAniList, ProviderMDBList, ProviderTrakt:
+	case ProviderAniList, ProviderMDBList, ProviderTrakt:
 		return true
 	default:
 		return false
