@@ -1,0 +1,4077 @@
+openapi: 3.0.0
+info:
+  title: AETHER Media Server API
+  version: 1.0.0
+  summary: High-performance self-hosted media server and streaming platform API
+tags:
+  - name: Auth
+  - name: Profiles
+  - name: Users
+  - name: Libraries
+  - name: Media
+  - name: Collections
+  - name: Addons
+  - name: Playback
+  - name: Server
+  - name: Search
+  - name: Discovery
+  - name: WatchParty
+paths:
+  /addons:
+    get:
+      operationId: listAddons
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AddonListResponse'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Addons
+      security:
+        - BearerAuth: []
+    post:
+      operationId: createAddon
+      parameters: []
+      responses:
+        '201':
+          description: The request has succeeded and a new resource has been created as a result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Addon'
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '409':
+          description: The request conflicts with the current state of the server.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Addons
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAddonRequest'
+      security:
+        - BearerAuth: []
+  /addons/{addonId}:
+    patch:
+      operationId: updateAddon
+      parameters:
+        - name: addonId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Uuid'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Addon'
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Addons
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateAddonRequest'
+      security:
+        - BearerAuth: []
+    delete:
+      operationId: deleteAddon
+      parameters:
+        - name: addonId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Uuid'
+      responses:
+        '204':
+          description: 'There is no content to send for this request, but the headers may be useful. '
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Addons
+      security:
+        - BearerAuth: []
+  /auth/device/authorize:
+    post:
+      operationId: authorizeDeviceCode
+      parameters: []
+      responses:
+        '204':
+          description: 'There is no content to send for this request, but the headers may be useful. '
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeviceCodeAuthorizeRequest'
+      security:
+        - BearerAuth: []
+  /auth/device/code:
+    post:
+      operationId: startDeviceCode
+      parameters: []
+      responses:
+        '201':
+          description: The request has succeeded and a new resource has been created as a result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeviceCodeStartResponse'
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeviceCodeStartRequest'
+  /auth/device/poll:
+    post:
+      operationId: pollDeviceCode
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeviceCodePollResponse'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeviceCodePollRequest'
+  /auth/login:
+    post:
+      operationId: loginUser
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+  /auth/logout:
+    post:
+      operationId: logoutUser
+      parameters: []
+      responses:
+        '204':
+          description: 'There is no content to send for this request, but the headers may be useful. '
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LogoutRequest'
+      security:
+        - BearerAuth: []
+  /auth/me:
+    get:
+      operationId: getCurrentUser
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Auth
+      security:
+        - BearerAuth: []
+  /auth/password:
+    post:
+      operationId: changePassword
+      parameters: []
+      responses:
+        '204':
+          description: 'There is no content to send for this request, but the headers may be useful. '
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+      security:
+        - BearerAuth: []
+  /auth/refresh:
+    post:
+      operationId: refreshToken
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshTokenRequest'
+  /auth/register:
+    post:
+      operationId: registerUser
+      parameters: []
+      responses:
+        '201':
+          description: The request has succeeded and a new resource has been created as a result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '409':
+          description: The request conflicts with the current state of the server.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+  /collections:
+    get:
+      operationId: listCollections
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CollectionListResponse'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Collections
+      security:
+        - BearerAuth: []
+    post:
+      operationId: createCollection
+      parameters: []
+      responses:
+        '201':
+          description: The request has succeeded and a new resource has been created as a result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Collection'
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Collections
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCollectionRequest'
+      security:
+        - BearerAuth: []
+  /collections/{collectionId}:
+    get:
+      operationId: getCollection
+      parameters:
+        - name: collectionId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Uuid'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CollectionDetailResponse'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Collections
+      security:
+        - BearerAuth: []
+    patch:
+      operationId: updateCollection
+      parameters:
+        - name: collectionId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Uuid'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Collection'
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Collections
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateCollectionRequest'
+      security:
+        - BearerAuth: []
+    delete:
+      operationId: deleteCollection
+      parameters:
+        - name: collectionId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Uuid'
+      responses:
+        '204':
+          description: 'There is no content to send for this request, but the headers may be useful. '
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Collections
+      security:
+        - BearerAuth: []
+  /collections/{collectionId}/items:
+    post:
+      operationId: addCollectionItem
+      parameters:
+        - name: collectionId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Uuid'
+      responses:
+        '204':
+          description: 'There is no content to send for this request, but the headers may be useful. '
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Collections
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddCollectionItemRequest'
+      security:
+        - BearerAuth: []
+  /collections/{collectionId}/items/{mediaItemId}:
+    delete:
+      operationId: removeCollectionItem
+      parameters:
+        - name: collectionId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Uuid'
+        - name: mediaItemId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Uuid'
+      responses:
+        '204':
+          description: 'There is no content to send for this request, but the headers may be useful. '
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Collections
+      security:
+        - BearerAuth: []
+  /genres:
+    get:
+      operationId: listGenres
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenreListResponse'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Discovery
+      security:
+        - BearerAuth: []
+  /health:
+    get:
+      operationId: getHealth
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Server
+  /home:
+    get:
+      operationId: getHomeHub
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HomeHubResponse'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Discovery
+      security:
+        - BearerAuth: []
+  /libraries:
+    get:
+      operationId: listLibraries
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LibraryListResponse'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Libraries
+      security:
+        - BearerAuth: []
+    post:
+      operationId: createLibrary
+      parameters: []
+      responses:
+        '201':
+          description: The request has succeeded and a new resource has been created as a result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Library'
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Libraries
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateLibraryRequest'
+      security:
+        - BearerAuth: []
+  /libraries/{libraryId}:
+    patch:
+      operationId: updateLibrary
+      parameters:
+        - name: libraryId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Uuid'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Library'
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Libraries
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateLibraryRequest'
+      security:
+        - BearerAuth: []
+    delete:
+      operationId: deleteLibrary
+      parameters:
+        - name: libraryId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Uuid'
+      responses:
+        '204':
+          description: 'There is no content to send for this request, but the headers may be useful. '
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Libraries
+      security:
+        - BearerAuth: []
+  /libraries/{libraryId}/scan:
+    post:
+      operationId: triggerLibraryScan
+      parameters:
+        - name: libraryId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Uuid'
+      responses:
+        '202':
+          description: The request has been accepted for processing, but processing has not yet completed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScanTriggerResponse'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Libraries
+      security:
+        - BearerAuth: []
+  /media:
+    get:
+      operationId: listMedia
+      parameters:
+        - name: kind
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/MediaKind'
+          explode: false
+        - name: libraryId
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/Uuid'
+          explode: false
+        - name: genre
+          in: query
+          required: false
+          schema:
+            type: string
+          explode: false
+        - name: sort
+          in: query
+          required: false
+          schema:
+            type: string
+          explode: false
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 200
+            default: 40
+          explode: false
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int32
+            minimum: 0
+            default: 0
+          explode: false
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaListResponse'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Media
+      security:
+        - BearerAuth: []
+  /media/{mediaId}:
+    get:
+      operationId: getMediaDetail
+      parameters:
+        - name: mediaId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Uuid'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaDetail'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Media
+      security:
+        - BearerAuth: []
+    delete:
+      operationId: deleteMediaItem
+      parameters:
+        - name: mediaId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Uuid'
+      responses:
+        '204':
+          description: 'There is no content to send for this request, but the headers may be useful. '
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Media
+      security:
+        - BearerAuth: []
+    patch:
+      operationId: updateMediaMetadata
+      parameters:
+        - name: mediaId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Uuid'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaItem'
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Media
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateMediaRequest'
+      security:
+        - BearerAuth: []
+  /media/{mediaId}/identify:
+    post:
+      operationId: identifyMedia
+      parameters:
+        - name: mediaId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Uuid'
+      responses:
+        '202':
+          description: The request has been accepted for processing, but processing has not yet completed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScanTriggerResponse'
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Media
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IdentifyMediaRequest'
+      security:
+        - BearerAuth: []
+  /media/{mediaId}/playback-info:
+    post:
+      operationId: getPlaybackInfo
+      parameters:
+        - name: mediaId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Uuid'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlaybackDecisionResponse'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Media
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlaybackDecisionRequest'
+      security:
+        - BearerAuth: []
+  /media/{mediaId}/refresh:
+    post:
+      operationId: refreshMedia
+      parameters:
+        - name: mediaId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Uuid'
+      responses:
+        '202':
+          description: The request has been accepted for processing, but processing has not yet completed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScanTriggerResponse'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Media
+      security:
+        - BearerAuth: []
+  /media/{mediaId}/segments:
+    get:
+      operationId: listMediaSegments
+      parameters:
+        - name: mediaId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Uuid'
+        - name: episodeId
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/Uuid'
+          explode: false
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SegmentListResponse'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Media
+      security:
+        - BearerAuth: []
+    put:
+      operationId: replaceMediaSegments
+      parameters:
+        - name: mediaId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Uuid'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SegmentListResponse'
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Media
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpsertSegmentsRequest'
+      security:
+        - BearerAuth: []
+  /media/{mediaId}/similar:
+    get:
+      operationId: getSimilarMedia
+      parameters:
+        - name: mediaId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Uuid'
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 50
+            default: 12
+          explode: false
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaListResponse'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Media
+      security:
+        - BearerAuth: []
+  /media/{mediaId}/streams:
+    get:
+      operationId: resolveMediaStreams
+      parameters:
+        - name: mediaId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Uuid'
+        - name: episodeId
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/Uuid'
+          explode: false
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StreamListResponse'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Playback
+      security:
+        - BearerAuth: []
+  /people/{personId}:
+    get:
+      operationId: getPersonDetail
+      parameters:
+        - name: personId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Uuid'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PersonDetailResponse'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Discovery
+      security:
+        - BearerAuth: []
+  /playback/continue-watching:
+    get:
+      operationId: getContinueWatching
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 100
+            default: 20
+          explode: false
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContinueWatchingResponse'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Playback
+      security:
+        - BearerAuth: []
+  /playback/next-up:
+    get:
+      operationId: getNextUp
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 50
+            default: 20
+          explode: false
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NextUpResponse'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Playback
+      security:
+        - BearerAuth: []
+  /playback/played:
+    post:
+      operationId: markPlayed
+      parameters: []
+      responses:
+        '204':
+          description: 'There is no content to send for this request, but the headers may be useful. '
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Playback
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MarkPlayedRequest'
+      security:
+        - BearerAuth: []
+  /playback/progress:
+    put:
+      operationId: updatePlaybackProgress
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlaybackProgress'
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Playback
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdatePlaybackProgressRequest'
+      security:
+        - BearerAuth: []
+  /profiles:
+    get:
+      operationId: listProfiles
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileListResponse'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Profiles
+      security:
+        - BearerAuth: []
+    post:
+      operationId: createProfile
+      parameters: []
+      responses:
+        '201':
+          description: The request has succeeded and a new resource has been created as a result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Profiles
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateProfileRequest'
+      security:
+        - BearerAuth: []
+  /profiles/{profileId}:
+    delete:
+      operationId: deleteProfile
+      parameters:
+        - name: profileId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Uuid'
+      responses:
+        '204':
+          description: 'There is no content to send for this request, but the headers may be useful. '
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Profiles
+      security:
+        - BearerAuth: []
+    patch:
+      operationId: updateProfile
+      parameters:
+        - name: profileId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Uuid'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Profiles
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateProfileRequest'
+      security:
+        - BearerAuth: []
+  /profiles/{profileId}/select:
+    post:
+      operationId: selectProfile
+      parameters:
+        - name: profileId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Uuid'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Profiles
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SelectProfileRequest'
+      security:
+        - BearerAuth: []
+  /search:
+    get:
+      operationId: searchMedia
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+          explode: false
+        - name: kind
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/MediaKind'
+          explode: false
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 100
+            default: 25
+          explode: false
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchResponse'
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Search
+      security:
+        - BearerAuth: []
+  /server/jobs:
+    get:
+      operationId: listServerJobs
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 100
+            default: 30
+          explode: false
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServerJobListResponse'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Server
+      security:
+        - BearerAuth: []
+  /server/streams/{streamId}/stop:
+    post:
+      operationId: stopActiveStream
+      parameters:
+        - name: streamId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: 'There is no content to send for this request, but the headers may be useful. '
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Server
+      security:
+        - BearerAuth: []
+  /server/telemetry:
+    get:
+      operationId: getServerTelemetry
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServerTelemetry'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Server
+      security:
+        - BearerAuth: []
+  /users:
+    get:
+      operationId: listUsers
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserListResponse'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Users
+      security:
+        - BearerAuth: []
+  /users/{userId}:
+    delete:
+      operationId: deleteUser
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Uuid'
+      responses:
+        '204':
+          description: 'There is no content to send for this request, but the headers may be useful. '
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Users
+      security:
+        - BearerAuth: []
+  /users/{userId}/role:
+    patch:
+      operationId: updateUserRole
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Uuid'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Users
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateUserRoleRequest'
+      security:
+        - BearerAuth: []
+  /watch-party:
+    post:
+      operationId: createWatchParty
+      parameters: []
+      responses:
+        '201':
+          description: The request has succeeded and a new resource has been created as a result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WatchPartyState'
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - WatchParty
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateWatchPartyRequest'
+      security:
+        - BearerAuth: []
+  /watch-party/{code}:
+    get:
+      operationId: getWatchParty
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WatchPartyState'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - WatchParty
+      security:
+        - BearerAuth: []
+  /watch-party/{code}/join:
+    post:
+      operationId: joinWatchParty
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WatchPartyState'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - WatchParty
+      security:
+        - BearerAuth: []
+  /watch-party/{code}/leave:
+    delete:
+      operationId: leaveWatchParty
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: 'There is no content to send for this request, but the headers may be useful. '
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - WatchParty
+      security:
+        - BearerAuth: []
+  /watch-party/{code}/state:
+    post:
+      operationId: updateWatchPartyState
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WatchPartyState'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - WatchParty
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateWatchPartyStateRequest'
+      security:
+        - BearerAuth: []
+components:
+  schemas:
+    ActiveStream:
+      type: object
+      required:
+        - streamId
+        - mediaFileId
+        - title
+        - clientIp
+        - playbackMode
+        - bytesServed
+        - startedAt
+      properties:
+        streamId:
+          type: string
+        mediaFileId:
+          $ref: '#/components/schemas/Uuid'
+        title:
+          type: string
+        clientIp:
+          type: string
+        playbackMode:
+          type: string
+        bytesServed:
+          type: integer
+          format: int64
+        startedAt:
+          type: string
+          format: date-time
+    AddCollectionItemRequest:
+      type: object
+      required:
+        - mediaItemId
+      properties:
+        mediaItemId:
+          $ref: '#/components/schemas/Uuid'
+    Addon:
+      type: object
+      required:
+        - id
+        - name
+        - manifestUrl
+        - addonId
+        - version
+        - priority
+        - enabled
+        - createdAt
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        name:
+          type: string
+        manifestUrl:
+          type: string
+        addonId:
+          type: string
+        version:
+          type: string
+        description:
+          type: string
+        priority:
+          type: integer
+          format: int32
+        enabled:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+    AddonListResponse:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Addon'
+    AudioTrack:
+      type: object
+      required:
+        - index
+        - codec
+        - channels
+      properties:
+        index:
+          type: integer
+          format: int32
+        codec:
+          type: string
+        language:
+          type: string
+        channels:
+          type: integer
+          format: int32
+        title:
+          type: string
+    AuthResponse:
+      type: object
+      required:
+        - accessToken
+        - refreshToken
+        - expiresIn
+        - user
+      properties:
+        accessToken:
+          type: string
+        refreshToken:
+          type: string
+        expiresIn:
+          type: integer
+          format: int64
+        user:
+          $ref: '#/components/schemas/User'
+        activeProfile:
+          $ref: '#/components/schemas/Profile'
+    ChangePasswordRequest:
+      type: object
+      required:
+        - currentPassword
+        - newPassword
+      properties:
+        currentPassword:
+          type: string
+        newPassword:
+          type: string
+    Collection:
+      type: object
+      required:
+        - id
+        - profileId
+        - name
+        - kind
+        - itemCount
+        - createdAt
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        profileId:
+          $ref: '#/components/schemas/Uuid'
+        name:
+          type: string
+        kind:
+          $ref: '#/components/schemas/CollectionKind'
+        description:
+          type: string
+        rules:
+          $ref: '#/components/schemas/SmartCollectionRules'
+        itemCount:
+          type: integer
+          format: int64
+        createdAt:
+          type: string
+          format: date-time
+    CollectionDetailResponse:
+      type: object
+      required:
+        - collection
+        - items
+      properties:
+        collection:
+          $ref: '#/components/schemas/Collection'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MediaItem'
+    CollectionKind:
+      type: string
+      enum:
+        - watchlist
+        - custom
+        - smart
+    CollectionListResponse:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Collection'
+    ContinueWatchingItem:
+      type: object
+      required:
+        - media
+        - progress
+      properties:
+        media:
+          $ref: '#/components/schemas/MediaItem'
+        episode:
+          $ref: '#/components/schemas/Episode'
+        progress:
+          $ref: '#/components/schemas/PlaybackProgress'
+    ContinueWatchingResponse:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContinueWatchingItem'
+    CreateAddonRequest:
+      type: object
+      required:
+        - manifestUrl
+      properties:
+        manifestUrl:
+          type: string
+        name:
+          type: string
+        priority:
+          type: integer
+          format: int32
+        enabled:
+          type: boolean
+    CreateCollectionRequest:
+      type: object
+      required:
+        - name
+        - kind
+      properties:
+        name:
+          type: string
+        kind:
+          $ref: '#/components/schemas/CollectionKind'
+        description:
+          type: string
+        rules:
+          $ref: '#/components/schemas/SmartCollectionRules'
+    CreateLibraryRequest:
+      type: object
+      required:
+        - name
+        - kind
+        - paths
+      properties:
+        name:
+          type: string
+        kind:
+          $ref: '#/components/schemas/LibraryKind'
+        paths:
+          type: array
+          items:
+            type: string
+        autoScan:
+          type: boolean
+    CreateProfileRequest:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+        avatarUrl:
+          type: string
+        accentColor:
+          type: string
+        pin:
+          type: string
+        isKids:
+          type: boolean
+    CreateWatchPartyRequest:
+      type: object
+      required:
+        - mediaItemId
+      properties:
+        mediaItemId:
+          $ref: '#/components/schemas/Uuid'
+        episodeId:
+          $ref: '#/components/schemas/Uuid'
+    DeviceCodeAuthorizeRequest:
+      type: object
+      required:
+        - userCode
+      properties:
+        userCode:
+          type: string
+        profileId:
+          $ref: '#/components/schemas/Uuid'
+    DeviceCodePollRequest:
+      type: object
+      required:
+        - deviceCode
+      properties:
+        deviceCode:
+          type: string
+    DeviceCodePollResponse:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          $ref: '#/components/schemas/DeviceCodeStatus'
+        auth:
+          $ref: '#/components/schemas/AuthResponse'
+    DeviceCodeStartRequest:
+      type: object
+      required:
+        - deviceName
+      properties:
+        deviceName:
+          type: string
+    DeviceCodeStartResponse:
+      type: object
+      required:
+        - deviceCode
+        - userCode
+        - expiresIn
+        - intervalSeconds
+      properties:
+        deviceCode:
+          type: string
+        userCode:
+          type: string
+        expiresIn:
+          type: integer
+          format: int32
+        intervalSeconds:
+          type: integer
+          format: int32
+    DeviceCodeStatus:
+      type: string
+      enum:
+        - pending
+        - authorized
+        - expired
+    Episode:
+      type: object
+      required:
+        - id
+        - seasonId
+        - mediaItemId
+        - seasonNumber
+        - episodeNumber
+        - title
+        - files
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        seasonId:
+          $ref: '#/components/schemas/Uuid'
+        mediaItemId:
+          $ref: '#/components/schemas/Uuid'
+        seasonNumber:
+          type: integer
+          format: int32
+        episodeNumber:
+          type: integer
+          format: int32
+        absoluteNumber:
+          type: integer
+          format: int32
+        title:
+          type: string
+        overview:
+          type: string
+        runtimeSeconds:
+          type: integer
+          format: int32
+        stillUrl:
+          type: string
+        files:
+          type: array
+          items:
+            $ref: '#/components/schemas/MediaFile'
+    ErrorDetail:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+    ErrorEnvelope:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          $ref: '#/components/schemas/ErrorDetail'
+    ExternalIds:
+      type: object
+      properties:
+        tmdb:
+          type: string
+        imdb:
+          type: string
+        tvdb:
+          type: string
+        anilist:
+          type: string
+    GenreListResponse:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/GenreSummary'
+    GenreSummary:
+      type: object
+      required:
+        - name
+        - itemCount
+      properties:
+        name:
+          type: string
+        itemCount:
+          type: integer
+          format: int64
+        backdropUrl:
+          type: string
+    HealthResponse:
+      type: object
+      required:
+        - status
+        - version
+        - database
+        - uptimeSeconds
+      properties:
+        status:
+          type: string
+        version:
+          type: string
+        database:
+          type: string
+        uptimeSeconds:
+          type: integer
+          format: int64
+    HomeHubResponse:
+      type: object
+      required:
+        - continueWatching
+        - nextUp
+        - recentlyAddedMovies
+        - recentlyAddedSeries
+        - topRated
+      properties:
+        hero:
+          $ref: '#/components/schemas/MediaItem'
+        continueWatching:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContinueWatchingItem'
+        nextUp:
+          type: array
+          items:
+            $ref: '#/components/schemas/NextUpItem'
+        recentlyAddedMovies:
+          type: array
+          items:
+            $ref: '#/components/schemas/MediaItem'
+        recentlyAddedSeries:
+          type: array
+          items:
+            $ref: '#/components/schemas/MediaItem'
+        topRated:
+          type: array
+          items:
+            $ref: '#/components/schemas/MediaItem'
+    IdentifyMediaRequest:
+      type: object
+      properties:
+        tmdbId:
+          type: string
+        imdbId:
+          type: string
+        tvdbId:
+          type: string
+        anilistId:
+          type: string
+        query:
+          type: string
+        year:
+          type: integer
+          format: int32
+    Library:
+      type: object
+      required:
+        - id
+        - name
+        - kind
+        - paths
+        - autoScan
+        - createdAt
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        name:
+          type: string
+        kind:
+          $ref: '#/components/schemas/LibraryKind'
+        paths:
+          type: array
+          items:
+            type: string
+        autoScan:
+          type: boolean
+        lastScannedAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+    LibraryKind:
+      type: string
+      enum:
+        - movies
+        - series
+        - anime
+        - mixed
+    LibraryListResponse:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Library'
+    LoginRequest:
+      type: object
+      required:
+        - username
+        - password
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+    LogoutRequest:
+      type: object
+      required:
+        - refreshToken
+      properties:
+        refreshToken:
+          type: string
+    MarkPlayedRequest:
+      type: object
+      required:
+        - mediaItemId
+        - played
+      properties:
+        mediaItemId:
+          $ref: '#/components/schemas/Uuid'
+        episodeId:
+          $ref: '#/components/schemas/Uuid'
+        seasonNumber:
+          type: integer
+          format: int32
+        played:
+          type: boolean
+    MediaCredit:
+      type: object
+      required:
+        - person
+        - role
+        - order
+      properties:
+        person:
+          $ref: '#/components/schemas/Person'
+        role:
+          type: string
+        characterName:
+          type: string
+        order:
+          type: integer
+          format: int32
+    MediaDetail:
+      type: object
+      required:
+        - item
+        - files
+        - seasons
+        - credits
+        - segments
+      properties:
+        item:
+          $ref: '#/components/schemas/MediaItem'
+        files:
+          type: array
+          items:
+            $ref: '#/components/schemas/MediaFile'
+        seasons:
+          type: array
+          items:
+            $ref: '#/components/schemas/Season'
+        credits:
+          type: array
+          items:
+            $ref: '#/components/schemas/MediaCredit'
+        segments:
+          type: array
+          items:
+            $ref: '#/components/schemas/MediaSegment'
+        progress:
+          $ref: '#/components/schemas/PlaybackProgress'
+    MediaFile:
+      type: object
+      required:
+        - id
+        - libraryId
+        - filePath
+        - fileSize
+        - fileHash
+        - container
+        - bitrate
+        - durationSeconds
+        - video
+        - audioTracks
+        - subtitleTracks
+        - createdAt
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        libraryId:
+          $ref: '#/components/schemas/Uuid'
+        mediaItemId:
+          $ref: '#/components/schemas/Uuid'
+        episodeId:
+          $ref: '#/components/schemas/Uuid'
+        filePath:
+          type: string
+        fileSize:
+          type: integer
+          format: int64
+        fileHash:
+          type: string
+        container:
+          type: string
+        resolution:
+          type: string
+        hdrFormat:
+          type: string
+        bitrate:
+          type: integer
+          format: int64
+        durationSeconds:
+          type: number
+          format: double
+        edition:
+          type: string
+        video:
+          $ref: '#/components/schemas/VideoTrack'
+        audioTracks:
+          type: array
+          items:
+            $ref: '#/components/schemas/AudioTrack'
+        subtitleTracks:
+          type: array
+          items:
+            $ref: '#/components/schemas/SubtitleTrack'
+        thumbnailUrl:
+          type: string
+        spriteUrl:
+          type: string
+        vttUrl:
+          type: string
+        missingSince:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+    MediaItem:
+      type: object
+      required:
+        - id
+        - kind
+        - title
+        - genres
+        - studios
+        - metadataLocked
+        - externalIds
+        - accentColor
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        kind:
+          $ref: '#/components/schemas/MediaKind'
+        title:
+          type: string
+        originalTitle:
+          type: string
+        overview:
+          type: string
+        releaseYear:
+          type: integer
+          format: int32
+        rating:
+          type: number
+          format: double
+        runtimeSeconds:
+          type: integer
+          format: int32
+        genres:
+          type: array
+          items:
+            type: string
+        tagline:
+          type: string
+        contentRating:
+          type: string
+        studios:
+          type: array
+          items:
+            type: string
+        metadataLocked:
+          type: boolean
+        externalIds:
+          $ref: '#/components/schemas/ExternalIds'
+        posterUrl:
+          type: string
+        backdropUrl:
+          type: string
+        accentColor:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    MediaKind:
+      type: string
+      enum:
+        - movie
+        - series
+    MediaListResponse:
+      type: object
+      required:
+        - items
+        - total
+        - limit
+        - offset
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MediaItem'
+        total:
+          type: integer
+          format: int64
+        limit:
+          type: integer
+          format: int32
+        offset:
+          type: integer
+          format: int32
+    MediaSegment:
+      type: object
+      required:
+        - id
+        - mediaItemId
+        - kind
+        - startSeconds
+        - endSeconds
+        - source
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        mediaItemId:
+          $ref: '#/components/schemas/Uuid'
+        episodeId:
+          $ref: '#/components/schemas/Uuid'
+        kind:
+          $ref: '#/components/schemas/SegmentKind'
+        title:
+          type: string
+        startSeconds:
+          type: number
+          format: double
+        endSeconds:
+          type: number
+          format: double
+        source:
+          type: string
+    NextUpItem:
+      type: object
+      required:
+        - media
+        - episode
+        - lastWatchedAt
+      properties:
+        media:
+          $ref: '#/components/schemas/MediaItem'
+        episode:
+          $ref: '#/components/schemas/Episode'
+        lastWatchedAt:
+          type: string
+          format: date-time
+    NextUpResponse:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/NextUpItem'
+    Person:
+      type: object
+      required:
+        - id
+        - name
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        name:
+          type: string
+        bio:
+          type: string
+        profileUrl:
+          type: string
+    PersonDetailResponse:
+      type: object
+      required:
+        - person
+        - credits
+      properties:
+        person:
+          $ref: '#/components/schemas/Person'
+        credits:
+          type: array
+          items:
+            $ref: '#/components/schemas/MediaItem'
+    PlaybackDecisionRequest:
+      type: object
+      required:
+        - supportedVideoCodecs
+        - supportedAudioCodecs
+        - supportedContainers
+      properties:
+        episodeId:
+          $ref: '#/components/schemas/Uuid'
+        supportedVideoCodecs:
+          type: array
+          items:
+            type: string
+        supportedAudioCodecs:
+          type: array
+          items:
+            type: string
+        supportedContainers:
+          type: array
+          items:
+            type: string
+        maxBitrate:
+          type: integer
+          format: int64
+    PlaybackDecisionResponse:
+      type: object
+      required:
+        - mediaItemId
+        - options
+        - segments
+      properties:
+        mediaItemId:
+          $ref: '#/components/schemas/Uuid'
+        episodeId:
+          $ref: '#/components/schemas/Uuid'
+        recommended:
+          $ref: '#/components/schemas/PlaybackOption'
+        options:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlaybackOption'
+        segments:
+          type: array
+          items:
+            $ref: '#/components/schemas/MediaSegment'
+    PlaybackMode:
+      type: string
+      enum:
+        - direct_play
+        - remux
+        - hls
+        - external
+    PlaybackOption:
+      type: object
+      required:
+        - mediaFileId
+        - decision
+        - reason
+        - streamUrl
+        - hlsUrl
+        - container
+        - videoCodec
+        - bitrate
+        - subtitleTracks
+      properties:
+        mediaFileId:
+          $ref: '#/components/schemas/Uuid'
+        decision:
+          $ref: '#/components/schemas/PlaybackMode'
+        reason:
+          type: string
+        streamUrl:
+          type: string
+        hlsUrl:
+          type: string
+        container:
+          type: string
+        videoCodec:
+          type: string
+        audioCodec:
+          type: string
+        resolution:
+          type: string
+        hdrFormat:
+          type: string
+        bitrate:
+          type: integer
+          format: int64
+        subtitleTracks:
+          type: array
+          items:
+            $ref: '#/components/schemas/SubtitleTrack'
+        vttUrl:
+          type: string
+        spriteUrl:
+          type: string
+    PlaybackProgress:
+      type: object
+      required:
+        - profileId
+        - mediaItemId
+        - positionSeconds
+        - durationSeconds
+        - completed
+        - updatedAt
+      properties:
+        profileId:
+          $ref: '#/components/schemas/Uuid'
+        mediaItemId:
+          $ref: '#/components/schemas/Uuid'
+        episodeId:
+          $ref: '#/components/schemas/Uuid'
+        positionSeconds:
+          type: number
+          format: double
+        durationSeconds:
+          type: number
+          format: double
+        completed:
+          type: boolean
+        updatedAt:
+          type: string
+          format: date-time
+    Profile:
+      type: object
+      required:
+        - id
+        - userId
+        - name
+        - accentColor
+        - hasPin
+        - isKids
+        - createdAt
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        userId:
+          $ref: '#/components/schemas/Uuid'
+        name:
+          type: string
+        avatarUrl:
+          type: string
+        accentColor:
+          type: string
+        hasPin:
+          type: boolean
+        isKids:
+          type: boolean
+        maxContentRating:
+          type: string
+        preferences:
+          $ref: '#/components/schemas/ProfilePreferences'
+        createdAt:
+          type: string
+          format: date-time
+    ProfileListResponse:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Profile'
+    ProfilePreferences:
+      type: object
+      required:
+        - autoSkipIntro
+        - autoSkipCredits
+        - autoPlayNext
+        - directPlayOnly
+      properties:
+        preferredAudioLang:
+          type: string
+        preferredSubtitleLang:
+          type: string
+        autoSkipIntro:
+          type: boolean
+        autoSkipCredits:
+          type: boolean
+        autoPlayNext:
+          type: boolean
+        maxBitrate:
+          type: integer
+          format: int64
+        directPlayOnly:
+          type: boolean
+    RefreshTokenRequest:
+      type: object
+      required:
+        - refreshToken
+      properties:
+        refreshToken:
+          type: string
+    RegisterRequest:
+      type: object
+      required:
+        - username
+        - email
+        - password
+      properties:
+        username:
+          type: string
+        email:
+          type: string
+        password:
+          type: string
+    ScanTriggerResponse:
+      type: object
+      required:
+        - libraryId
+        - jobId
+        - status
+      properties:
+        libraryId:
+          $ref: '#/components/schemas/Uuid'
+        jobId:
+          type: integer
+          format: int64
+        status:
+          type: string
+    SearchResponse:
+      type: object
+      required:
+        - query
+        - items
+        - total
+      properties:
+        query:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MediaItem'
+        total:
+          type: integer
+          format: int64
+    Season:
+      type: object
+      required:
+        - id
+        - mediaItemId
+        - seasonNumber
+        - title
+        - episodes
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        mediaItemId:
+          $ref: '#/components/schemas/Uuid'
+        seasonNumber:
+          type: integer
+          format: int32
+        title:
+          type: string
+        overview:
+          type: string
+        posterUrl:
+          type: string
+        episodes:
+          type: array
+          items:
+            $ref: '#/components/schemas/Episode'
+    SegmentKind:
+      type: string
+      enum:
+        - intro
+        - recap
+        - credits
+        - preview
+        - chapter
+    SegmentListResponse:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MediaSegment'
+    SelectProfileRequest:
+      type: object
+      properties:
+        pin:
+          type: string
+    ServerJob:
+      type: object
+      required:
+        - id
+        - kind
+        - queue
+        - state
+        - attempt
+        - createdAt
+      properties:
+        id:
+          type: integer
+          format: int64
+        kind:
+          type: string
+        queue:
+          type: string
+        state:
+          type: string
+        attempt:
+          type: integer
+          format: int32
+        createdAt:
+          type: string
+          format: date-time
+        attemptedAt:
+          type: string
+          format: date-time
+    ServerJobListResponse:
+      type: object
+      required:
+        - items
+        - activeCount
+        - pendingCount
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ServerJob'
+        activeCount:
+          type: integer
+          format: int64
+        pendingCount:
+          type: integer
+          format: int64
+    ServerTelemetry:
+      type: object
+      required:
+        - cpuPercent
+        - memoryUsedBytes
+        - memoryTotalBytes
+        - memoryPercent
+        - goroutines
+        - activeStreams
+        - uptimeSeconds
+        - timestamp
+      properties:
+        cpuPercent:
+          type: number
+          format: double
+        memoryUsedBytes:
+          type: integer
+          format: int64
+        memoryTotalBytes:
+          type: integer
+          format: int64
+        memoryPercent:
+          type: number
+          format: double
+        goroutines:
+          type: integer
+          format: int32
+        activeStreams:
+          type: array
+          items:
+            $ref: '#/components/schemas/ActiveStream'
+        uptimeSeconds:
+          type: integer
+          format: int64
+        timestamp:
+          type: string
+          format: date-time
+    SmartCollectionRules:
+      type: object
+      properties:
+        mediaKind:
+          $ref: '#/components/schemas/MediaKind'
+        genres:
+          type: array
+          items:
+            type: string
+        minRating:
+          type: number
+          format: double
+        minYear:
+          type: integer
+          format: int32
+        maxYear:
+          type: integer
+          format: int32
+        hdrOnly:
+          type: boolean
+        unwatchedOnly:
+          type: boolean
+        sortBy:
+          type: string
+        limit:
+          type: integer
+          format: int32
+    StreamListResponse:
+      type: object
+      required:
+        - mediaItemId
+        - streams
+      properties:
+        mediaItemId:
+          $ref: '#/components/schemas/Uuid'
+        episodeId:
+          $ref: '#/components/schemas/Uuid'
+        streams:
+          type: array
+          items:
+            $ref: '#/components/schemas/StreamSource'
+    StreamOrigin:
+      type: string
+      enum:
+        - local
+        - addon
+    StreamSource:
+      type: object
+      required:
+        - id
+        - origin
+        - providerName
+        - title
+        - url
+        - playbackMode
+        - score
+      properties:
+        id:
+          type: string
+        origin:
+          $ref: '#/components/schemas/StreamOrigin'
+        providerName:
+          type: string
+        title:
+          type: string
+        url:
+          type: string
+        playbackMode:
+          $ref: '#/components/schemas/PlaybackMode'
+        container:
+          type: string
+        resolution:
+          type: string
+        hdrFormat:
+          type: string
+        videoCodec:
+          type: string
+        audioCodec:
+          type: string
+        bitrate:
+          type: integer
+          format: int64
+        fileSize:
+          type: integer
+          format: int64
+        edition:
+          type: string
+        score:
+          type: integer
+          format: int32
+    SubtitleTrack:
+      type: object
+      required:
+        - index
+        - codec
+      properties:
+        index:
+          type: integer
+          format: int32
+        codec:
+          type: string
+        language:
+          type: string
+        title:
+          type: string
+        url:
+          type: string
+    UpdateAddonRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        priority:
+          type: integer
+          format: int32
+        enabled:
+          type: boolean
+    UpdateCollectionRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        rules:
+          $ref: '#/components/schemas/SmartCollectionRules'
+    UpdateLibraryRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        paths:
+          type: array
+          items:
+            type: string
+        autoScan:
+          type: boolean
+    UpdateMediaRequest:
+      type: object
+      properties:
+        title:
+          type: string
+        originalTitle:
+          type: string
+        overview:
+          type: string
+        tagline:
+          type: string
+        releaseYear:
+          type: integer
+          format: int32
+        rating:
+          type: number
+          format: double
+        contentRating:
+          type: string
+        genres:
+          type: array
+          items:
+            type: string
+        studios:
+          type: array
+          items:
+            type: string
+        externalIds:
+          $ref: '#/components/schemas/ExternalIds'
+        accentColor:
+          type: string
+        metadataLocked:
+          type: boolean
+    UpdatePlaybackProgressRequest:
+      type: object
+      required:
+        - mediaItemId
+        - positionSeconds
+        - durationSeconds
+      properties:
+        mediaItemId:
+          $ref: '#/components/schemas/Uuid'
+        episodeId:
+          $ref: '#/components/schemas/Uuid'
+        positionSeconds:
+          type: number
+          format: double
+        durationSeconds:
+          type: number
+          format: double
+        completed:
+          type: boolean
+    UpdateProfileRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        avatarUrl:
+          type: string
+        accentColor:
+          type: string
+        pin:
+          type: string
+        isKids:
+          type: boolean
+        maxContentRating:
+          type: string
+        preferences:
+          $ref: '#/components/schemas/ProfilePreferences'
+    UpdateUserRoleRequest:
+      type: object
+      required:
+        - role
+      properties:
+        role:
+          $ref: '#/components/schemas/UserRole'
+    UpdateWatchPartyStateRequest:
+      type: object
+      required:
+        - isPlaying
+        - positionSeconds
+      properties:
+        isPlaying:
+          type: boolean
+        positionSeconds:
+          type: number
+          format: double
+        playbackRate:
+          type: number
+          format: double
+    UpsertSegmentInput:
+      type: object
+      required:
+        - kind
+        - startSeconds
+        - endSeconds
+      properties:
+        kind:
+          $ref: '#/components/schemas/SegmentKind'
+        title:
+          type: string
+        startSeconds:
+          type: number
+          format: double
+        endSeconds:
+          type: number
+          format: double
+        source:
+          type: string
+    UpsertSegmentsRequest:
+      type: object
+      required:
+        - segments
+      properties:
+        episodeId:
+          $ref: '#/components/schemas/Uuid'
+        segments:
+          type: array
+          items:
+            $ref: '#/components/schemas/UpsertSegmentInput'
+    User:
+      type: object
+      required:
+        - id
+        - username
+        - email
+        - role
+        - createdAt
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        username:
+          type: string
+        email:
+          type: string
+        role:
+          $ref: '#/components/schemas/UserRole'
+        createdAt:
+          type: string
+          format: date-time
+    UserListResponse:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/User'
+    UserRole:
+      type: string
+      enum:
+        - admin
+        - member
+    Uuid:
+      type: string
+      format: uuid
+    VideoTrack:
+      type: object
+      required:
+        - codec
+        - width
+        - height
+        - fps
+        - bitrate
+      properties:
+        codec:
+          type: string
+        width:
+          type: integer
+          format: int32
+        height:
+          type: integer
+          format: int32
+        fps:
+          type: number
+          format: double
+        bitrate:
+          type: integer
+          format: int64
+        hdrFormat:
+          type: string
+    WatchPartyState:
+      type: object
+      required:
+        - code
+        - hostProfileId
+        - mediaItemId
+        - isPlaying
+        - positionSeconds
+        - playbackRate
+        - updatedAt
+        - participants
+      properties:
+        code:
+          type: string
+        hostProfileId:
+          $ref: '#/components/schemas/Uuid'
+        mediaItemId:
+          $ref: '#/components/schemas/Uuid'
+        episodeId:
+          $ref: '#/components/schemas/Uuid'
+        isPlaying:
+          type: boolean
+        positionSeconds:
+          type: number
+          format: double
+        playbackRate:
+          type: number
+          format: double
+        updatedAt:
+          type: string
+          format: date-time
+        participants:
+          type: array
+          items:
+            type: string
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: Bearer
+servers:
+  - url: /api/v1
+    description: AETHER API v1
+    variables: {}

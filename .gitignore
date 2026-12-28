@@ -1,0 +1,21 @@
+# Binaries & runtime data
+bin/
+data/
+*.log
+.env
+.env.*
+
+# Dependencies & build outputs
+node_modules/
+web/dist/*
+!web/dist/.gitkeep
+
+# Playwright & test artifacts
+web/test-results/
+web/playwright-report/
+web/blob-report/
+
+# Nix & direnv
+.direnv/
+result
+result-*

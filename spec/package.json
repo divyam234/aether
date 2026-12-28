@@ -1,0 +1,16 @@
+{
+  "name": "aether-spec",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "format": "tsp format \"**/*.tsp\"",
+    "lint": "tsp compile main.tsp --warn-as-error --no-emit",
+    "generate:openapi": "tsp compile main.tsp"
+  },
+  "devDependencies": {
+    "@typespec/compiler": "1.18.0",
+    "@typespec/http": "1.18.0",
+    "@typespec/openapi": "1.18.0",
+    "@typespec/openapi3": "1.18.0"
+  }
+}

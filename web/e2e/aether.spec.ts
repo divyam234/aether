@@ -1,0 +1,149 @@
+import { expect, test } from "@playwright/test";
+
+const TEST_USER = `e2e_${Date.now()}`;
+const TEST_EMAIL = `${TEST_USER}@local.aether`;
+const TEST_PASS = "AetherE2EPass!2026";
+
+test.describe.serial("AETHER Silky Rail AMOLED E2E", () => {
+  test("full end-to-end flow: auth, silky rail animations, ⌘K, all screens, live CRUD", async ({
+    page,
+  }) => {
+    const pageErrors: string[] = [];
+    page.on("pageerror", (err) => pageErrors.push(err.message));
+
+    await page.goto("/");
+
+    // 1. Register first account on AuthPage
+    await page.getByTestId("auth-tab-register").click();
+    await page.getByTestId("auth-username").fill(TEST_USER);
+    await page.getByTestId("auth-email").fill(TEST_EMAIL);
+    await page.getByTestId("auth-password").fill(TEST_PASS);
+    await page.getByTestId("auth-submit").click();
+
+    // Verify Silky Rail renders after authentication
+    const rail = page.getByTestId("silky-rail");
+    await expect(rail).toBeVisible({ timeout: 15_000 });
+
+    // 2. Verify floating Silky Rail collapsed width (68px) -> hover expanded width (232px) & Pin toggle
+    const collapsedBox = await rail.boundingBox();
+    expect(collapsedBox).not.toBeNull();
+    expect(Math.round(collapsedBox!.width)).toBeLessThanOrEqual(74);
+
+    await rail.hover();
+    await page.waitForTimeout(400);
+    const hoveredBox = await rail.boundingBox();
+    expect(hoveredBox).not.toBeNull();
+    expect(Math.round(hoveredBox!.width)).toBeGreaterThanOrEqual(220);
+
+    // Pin rail expanded
+    await page.getByTestId("rail-pin-btn").click();
+    await expect(rail).toHaveAttribute("data-pinned", "true");
+    await page.mouse.move(600, 300);
+    await page.waitForTimeout(350);
+    const pinnedBox = await rail.boundingBox();
+    expect(Math.round(pinnedBox!.width)).toBeGreaterThanOrEqual(220);
+
+    // 3. Verify ⌘K Command Palette opens & closes
+    await page.getByTestId("rail-search-btn").click();
+    await expect(
+      page.getByPlaceholder(/search movies, series, anime/i),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    // 4. Navigate across core screens & verify clean rendering
+    const routes = [
+      { label: "Discover", heading: "Discover" },
+      { label: "Movies", heading: "Movies" },
+      { label: "TV & Anime", heading: "TV & Anime" },
+      { label: "Library", heading: "Library" },
+      { label: "Continue", heading: "Continue Watching" },
+      { label: "Watchlist", heading: "Watchlist & Collections" },
+      { label: "Sources & Add-ons", heading: "Sources & Add-ons" },
+      { label: "Server Dashboard", heading: "Server Dashboard" },
+      { label: "Library Mgmt", heading: "Library Management" },
+      { label: "Settings", heading: "Settings" },
+    ];
+
+    for (const r of routes) {
+      await rail.getByRole("button", { name: r.label, exact: true }).click();
+      await expect(
+        page.getByRole("heading", { name: r.heading }),
+      ).toBeVisible();
+    }
+
+    // 5. Live Accent Switch on Settings
+    await page.getByTestId("accent-preset-ice-cyan").click();
+    const cssAccent = await page.evaluate(() =>
+      getComputedStyle(document.documentElement)
+        .getPropertyValue("--aether-accent")
+        .trim(),
+    );
+    expect(cssAccent.toUpperCase()).toBe("#38BDF8");
+
+    // 6. Live Library Creation on Library Management
+    await rail
+      .getByRole("button", { name: "Library Mgmt", exact: true })
+      .click();
+    await page.getByTestId("add-library-btn").click();
+    await page.getByTestId("library-name-input").fill("E2E Movies");
+    await page
+      .getByTestId("library-paths-input")
+      .fill("/tmp/aether-e2e-movies");
+    await page.getByTestId("library-save-btn").click();
+    await expect(page.getByText("E2E Movies", { exact: true })).toBeVisible();
+
+    // 6b. Live Library Edit (PATCH /libraries/{libraryId})
+    await page.getByRole("button", { name: "Edit" }).first().click();
+    await page.getByTestId("library-name-input").fill("E2E Cinema");
+    await page.getByTestId("library-save-btn").click();
+    await expect(page.getByText("E2E Cinema", { exact: true })).toBeVisible();
+
+    // 7. Live Collection Creation on Watchlist
+    await rail.getByRole("button", { name: "Watchlist", exact: true }).click();
+    await page.getByTestId("new-collection-btn").click();
+    await page.getByTestId("collection-name-input").fill("E2E Sci-Fi");
+    await page.getByTestId("collection-save-btn").click();
+    await expect(page.getByText("E2E Sci-Fi").first()).toBeVisible();
+
+    // 8. Live Profile Creation on Profiles
+    await page.goto("/profiles");
+    await expect(page.getByRole("heading", { name: "Profiles" })).toBeVisible();
+    await page.getByTestId("new-profile-btn").click();
+    await page.getByTestId("profile-name-input").fill("Living Room");
+    await page.getByTestId("profile-save-btn").click();
+    await expect(page.getByText("Living Room")).toBeVisible();
+
+    // 9. Zero runtime page errors
+    expect(pageErrors).toEqual([]);
+  });
+
+  test("mobile viewport: floating AMOLED bottom capsule dock and More drawer", async ({
+    page,
+  }) => {
+    const pageErrors: string[] = [];
+    page.on("pageerror", (err) => pageErrors.push(err.message));
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/");
+
+    // Sign in with the account registered in the desktop test
+    await page.getByTestId("auth-username").fill(TEST_USER);
+    await page.getByTestId("auth-password").fill(TEST_PASS);
+    await page.getByTestId("auth-submit").click();
+
+    const dock = page.getByTestId("mobile-capsule-dock");
+    await expect(dock).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("silky-rail")).toBeHidden();
+
+    // Navigate via Bottom Capsule Dock
+    await dock.getByRole("button", { name: "Library" }).click();
+    await expect(page.getByRole("heading", { name: "Library" })).toBeVisible();
+
+    // Open More drawer and navigate to Settings
+    await dock.getByRole("button", { name: "More screens" }).click();
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+
+    expect(pageErrors).toEqual([]);
+  });
+});

@@ -1,0 +1,236 @@
+using TypeSpec.Http;
+using TypeSpec.OpenAPI;
+
+namespace Aether;
+
+@tag("Discovery")
+@useAuth(BearerAuth)
+interface DiscoveryRoutes {
+  @get
+  @route("/home")
+  @operationId("getHomeHub")
+  home(): JsonResponse<200, HomeHubResponse> | UnauthorizedError | InternalError;
+
+  @get
+  @route("/genres")
+  @operationId("listGenres")
+  genres(): JsonResponse<200, GenreListResponse> | UnauthorizedError | InternalError;
+
+  @get
+  @route("/people/{personId}")
+  @operationId("getPersonDetail")
+  person(@path personId: Uuid):
+    | JsonResponse<200, PersonDetailResponse>
+    | UnauthorizedError
+    | NotFoundError
+    | InternalError;
+}
+
+@tag("Profiles")
+@route("/profiles")
+@useAuth(BearerAuth)
+interface ProfileManageRoutes {
+  @patch(#{ implicitOptionality: false })
+  @route("/{profileId}")
+  @operationId("updateProfile")
+  update(
+    @path profileId: Uuid,
+    @body body: UpdateProfileRequest,
+  ):
+    | JsonResponse<200, Profile>
+    | BadRequestError
+    | UnauthorizedError
+    | NotFoundError
+    | InternalError;
+}
+
+@tag("Media")
+@route("/media")
+@useAuth(BearerAuth)
+interface MediaManageRoutes {
+  @patch(#{ implicitOptionality: false })
+  @route("/{mediaId}")
+  @operationId("updateMediaMetadata")
+  update(
+    @path mediaId: Uuid,
+    @body body: UpdateMediaRequest,
+  ):
+    | JsonResponse<200, MediaItem>
+    | BadRequestError
+    | UnauthorizedError
+    | ForbiddenError
+    | NotFoundError
+    | InternalError;
+
+  @post
+  @route("/{mediaId}/identify")
+  @operationId("identifyMedia")
+  identify(
+    @path mediaId: Uuid,
+    @body body: IdentifyMediaRequest,
+  ):
+    | JsonResponse<202, ScanTriggerResponse>
+    | BadRequestError
+    | UnauthorizedError
+    | ForbiddenError
+    | NotFoundError
+    | InternalError;
+
+  @post
+  @route("/{mediaId}/refresh")
+  @operationId("refreshMedia")
+  refresh(@path mediaId: Uuid):
+    | JsonResponse<202, ScanTriggerResponse>
+    | UnauthorizedError
+    | ForbiddenError
+    | NotFoundError
+    | InternalError;
+
+  @get
+  @route("/{mediaId}/similar")
+  @operationId("getSimilarMedia")
+  similar(
+    @path mediaId: Uuid,
+    @query @minValue(1) @maxValue(50) limit?: int32 = 12,
+  ):
+    | JsonResponse<200, MediaListResponse>
+    | UnauthorizedError
+    | NotFoundError
+    | InternalError;
+
+  @get
+  @route("/{mediaId}/segments")
+  @operationId("listMediaSegments")
+  listSegments(
+    @path mediaId: Uuid,
+    @query episodeId?: Uuid,
+  ):
+    | JsonResponse<200, SegmentListResponse>
+    | UnauthorizedError
+    | NotFoundError
+    | InternalError;
+
+  @put
+  @route("/{mediaId}/segments")
+  @operationId("replaceMediaSegments")
+  replaceSegments(
+    @path mediaId: Uuid,
+    @body body: UpsertSegmentsRequest,
+  ):
+    | JsonResponse<200, SegmentListResponse>
+    | BadRequestError
+    | UnauthorizedError
+    | ForbiddenError
+    | NotFoundError
+    | InternalError;
+
+  @post
+  @route("/{mediaId}/playback-info")
+  @operationId("getPlaybackInfo")
+  playbackInfo(
+    @path mediaId: Uuid,
+    @body body: PlaybackDecisionRequest,
+  ):
+    | JsonResponse<200, PlaybackDecisionResponse>
+    | UnauthorizedError
+    | NotFoundError
+    | InternalError;
+}
+
+@tag("Playback")
+@route("/playback")
+@useAuth(BearerAuth)
+interface PlaybackExtendedRoutes {
+  @get
+  @route("/next-up")
+  @operationId("getNextUp")
+  nextUp(
+    @query @minValue(1) @maxValue(50) limit?: int32 = 20,
+  ): JsonResponse<200, NextUpResponse> | UnauthorizedError | InternalError;
+
+  @post
+  @route("/played")
+  @operationId("markPlayed")
+  markPlayed(@body body: MarkPlayedRequest):
+    | EmptyResponse<204>
+    | BadRequestError
+    | UnauthorizedError
+    | NotFoundError
+    | InternalError;
+}
+
+@tag("WatchParty")
+@route("/watch-party")
+@useAuth(BearerAuth)
+interface WatchPartyRoutes {
+  @post
+  @operationId("createWatchParty")
+  create(@body body: CreateWatchPartyRequest):
+    | JsonResponse<201, WatchPartyState>
+    | BadRequestError
+    | UnauthorizedError
+    | NotFoundError
+    | InternalError;
+
+  @get
+  @route("/{code}")
+  @operationId("getWatchParty")
+  get(@path code: string):
+    | JsonResponse<200, WatchPartyState>
+    | UnauthorizedError
+    | NotFoundError
+    | InternalError;
+
+  @post
+  @route("/{code}/join")
+  @operationId("joinWatchParty")
+  join(@path code: string):
+    | JsonResponse<200, WatchPartyState>
+    | UnauthorizedError
+    | NotFoundError
+    | InternalError;
+
+  @post
+  @route("/{code}/state")
+  @operationId("updateWatchPartyState")
+  updateState(
+    @path code: string,
+    @body body: UpdateWatchPartyStateRequest,
+  ):
+    | JsonResponse<200, WatchPartyState>
+    | UnauthorizedError
+    | ForbiddenError
+    | NotFoundError
+    | InternalError;
+
+  @delete
+  @route("/{code}/leave")
+  @operationId("leaveWatchParty")
+  leave(@path code: string):
+    | EmptyResponse<204>
+    | UnauthorizedError
+    | NotFoundError
+    | InternalError;
+}
+
+@tag("Server")
+@route("/server")
+@useAuth(BearerAuth)
+interface ServerAdminRoutes {
+  @get
+  @route("/jobs")
+  @operationId("listServerJobs")
+  jobs(
+    @query @minValue(1) @maxValue(100) limit?: int32 = 30,
+  ): JsonResponse<200, ServerJobListResponse> | UnauthorizedError | ForbiddenError | InternalError;
+
+  @post
+  @route("/streams/{streamId}/stop")
+  @operationId("stopActiveStream")
+  stopStream(@path streamId: string):
+    | EmptyResponse<204>
+    | UnauthorizedError
+    | ForbiddenError
+    | NotFoundError
+    | InternalError;
+}
