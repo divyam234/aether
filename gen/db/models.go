@@ -97,19 +97,21 @@ type CollectionItem struct {
 }
 
 type DebridAccount struct {
-	ID              uuid.UUID          `json:"id"`
-	Provider        string             `json:"provider"`
-	Label           string             `json:"label"`
-	ApiKeyEncrypted []byte             `json:"api_key_encrypted"`
-	KeyPreview      string             `json:"key_preview"`
-	Priority        int32              `json:"priority"`
-	Enabled         bool               `json:"enabled"`
-	AccountStatus   pgtype.Text        `json:"account_status"`
-	AccountUsername pgtype.Text        `json:"account_username"`
-	ExpiresAt       pgtype.Timestamptz `json:"expires_at"`
-	LastCheckedAt   pgtype.Timestamptz `json:"last_checked_at"`
-	CreatedAt       pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
+	ID                uuid.UUID          `json:"id"`
+	Provider          string             `json:"provider"`
+	Label             string             `json:"label"`
+	ApiKeyEncrypted   []byte             `json:"api_key_encrypted"`
+	KeyPreview        string             `json:"key_preview"`
+	ProxyUrlEncrypted []byte             `json:"proxy_url_encrypted"`
+	ProxyPreview      string             `json:"proxy_preview"`
+	Priority          int32              `json:"priority"`
+	Enabled           bool               `json:"enabled"`
+	AccountStatus     pgtype.Text        `json:"account_status"`
+	AccountUsername   pgtype.Text        `json:"account_username"`
+	ExpiresAt         pgtype.Timestamptz `json:"expires_at"`
+	LastCheckedAt     pgtype.Timestamptz `json:"last_checked_at"`
+	CreatedAt         pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt         pgtype.Timestamptz `json:"updated_at"`
 }
 
 type DeviceCode struct {

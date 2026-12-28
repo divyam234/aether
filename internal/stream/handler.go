@@ -42,7 +42,7 @@ func NewHandler(queries *gendb.Queries, cache *media.Cache, hub *telemetry.Hub, 
 		cache:       cache,
 		hub:         hub,
 		authSvc:     authSvc,
-		proxyClient: &http.Client{},
+		proxyClient: &http.Client{Transport: debrid.NewProxyAwareTransport()},
 	}
 }
 

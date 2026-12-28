@@ -93,6 +93,7 @@ type Querier interface {
 	ListMediaItems(ctx context.Context, arg ListMediaItemsParams) ([]MediaItem, error)
 	ListMediaItemsByPerson(ctx context.Context, arg ListMediaItemsByPersonParams) ([]MediaItem, error)
 	ListMediaSegments(ctx context.Context, arg ListMediaSegmentsParams) ([]MediaSegment, error)
+	ListPlaybackProgressByMediaItem(ctx context.Context, arg ListPlaybackProgressByMediaItemParams) ([]PlaybackProgress, error)
 	ListProfileTasteSignals(ctx context.Context, arg ListProfileTasteSignalsParams) ([]ListProfileTasteSignalsRow, error)
 	ListProfilesByUser(ctx context.Context, userID uuid.UUID) ([]Profile, error)
 	ListRecentlyAddedMedia(ctx context.Context, arg ListRecentlyAddedMediaParams) ([]MediaItem, error)

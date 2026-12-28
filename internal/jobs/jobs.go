@@ -893,6 +893,7 @@ func (m *Manager) workMatchMetadata(ctx context.Context, job *river.Job[MatchMet
 		person, pErr := m.q.UpsertPerson(ctx, gendb.UpsertPersonParams{
 			ID:          personID,
 			Name:        c.Name,
+			ProfileKey:  pgtype.Text{String: c.ProfileURL, Valid: c.ProfileURL != ""},
 			ExternalIds: []byte(`{}`),
 		})
 		if pErr != nil {

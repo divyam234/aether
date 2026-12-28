@@ -49,6 +49,7 @@ type ResolvedFile struct {
 	Filename string
 	Size     int64
 	Provider string
+	ProxyURL string
 }
 
 type CandidateFile struct {

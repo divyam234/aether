@@ -98,6 +98,7 @@ type ResolvedCredit struct {
 	Name          string
 	Role          string
 	CharacterName string
+	ProfileURL    string
 	Order         int32
 }
 

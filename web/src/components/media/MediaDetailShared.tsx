@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  ArrowUpRightFromSquare,
   ThumbsDown,
   ThumbsDownFill,
   ThumbsUp,
@@ -14,15 +15,257 @@ import {
   type MediaFeedbackKind,
   type MediaItem,
 } from "@/api/client";
+import type { components } from "@/api/schema";
+
+type MediaCredit = components["schemas"]["MediaCredit"];
+type MediaVideo = components["schemas"]["MediaVideo"];
+import { cn } from "@/lib/cn";
 import { useOpenMedia } from "@/hooks/useOpenMedia";
 import { PosterCard } from "@/components/media/PosterCard";
 import {
+  Badge,
+  BaseButton,
   Button,
   Dialog,
+  FilterPill,
   FormField,
   Input,
   Textarea,
 } from "@/components/ui/primitives";
+
+export function formatVoteCount(count?: number): string {
+  if (!count || count <= 0) return "";
+  if (count >= 1000) return `${(count / 1000).toFixed(1).replace(/\.0$/, "")}k`;
+  return String(count);
+}
+
+const langDisplayNames = (() => {
+  try {
+    return new Intl.DisplayNames(["en"], {
+      type: "language",
+      fallback: "none",
+    });
+  } catch {
+    return null;
+  }
+})();
+
+export function formatLanguageName(code?: string): string | undefined {
+  const clean = code?.trim().toLowerCase();
+  if (!clean || clean === "und") return undefined;
+  try {
+    return langDisplayNames?.of(clean) ?? clean.toUpperCase();
+  } catch {
+    return clean.toUpperCase();
+  }
+}
+
+export function StatusBadge({ status }: { status?: string }) {
+  const clean = status?.trim();
+  if (!clean) return null;
+  const lower = clean.toLowerCase();
+  const tone =
+    lower === "returning series" || lower === "in production"
+      ? ("info" as const)
+      : lower === "planned" || lower === "post production"
+        ? ("warning" as const)
+        : lower === "canceled" || lower === "cancelled"
+          ? ("danger" as const)
+          : ("neutral" as const);
+  return (
+    <Badge tone={tone} shape="tag" mono>
+      {clean}
+    </Badge>
+  );
+}
+
+export function HeroTitleLogo({
+  title,
+  logoUrl,
+}: {
+  title: string;
+  logoUrl?: string;
+}) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const showLogo = Boolean(logoUrl) && failedSrc !== logoUrl;
+
+  if (showLogo && logoUrl) {
+    return (
+      <div className="py-1">
+        <h1 className="sr-only">{title}</h1>
+        <img
+          src={logoUrl}
+          alt={title}
+          onError={() => setFailedSrc(logoUrl)}
+          className="max-h-20 sm:max-h-28 max-w-[min(100%,420px)] w-auto object-contain object-left select-none"
+        />
+      </div>
+    );
+  }
+  return (
+    <h1 className="text-3xl sm:text-5xl font-bold tracking-tight">{title}</h1>
+  );
+}
+
+export function TrailerDialog({
+  title,
+  videos,
+  onClose,
+}: {
+  title: string;
+  videos: MediaVideo[];
+  onClose: () => void;
+}) {
+  const [activeKey, setActiveKey] = useState(() => videos[0]?.key ?? "");
+  const active = videos.find((v) => v.key === activeKey) ?? videos[0];
+
+  if (!active) return null;
+
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      title={`${title} · ${active.type || "Trailer"}`}
+      description={active.name}
+      maxWidth="max-w-4xl"
+    >
+      <div className="space-y-3">
+        <div className="aspect-video w-full rounded-2xl overflow-hidden bg-canvas border border-line">
+          <iframe
+            key={active.key}
+            title={active.name}
+            src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(active.key)}?autoplay=1&rel=0`}
+            allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+            allowFullScreen
+            className="w-full h-full border-0"
+          />
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {videos.length > 1 ? (
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full">
+              {videos.map((v) => (
+                <FilterPill
+                  key={v.key}
+                  active={v.key === active.key}
+                  onClick={() => setActiveKey(v.key)}
+                  className="px-3 shrink-0"
+                >
+                  {v.name}
+                  <span className="font-mono text-[10px] opacity-60 ml-1.5">
+                    {v.type}
+                  </span>
+                </FilterPill>
+              ))}
+            </div>
+          ) : (
+            <span className="font-mono text-[10px] text-ink-subtle">
+              {active.official ? "Official YouTube video" : "YouTube video"}
+            </span>
+          )}
+          <Button
+            variant="ghost"
+            size="xs"
+            onClick={() =>
+              window.open(
+                `https://www.youtube.com/watch?v=${encodeURIComponent(active.key)}`,
+                "_blank",
+                "noopener,noreferrer",
+              )
+            }
+          >
+            <ArrowUpRightFromSquare className="w-3.5 h-3.5" /> Open on YouTube
+          </Button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
+function nameInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+export function CastPortrait({
+  src,
+  name,
+  className,
+  textClassName = "text-sm",
+}: {
+  src?: string;
+  name: string;
+  className?: string;
+  textClassName?: string;
+}) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const showImage = Boolean(src) && failedSrc !== src;
+
+  if (showImage && src) {
+    return (
+      <img
+        src={src}
+        alt={name}
+        loading="lazy"
+        decoding="async"
+        onError={() => setFailedSrc(src)}
+        className={cn("w-full h-full object-cover object-top", className)}
+      />
+    );
+  }
+  return (
+    <div
+      aria-hidden="true"
+      className={cn(
+        "w-full h-full bg-surface-elevated text-ink-muted flex items-center justify-center font-semibold select-none",
+        textClassName,
+      )}
+    >
+      {nameInitials(name)}
+    </div>
+  );
+}
+
+export function CastCrewGrid({
+  credits,
+  onSelectPerson,
+}: {
+  credits: MediaCredit[];
+  onSelectPerson: (personId: string) => void;
+}) {
+  return (
+    <div className="flex flex-wrap items-start gap-2 sm:gap-3">
+      {credits.slice(0, 12).map((c) => (
+        <BaseButton
+          key={`${c.person.id}-${c.order}`}
+          type="button"
+          onClick={() => onSelectPerson(c.person.id)}
+          className="group w-24 sm:w-28 flex flex-col items-center text-center gap-1.5 p-2 rounded-2xl hover:bg-surface-hover transition-[background-color,transform] duration-150 ease-[var(--ease-silky)] aether-press-subtle cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+        >
+          <div className="w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-full overflow-hidden bg-surface-elevated border border-line-subtle shrink-0">
+            <CastPortrait
+              src={c.person.profileUrl}
+              name={c.person.name}
+              className="aether-media-zoom"
+              textClassName="text-sm"
+            />
+          </div>
+          <div className="w-full min-w-0 space-y-0.5">
+            <div className="text-xs font-semibold truncate w-full text-ink">
+              {c.person.name}
+            </div>
+            <div className="text-[11px] text-ink-subtle truncate w-full capitalize">
+              {c.characterName || c.role}
+            </div>
+          </div>
+        </BaseButton>
+      ))}
+    </div>
+  );
+}
 
 export function formatBytes(bytes?: number): string {
   if (!bytes || bytes <= 0) return "—";
@@ -317,8 +560,26 @@ export function PersonFilmographyDialog({
         if (!open) onClose();
       }}
       title={personDetail?.person.name ?? "Cast & Crew"}
-      description={personDetail?.person.bio ?? "Filmography in your library"}
+      description={
+        personDetail?.person.profileUrl
+          ? undefined
+          : (personDetail?.person.bio ?? "Filmography in your library")
+      }
     >
+      {personDetail?.person.profileUrl && (
+        <div className="flex items-center gap-3 pb-1">
+          <div className="w-12 h-12 rounded-full overflow-hidden border border-line-subtle shrink-0">
+            <CastPortrait
+              src={personDetail.person.profileUrl}
+              name={personDetail.person.name}
+              textClassName="text-xs"
+            />
+          </div>
+          <p className="text-xs text-ink-muted line-clamp-2">
+            {personDetail.person.bio ?? "Filmography in your library"}
+          </p>
+        </div>
+      )}
       {isLoading ? (
         <div className="min-h-[260px] grid grid-cols-2 sm:grid-cols-3 gap-3 pt-1">
           {(["p-sk-1", "p-sk-2", "p-sk-3"] as const).map((key) => (

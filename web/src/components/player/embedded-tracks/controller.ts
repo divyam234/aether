@@ -12,7 +12,13 @@ import {
   mp4SubtitleFormat,
   type Mp4Track,
 } from "./mp4";
-import type { AudioMode, AudioTrackInfo, RemuxSession } from "./remux-session";
+import type {
+  AudioMode,
+  AudioTrackInfo,
+  RemuxSession,
+  TranscodeCodec,
+} from "./remux-session";
+export type { TranscodeCodec };
 import { blockToCue, mergeOverlapping, subtitleFormat } from "./subtitle-text";
 import type { TextCue } from "./subtitle-text";
 
@@ -22,6 +28,7 @@ export interface AudioChoice {
   detail: string;
   language?: string;
   mode: AudioMode;
+  transcodeCodec?: TranscodeCodec;
 }
 
 export interface SubtitleChoice {
@@ -36,6 +43,7 @@ export interface TracksSnapshot {
   audio: AudioChoice[];
   activeAudio?: number;
   audioBusy: boolean;
+  audioWarning?: string;
   subtitles: SubtitleChoice[];
   cues: TextCue[];
   activeSubtitle?: number;
@@ -78,17 +86,7 @@ const NATIVE_AUDIO = new Set([
 ]);
 
 function playsNatively(codecId: string): boolean {
-  if (NATIVE_AUDIO.has(codecId) || codecId.startsWith("A_PCM/")) return true;
-  const dolby = codecId.startsWith("A_EAC3")
-    ? "ec-3"
-    : codecId.startsWith("A_AC3")
-      ? "ac-3"
-      : "";
-  return (
-    !!dolby &&
-    typeof MediaSource !== "undefined" &&
-    MediaSource.isTypeSupported(`audio/mp4; codecs="${dolby}"`)
-  );
+  return NATIVE_AUDIO.has(codecId) || codecId.startsWith("A_PCM/");
 }
 
 interface TrackCues {
@@ -292,7 +290,17 @@ export class EmbeddedTracks {
       const playable = session.audioTracks.filter(
         (track) => track.mode !== "unsupported",
       );
+      const choices = session.audioTracks.map((track, index) =>
+        this.audioChoice(track, index),
+      );
       if (playable.length === 0) {
+        const codecs = Array.from(
+          new Set(
+            session.audioTracks.map((track) => track.codec.toUpperCase()),
+          ),
+        ).join(", ");
+        const audioWarning = `Audio codec (${codecs || "unknown"}) isn't supported in browsers — switch to an AC-3, E-AC-3, DTS, or AAC stream`;
+        this.update({ audio: choices, audioWarning });
         session.dispose();
         return undefined;
       }
@@ -302,16 +310,22 @@ export class EmbeddedTracks {
         this.fallBack();
       });
       session.onAudioChange((id) => this.update({ activeAudio: id }));
-      const choices = session.audioTracks.map((track, index) =>
-        this.audioChoice(track, index),
-      );
-      this.update({ audio: choices, activeAudio: session.activeAudio });
+      this.update({
+        audio: choices,
+        activeAudio: session.activeAudio,
+        audioWarning: undefined,
+      });
       return { src: session.objectUrl, type: "video/mp4" };
     } catch (error) {
       console.warn(
         "[aether-player] browser audio track selection unavailable:",
         error,
       );
+      const audioWarning =
+        error instanceof Error && error.message
+          ? error.message
+          : "Browser audio remux unavailable";
+      this.update({ audioWarning });
       return undefined;
     }
   }
@@ -324,6 +338,7 @@ export class EmbeddedTracks {
       detail: audioDetail(track.codec, track.channels),
       language: languageKey(track.language),
       mode: track.mode,
+      transcodeCodec: track.transcodeCodec,
     };
   }
 

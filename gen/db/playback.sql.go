@@ -84,6 +84,48 @@ func (q *Queries) ListContinueWatching(ctx context.Context, arg ListContinueWatc
 	return items, nil
 }
 
+const listPlaybackProgressByMediaItem = `-- name: ListPlaybackProgressByMediaItem :many
+SELECT id, profile_id, media_item_id, episode_id, position_seconds, duration_seconds, completed, updated_at, play_count, last_played_at FROM /* TEMPLATE: schema */playback_progress
+WHERE profile_id = $1 AND media_item_id = $2
+ORDER BY updated_at DESC
+`
+
+type ListPlaybackProgressByMediaItemParams struct {
+	ProfileID   uuid.UUID `json:"profile_id"`
+	MediaItemID uuid.UUID `json:"media_item_id"`
+}
+
+func (q *Queries) ListPlaybackProgressByMediaItem(ctx context.Context, arg ListPlaybackProgressByMediaItemParams) ([]PlaybackProgress, error) {
+	rows, err := q.db.Query(ctx, listPlaybackProgressByMediaItem, arg.ProfileID, arg.MediaItemID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PlaybackProgress{}
+	for rows.Next() {
+		var i PlaybackProgress
+		if err := rows.Scan(
+			&i.ID,
+			&i.ProfileID,
+			&i.MediaItemID,
+			&i.EpisodeID,
+			&i.PositionSeconds,
+			&i.DurationSeconds,
+			&i.Completed,
+			&i.UpdatedAt,
+			&i.PlayCount,
+			&i.LastPlayedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const upsertEpisodePlaybackProgress = `-- name: UpsertEpisodePlaybackProgress :one
 INSERT INTO /* TEMPLATE: schema */playback_progress (id, profile_id, media_item_id, episode_id, position_seconds, duration_seconds, completed, updated_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, NOW())

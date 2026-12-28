@@ -14,21 +14,23 @@ import (
 
 const createDebridAccount = `-- name: CreateDebridAccount :one
 INSERT INTO /* TEMPLATE: schema */debrid_accounts (
-    id, provider, label, api_key_encrypted, key_preview, priority, enabled
+    id, provider, label, api_key_encrypted, key_preview, proxy_url_encrypted, proxy_preview, priority, enabled
 ) VALUES (
-    $1, $2, $3, $4, $5, $6, $7
+    $1, $2, $3, $4, $5, $6, $7, $8, $9
 )
-RETURNING id, provider, label, api_key_encrypted, key_preview, priority, enabled, account_status, account_username, expires_at, last_checked_at, created_at, updated_at
+RETURNING id, provider, label, api_key_encrypted, key_preview, proxy_url_encrypted, proxy_preview, priority, enabled, account_status, account_username, expires_at, last_checked_at, created_at, updated_at
 `
 
 type CreateDebridAccountParams struct {
-	ID              uuid.UUID `json:"id"`
-	Provider        string    `json:"provider"`
-	Label           string    `json:"label"`
-	ApiKeyEncrypted []byte    `json:"api_key_encrypted"`
-	KeyPreview      string    `json:"key_preview"`
-	Priority        int32     `json:"priority"`
-	Enabled         bool      `json:"enabled"`
+	ID                uuid.UUID `json:"id"`
+	Provider          string    `json:"provider"`
+	Label             string    `json:"label"`
+	ApiKeyEncrypted   []byte    `json:"api_key_encrypted"`
+	KeyPreview        string    `json:"key_preview"`
+	ProxyUrlEncrypted []byte    `json:"proxy_url_encrypted"`
+	ProxyPreview      string    `json:"proxy_preview"`
+	Priority          int32     `json:"priority"`
+	Enabled           bool      `json:"enabled"`
 }
 
 func (q *Queries) CreateDebridAccount(ctx context.Context, arg CreateDebridAccountParams) (DebridAccount, error) {
@@ -38,6 +40,8 @@ func (q *Queries) CreateDebridAccount(ctx context.Context, arg CreateDebridAccou
 		arg.Label,
 		arg.ApiKeyEncrypted,
 		arg.KeyPreview,
+		arg.ProxyUrlEncrypted,
+		arg.ProxyPreview,
 		arg.Priority,
 		arg.Enabled,
 	)
@@ -48,6 +52,8 @@ func (q *Queries) CreateDebridAccount(ctx context.Context, arg CreateDebridAccou
 		&i.Label,
 		&i.ApiKeyEncrypted,
 		&i.KeyPreview,
+		&i.ProxyUrlEncrypted,
+		&i.ProxyPreview,
 		&i.Priority,
 		&i.Enabled,
 		&i.AccountStatus,
@@ -73,7 +79,7 @@ func (q *Queries) DeleteDebridAccount(ctx context.Context, id uuid.UUID) (int64,
 }
 
 const getDebridAccount = `-- name: GetDebridAccount :one
-SELECT id, provider, label, api_key_encrypted, key_preview, priority, enabled, account_status, account_username, expires_at, last_checked_at, created_at, updated_at FROM /* TEMPLATE: schema */debrid_accounts WHERE id = $1
+SELECT id, provider, label, api_key_encrypted, key_preview, proxy_url_encrypted, proxy_preview, priority, enabled, account_status, account_username, expires_at, last_checked_at, created_at, updated_at FROM /* TEMPLATE: schema */debrid_accounts WHERE id = $1
 `
 
 func (q *Queries) GetDebridAccount(ctx context.Context, id uuid.UUID) (DebridAccount, error) {
@@ -85,6 +91,8 @@ func (q *Queries) GetDebridAccount(ctx context.Context, id uuid.UUID) (DebridAcc
 		&i.Label,
 		&i.ApiKeyEncrypted,
 		&i.KeyPreview,
+		&i.ProxyUrlEncrypted,
+		&i.ProxyPreview,
 		&i.Priority,
 		&i.Enabled,
 		&i.AccountStatus,
@@ -98,7 +106,7 @@ func (q *Queries) GetDebridAccount(ctx context.Context, id uuid.UUID) (DebridAcc
 }
 
 const listDebridAccounts = `-- name: ListDebridAccounts :many
-SELECT id, provider, label, api_key_encrypted, key_preview, priority, enabled, account_status, account_username, expires_at, last_checked_at, created_at, updated_at FROM /* TEMPLATE: schema */debrid_accounts ORDER BY priority ASC, created_at ASC
+SELECT id, provider, label, api_key_encrypted, key_preview, proxy_url_encrypted, proxy_preview, priority, enabled, account_status, account_username, expires_at, last_checked_at, created_at, updated_at FROM /* TEMPLATE: schema */debrid_accounts ORDER BY priority ASC, created_at ASC
 `
 
 func (q *Queries) ListDebridAccounts(ctx context.Context) ([]DebridAccount, error) {
@@ -116,6 +124,8 @@ func (q *Queries) ListDebridAccounts(ctx context.Context) ([]DebridAccount, erro
 			&i.Label,
 			&i.ApiKeyEncrypted,
 			&i.KeyPreview,
+			&i.ProxyUrlEncrypted,
+			&i.ProxyPreview,
 			&i.Priority,
 			&i.Enabled,
 			&i.AccountStatus,
@@ -136,7 +146,7 @@ func (q *Queries) ListDebridAccounts(ctx context.Context) ([]DebridAccount, erro
 }
 
 const listEnabledDebridAccounts = `-- name: ListEnabledDebridAccounts :many
-SELECT id, provider, label, api_key_encrypted, key_preview, priority, enabled, account_status, account_username, expires_at, last_checked_at, created_at, updated_at FROM /* TEMPLATE: schema */debrid_accounts WHERE enabled = TRUE ORDER BY priority ASC, created_at ASC
+SELECT id, provider, label, api_key_encrypted, key_preview, proxy_url_encrypted, proxy_preview, priority, enabled, account_status, account_username, expires_at, last_checked_at, created_at, updated_at FROM /* TEMPLATE: schema */debrid_accounts WHERE enabled = TRUE ORDER BY priority ASC, created_at ASC
 `
 
 func (q *Queries) ListEnabledDebridAccounts(ctx context.Context) ([]DebridAccount, error) {
@@ -154,6 +164,8 @@ func (q *Queries) ListEnabledDebridAccounts(ctx context.Context) ([]DebridAccoun
 			&i.Label,
 			&i.ApiKeyEncrypted,
 			&i.KeyPreview,
+			&i.ProxyUrlEncrypted,
+			&i.ProxyPreview,
 			&i.Priority,
 			&i.Enabled,
 			&i.AccountStatus,
@@ -178,20 +190,25 @@ UPDATE /* TEMPLATE: schema */debrid_accounts
 SET label = COALESCE($2::text, label),
     api_key_encrypted = COALESCE($3::bytea, api_key_encrypted),
     key_preview = COALESCE($4::text, key_preview),
-    priority = COALESCE($5::int, priority),
-    enabled = COALESCE($6::bool, enabled),
+    proxy_url_encrypted = CASE WHEN $5::bool THEN $6::bytea ELSE proxy_url_encrypted END,
+    proxy_preview = CASE WHEN $5::bool THEN COALESCE($7::text, '') ELSE proxy_preview END,
+    priority = COALESCE($8::int, priority),
+    enabled = COALESCE($9::bool, enabled),
     updated_at = NOW()
 WHERE id = $1
-RETURNING id, provider, label, api_key_encrypted, key_preview, priority, enabled, account_status, account_username, expires_at, last_checked_at, created_at, updated_at
+RETURNING id, provider, label, api_key_encrypted, key_preview, proxy_url_encrypted, proxy_preview, priority, enabled, account_status, account_username, expires_at, last_checked_at, created_at, updated_at
 `
 
 type UpdateDebridAccountParams struct {
-	ID              uuid.UUID   `json:"id"`
-	Label           pgtype.Text `json:"label"`
-	ApiKeyEncrypted []byte      `json:"api_key_encrypted"`
-	KeyPreview      pgtype.Text `json:"key_preview"`
-	Priority        pgtype.Int4 `json:"priority"`
-	Enabled         pgtype.Bool `json:"enabled"`
+	ID                uuid.UUID   `json:"id"`
+	Label             pgtype.Text `json:"label"`
+	ApiKeyEncrypted   []byte      `json:"api_key_encrypted"`
+	KeyPreview        pgtype.Text `json:"key_preview"`
+	SetProxy          bool        `json:"set_proxy"`
+	ProxyUrlEncrypted []byte      `json:"proxy_url_encrypted"`
+	ProxyPreview      pgtype.Text `json:"proxy_preview"`
+	Priority          pgtype.Int4 `json:"priority"`
+	Enabled           pgtype.Bool `json:"enabled"`
 }
 
 func (q *Queries) UpdateDebridAccount(ctx context.Context, arg UpdateDebridAccountParams) (DebridAccount, error) {
@@ -200,6 +217,9 @@ func (q *Queries) UpdateDebridAccount(ctx context.Context, arg UpdateDebridAccou
 		arg.Label,
 		arg.ApiKeyEncrypted,
 		arg.KeyPreview,
+		arg.SetProxy,
+		arg.ProxyUrlEncrypted,
+		arg.ProxyPreview,
 		arg.Priority,
 		arg.Enabled,
 	)
@@ -210,6 +230,8 @@ func (q *Queries) UpdateDebridAccount(ctx context.Context, arg UpdateDebridAccou
 		&i.Label,
 		&i.ApiKeyEncrypted,
 		&i.KeyPreview,
+		&i.ProxyUrlEncrypted,
+		&i.ProxyPreview,
 		&i.Priority,
 		&i.Enabled,
 		&i.AccountStatus,
@@ -230,7 +252,7 @@ SET account_status = $2::text,
     last_checked_at = NOW(),
     updated_at = NOW()
 WHERE id = $1
-RETURNING id, provider, label, api_key_encrypted, key_preview, priority, enabled, account_status, account_username, expires_at, last_checked_at, created_at, updated_at
+RETURNING id, provider, label, api_key_encrypted, key_preview, proxy_url_encrypted, proxy_preview, priority, enabled, account_status, account_username, expires_at, last_checked_at, created_at, updated_at
 `
 
 type UpdateDebridAccountStatusParams struct {
@@ -254,6 +276,8 @@ func (q *Queries) UpdateDebridAccountStatus(ctx context.Context, arg UpdateDebri
 		&i.Label,
 		&i.ApiKeyEncrypted,
 		&i.KeyPreview,
+		&i.ProxyUrlEncrypted,
+		&i.ProxyPreview,
 		&i.Priority,
 		&i.Enabled,
 		&i.AccountStatus,

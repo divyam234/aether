@@ -4616,6 +4616,12 @@ func (s *CreateDebridAccountRequest) encodeFields(e *jx.Encoder) {
 		e.Str(s.ApiKey)
 	}
 	{
+		if s.ProxyUrl.Set {
+			e.FieldStart("proxyUrl")
+			s.ProxyUrl.Encode(e)
+		}
+	}
+	{
 		if s.Priority.Set {
 			e.FieldStart("priority")
 			s.Priority.Encode(e)
@@ -4629,12 +4635,13 @@ func (s *CreateDebridAccountRequest) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfCreateDebridAccountRequest = [5]string{
+var jsonFieldsNameOfCreateDebridAccountRequest = [6]string{
 	0: "provider",
 	1: "label",
 	2: "apiKey",
-	3: "priority",
-	4: "enabled",
+	3: "proxyUrl",
+	4: "priority",
+	5: "enabled",
 }
 
 // Decode decodes CreateDebridAccountRequest from json.
@@ -4677,6 +4684,16 @@ func (s *CreateDebridAccountRequest) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"apiKey\"")
+			}
+		case "proxyUrl":
+			if err := func() error {
+				s.ProxyUrl.Reset()
+				if err := s.ProxyUrl.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"proxyUrl\"")
 			}
 		case "priority":
 			if err := func() error {
@@ -5668,6 +5685,12 @@ func (s *DebridAccount) encodeFields(e *jx.Encoder) {
 		e.Str(s.KeyPreview)
 	}
 	{
+		if s.ProxyPreview.Set {
+			e.FieldStart("proxyPreview")
+			s.ProxyPreview.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("priority")
 		e.Int32(s.Priority)
 	}
@@ -5705,18 +5728,19 @@ func (s *DebridAccount) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfDebridAccount = [11]string{
+var jsonFieldsNameOfDebridAccount = [12]string{
 	0:  "id",
 	1:  "provider",
 	2:  "label",
 	3:  "keyPreview",
-	4:  "priority",
-	5:  "enabled",
-	6:  "accountStatus",
-	7:  "accountUsername",
-	8:  "expiresAt",
-	9:  "lastCheckedAt",
-	10: "createdAt",
+	4:  "proxyPreview",
+	5:  "priority",
+	6:  "enabled",
+	7:  "accountStatus",
+	8:  "accountUsername",
+	9:  "expiresAt",
+	10: "lastCheckedAt",
+	11: "createdAt",
 }
 
 // Decode decodes DebridAccount from json.
@@ -5772,8 +5796,18 @@ func (s *DebridAccount) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"keyPreview\"")
 			}
+		case "proxyPreview":
+			if err := func() error {
+				s.ProxyPreview.Reset()
+				if err := s.ProxyPreview.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"proxyPreview\"")
+			}
 		case "priority":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				v, err := d.Int32()
 				s.Priority = int32(v)
@@ -5785,7 +5819,7 @@ func (s *DebridAccount) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"priority\"")
 			}
 		case "enabled":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				v, err := d.Bool()
 				s.Enabled = bool(v)
@@ -5837,7 +5871,7 @@ func (s *DebridAccount) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"lastCheckedAt\"")
 			}
 		case "createdAt":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.CreatedAt = v
@@ -5858,8 +5892,8 @@ func (s *DebridAccount) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
-		0b00111111,
-		0b00000100,
+		0b01101111,
+		0b00001000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -9696,9 +9730,15 @@ func (s *Episode) encodeFields(e *jx.Encoder) {
 		}
 		e.ArrEnd()
 	}
+	{
+		if s.Progress.Set {
+			e.FieldStart("progress")
+			s.Progress.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfEpisode = [11]string{
+var jsonFieldsNameOfEpisode = [12]string{
 	0:  "id",
 	1:  "seasonId",
 	2:  "mediaItemId",
@@ -9710,6 +9750,7 @@ var jsonFieldsNameOfEpisode = [11]string{
 	8:  "runtimeSeconds",
 	9:  "stillUrl",
 	10: "files",
+	11: "progress",
 }
 
 // Decode decodes Episode from json.
@@ -9844,6 +9885,16 @@ func (s *Episode) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"files\"")
+			}
+		case "progress":
+			if err := func() error {
+				s.Progress.Reset()
+				if err := s.Progress.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"progress\"")
 			}
 		default:
 			return d.Skip()
@@ -15703,15 +15754,70 @@ func (s *MediaDetail) encodeFields(e *jx.Encoder) {
 			s.Progress.Encode(e)
 		}
 	}
+	{
+		if s.LogoUrl.Set {
+			e.FieldStart("logoUrl")
+			s.LogoUrl.Encode(e)
+		}
+	}
+	{
+		if s.Status.Set {
+			e.FieldStart("status")
+			s.Status.Encode(e)
+		}
+	}
+	{
+		if s.OriginalLanguage.Set {
+			e.FieldStart("originalLanguage")
+			s.OriginalLanguage.Encode(e)
+		}
+	}
+	{
+		if s.VoteCount.Set {
+			e.FieldStart("voteCount")
+			s.VoteCount.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("networks")
+		e.ArrStart()
+		for _, elem := range s.Networks {
+			e.Str(elem)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("creators")
+		e.ArrStart()
+		for _, elem := range s.Creators {
+			e.Str(elem)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("videos")
+		e.ArrStart()
+		for _, elem := range s.Videos {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
 }
 
-var jsonFieldsNameOfMediaDetail = [6]string{
-	0: "item",
-	1: "files",
-	2: "seasons",
-	3: "credits",
-	4: "segments",
-	5: "progress",
+var jsonFieldsNameOfMediaDetail = [13]string{
+	0:  "item",
+	1:  "files",
+	2:  "seasons",
+	3:  "credits",
+	4:  "segments",
+	5:  "progress",
+	6:  "logoUrl",
+	7:  "status",
+	8:  "originalLanguage",
+	9:  "voteCount",
+	10: "networks",
+	11: "creators",
+	12: "videos",
 }
 
 // Decode decodes MediaDetail from json.
@@ -15719,7 +15825,7 @@ func (s *MediaDetail) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode MediaDetail to nil")
 	}
-	var requiredBitSet [1]uint8
+	var requiredBitSet [2]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -15815,6 +15921,104 @@ func (s *MediaDetail) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"progress\"")
 			}
+		case "logoUrl":
+			if err := func() error {
+				s.LogoUrl.Reset()
+				if err := s.LogoUrl.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"logoUrl\"")
+			}
+		case "status":
+			if err := func() error {
+				s.Status.Reset()
+				if err := s.Status.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"status\"")
+			}
+		case "originalLanguage":
+			if err := func() error {
+				s.OriginalLanguage.Reset()
+				if err := s.OriginalLanguage.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"originalLanguage\"")
+			}
+		case "voteCount":
+			if err := func() error {
+				s.VoteCount.Reset()
+				if err := s.VoteCount.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"voteCount\"")
+			}
+		case "networks":
+			requiredBitSet[1] |= 1 << 2
+			if err := func() error {
+				s.Networks = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.Networks = append(s.Networks, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"networks\"")
+			}
+		case "creators":
+			requiredBitSet[1] |= 1 << 3
+			if err := func() error {
+				s.Creators = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.Creators = append(s.Creators, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"creators\"")
+			}
+		case "videos":
+			requiredBitSet[1] |= 1 << 4
+			if err := func() error {
+				s.Videos = make([]MediaVideo, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem MediaVideo
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Videos = append(s.Videos, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"videos\"")
+			}
 		default:
 			return d.Skip()
 		}
@@ -15824,8 +16028,9 @@ func (s *MediaDetail) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
+	for i, mask := range [2]uint8{
 		0b00011111,
+		0b00011100,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -17406,6 +17611,170 @@ func (s *MediaSubtitleListResponse) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *MediaSubtitleListResponse) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *MediaVideo) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *MediaVideo) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("name")
+		e.Str(s.Name)
+	}
+	{
+		e.FieldStart("key")
+		e.Str(s.Key)
+	}
+	{
+		e.FieldStart("site")
+		e.Str(s.Site)
+	}
+	{
+		e.FieldStart("type")
+		e.Str(s.Type)
+	}
+	{
+		e.FieldStart("official")
+		e.Bool(s.Official)
+	}
+}
+
+var jsonFieldsNameOfMediaVideo = [5]string{
+	0: "name",
+	1: "key",
+	2: "site",
+	3: "type",
+	4: "official",
+}
+
+// Decode decodes MediaVideo from json.
+func (s *MediaVideo) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode MediaVideo to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "name":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Name = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"name\"")
+			}
+		case "key":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Key = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"key\"")
+			}
+		case "site":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Str()
+				s.Site = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"site\"")
+			}
+		case "type":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Str()
+				s.Type = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"type\"")
+			}
+		case "official":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				v, err := d.Bool()
+				s.Official = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"official\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode MediaVideo")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00011111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfMediaVideo) {
+					name = jsonFieldsNameOfMediaVideo[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *MediaVideo) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *MediaVideo) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -25754,6 +26123,12 @@ func (s *UpdateDebridAccountRequest) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.ProxyUrl.Set {
+			e.FieldStart("proxyUrl")
+			s.ProxyUrl.Encode(e)
+		}
+	}
+	{
 		if s.Priority.Set {
 			e.FieldStart("priority")
 			s.Priority.Encode(e)
@@ -25767,11 +26142,12 @@ func (s *UpdateDebridAccountRequest) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfUpdateDebridAccountRequest = [4]string{
+var jsonFieldsNameOfUpdateDebridAccountRequest = [5]string{
 	0: "label",
 	1: "apiKey",
-	2: "priority",
-	3: "enabled",
+	2: "proxyUrl",
+	3: "priority",
+	4: "enabled",
 }
 
 // Decode decodes UpdateDebridAccountRequest from json.
@@ -25801,6 +26177,16 @@ func (s *UpdateDebridAccountRequest) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"apiKey\"")
+			}
+		case "proxyUrl":
+			if err := func() error {
+				s.ProxyUrl.Reset()
+				if err := s.ProxyUrl.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"proxyUrl\"")
 			}
 		case "priority":
 			if err := func() error {

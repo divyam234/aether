@@ -70,6 +70,39 @@ func (m *Manager) EncryptKey(apiKey string) ([]byte, string, error) {
 	return enc, MaskKey(trimmed), nil
 }
 
+func (m *Manager) EncryptProxyURL(raw string) ([]byte, string, error) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return nil, "", nil
+	}
+	if _, err := ValidateAndParseProxyURL(trimmed); err != nil {
+		return nil, "", err
+	}
+	enc, err := m.cipher.Encrypt(trimmed)
+	if err != nil {
+		return nil, "", err
+	}
+	return enc, MaskProxyURL(trimmed), nil
+}
+
+func (m *Manager) contextWithAccountProxy(ctx context.Context, acct gendb.DebridAccount) (context.Context, string, error) {
+	if len(acct.ProxyUrlEncrypted) == 0 {
+		return ctx, "", nil
+	}
+	raw, err := m.cipher.Decrypt(acct.ProxyUrlEncrypted)
+	if err != nil {
+		return ctx, "", errors.New("proxy decrypt failed")
+	}
+	parsed, err := ValidateAndParseProxyURL(raw)
+	if err != nil {
+		return ctx, "", err
+	}
+	if parsed == nil {
+		return ctx, "", nil
+	}
+	return WithProxyURL(ctx, parsed), strings.TrimSpace(raw), nil
+}
+
 func (m *Manager) InvalidateCache() {
 	m.mu.Lock()
 	m.cache = make(map[string]resolvedCacheEntry)
@@ -96,7 +129,11 @@ func (m *Manager) TestAccount(ctx context.Context, acct gendb.DebridAccount) (*A
 	if err != nil {
 		return nil, err
 	}
-	return provider.CheckAccount(ctx, apiKey)
+	pctx, _, err := m.contextWithAccountProxy(ctx, acct)
+	if err != nil {
+		return nil, err
+	}
+	return provider.CheckAccount(pctx, apiKey)
 }
 
 // CheckCachedAny checks cache availability across enabled providers within a 1.5s budget.
@@ -125,10 +162,14 @@ func (m *Manager) CheckCachedAny(ctx context.Context, infoHashes []string) map[s
 		if err != nil {
 			continue
 		}
+		pctx, _, err := m.contextWithAccountProxy(checkCtx, acct)
+		if err != nil {
+			continue
+		}
 		wg.Add(1)
-		go func(p Provider, key string) {
+		go func(ctx context.Context, p Provider, key string) {
 			defer wg.Done()
-			hits, err := p.CheckCached(checkCtx, key, infoHashes)
+			hits, err := p.CheckCached(ctx, key, infoHashes)
 			if err != nil {
 				return
 			}
@@ -142,7 +183,7 @@ func (m *Manager) CheckCachedAny(ctx context.Context, infoHashes []string) map[s
 				}
 			}
 			mu.Unlock()
-		}(provider, apiKey)
+		}(pctx, provider, apiKey)
 	}
 	wg.Wait()
 	return out
@@ -228,11 +269,17 @@ func (m *Manager) ResolveWithAccounts(ctx context.Context, accounts []gendb.Debr
 			errs = append(errs, fmt.Sprintf("%s: decrypt failed", acct.Provider))
 			continue
 		}
-		resolved, err := provider.ResolveInfoHash(ctx, apiKey, hash, fileIdx, filename)
+		pctx, proxyRaw, err := m.contextWithAccountProxy(ctx, acct)
 		if err != nil {
 			errs = append(errs, fmt.Sprintf("%s: %v", acct.Provider, err))
 			continue
 		}
+		resolved, err := provider.ResolveInfoHash(pctx, apiKey, hash, fileIdx, filename)
+		if err != nil {
+			errs = append(errs, fmt.Sprintf("%s: %v", acct.Provider, err))
+			continue
+		}
+		resolved.ProxyURL = proxyRaw
 		if cacheKey != "" {
 			m.mu.Lock()
 			m.cache[cacheKey] = resolvedCacheEntry{

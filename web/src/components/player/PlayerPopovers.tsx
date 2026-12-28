@@ -51,6 +51,7 @@ export function PlayerPopovers({
   embeddedAudio,
   activeAudioId,
   audioBusy,
+  audioWarning,
   onSelectEmbeddedAudio,
   embeddedSubtitles,
   activeEmbeddedSub,
@@ -77,6 +78,7 @@ export function PlayerPopovers({
   embeddedAudio: AudioChoice[];
   activeAudioId?: number;
   audioBusy: boolean;
+  audioWarning?: string;
   onSelectEmbeddedAudio: (id: number) => void;
   embeddedSubtitles: SubtitleChoice[];
   activeEmbeddedSub?: number;
@@ -305,9 +307,14 @@ export function PlayerPopovers({
             <Popover.Popup
               className={cn(pop.popup(), "w-68 max-h-80 overflow-y-auto")}
             >
-              {embeddedAudio.length > 0 && (
+              {(embeddedAudio.length > 0 || audioWarning) && (
                 <>
                   <div className={pop.title()}>Audio Track</div>
+                  {audioWarning && (
+                    <div className="rounded-xl bg-warning-soft text-warning text-[11px] px-2.5 py-2 mb-2">
+                      {audioWarning}
+                    </div>
+                  )}
                   {embeddedAudio.map((track) => {
                     const unsupported = track.mode === "unsupported";
                     return (
@@ -331,7 +338,7 @@ export function PlayerPopovers({
                         </span>
                         {track.mode === "transcode" && (
                           <Badge tone="info" shape="tag" mono>
-                            Opus
+                            {track.transcodeCodec === "flac" ? "FLAC" : "Opus"}
                           </Badge>
                         )}
                         {unsupported && (

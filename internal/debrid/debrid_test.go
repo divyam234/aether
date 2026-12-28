@@ -2,10 +2,13 @@ package debrid
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -125,18 +128,59 @@ func TestAllSevenProviderAdapters(t *testing.T) {
 	// 3. AllDebrid
 	adSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case "/user":
-			writeJSON(w, map[string]any{"data": map[string]any{"user": map[string]any{"username": "aduser", "isPremium": true, "premiumUntil": 1800000000}}})
-		case "/magnet/upload":
-			writeJSON(w, map[string]any{"data": map[string]any{"magnets": []map[string]any{{"id": 5}}}})
-		case "/magnet/status":
-			writeJSON(w, map[string]any{"data": map[string]any{"magnets": map[string]any{"statusCode": 4, "links": []map[string]any{{"link": "https://ad/1", "filename": "a.mkv", "size": 100}}}}})
-		case "/link/unlock":
-			writeJSON(w, map[string]any{"data": map[string]any{"link": "https://cdn.ad/a.mkv", "filename": "a.mkv", "filesize": 100}})
+		case "/v4/user":
+			writeJSON(w, map[string]any{
+				"status": "success",
+				"data":   map[string]any{"user": map[string]any{"username": "aduser", "isPremium": true, "premiumUntil": 1800000000}},
+			})
+		case "/v4/magnet/upload":
+			writeJSON(w, map[string]any{
+				"status": "success",
+				"data":   map[string]any{"magnets": []map[string]any{{"id": 5, "ready": false}}},
+			})
+		case "/v4.1/magnet/status":
+			writeJSON(w, map[string]any{
+				"status": "success",
+				"data":   map[string]any{"magnets": map[string]any{"id": 5, "status": "Ready", "statusCode": 4}},
+			})
+		case "/v4/magnet/files":
+			if err := r.ParseForm(); err != nil || r.Form.Get("id[]") != "5" {
+				t.Errorf("expected id[]=5, got %v (err=%v)", r.Form, err)
+			}
+			writeJSON(w, map[string]any{
+				"status": "success",
+				"data": map[string]any{
+					"magnets": []map[string]any{
+						{
+							"id": 5,
+							"files": []map[string]any{
+								{
+									"n": "Movie.2025",
+									"e": []map[string]any{
+										{"n": "sample.mkv", "s": 50, "l": "https://ad/sample"},
+										{"n": "a.mkv", "s": 100, "l": "https://ad/1"},
+									},
+								},
+							},
+						},
+					},
+				},
+			})
+		case "/v4/link/unlock":
+			if got := r.URL.Query().Get("link"); got != "https://ad/1" {
+				t.Errorf("expected unlock link https://ad/1, got %q", got)
+			}
+			writeJSON(w, map[string]any{
+				"status": "success",
+				"data":   map[string]any{"link": "https://cdn.ad/a.mkv", "filename": "a.mkv", "filesize": 100},
+			})
+		default:
+			t.Errorf("unexpected AllDebrid path: %s", r.URL.Path)
+			w.WriteHeader(http.StatusNotFound)
 		}
 	}))
 	defer adSrv.Close()
-	ad := NewAllDebrid(adSrv.URL)
+	ad := NewAllDebrid(adSrv.URL + "/v4")
 	if info, err := ad.CheckAccount(ctx, "k"); err != nil || info.Username != "aduser" {
 		t.Fatalf("ad CheckAccount: %+v %v", info, err)
 	}
@@ -276,5 +320,322 @@ func TestManagerFallbackAndCache(t *testing.T) {
 	res, err := m.ResolveWithAccounts(context.Background(), accts, "deadbeef", 0, "", "deadbeef:0:")
 	if err != nil || res.URL != "https://tb/ok.mp4" || res.Provider != ProviderTorBox {
 		t.Fatalf("fallback failed: %+v %v", res, err)
+	}
+}
+
+func TestAllDebridErrorsAndReadyFastPath(t *testing.T) {
+	ctx := context.Background()
+	writeJSON := func(w http.ResponseWriter, v any) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(v)
+	}
+
+	t.Run("CheckAccount surfaces HTTP 200 AUTH_BLOCKED error", func(t *testing.T) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			writeJSON(w, map[string]any{
+				"status": "error",
+				"error":  map[string]any{"code": "AUTH_BLOCKED", "message": "New IP blocked"},
+			})
+		}))
+		defer srv.Close()
+		ad := NewAllDebrid(srv.URL + "/v4")
+		_, err := ad.CheckAccount(ctx, "k")
+		if err == nil || !strings.Contains(err.Error(), "AUTH_BLOCKED") {
+			t.Fatalf("expected AUTH_BLOCKED error, got %v", err)
+		}
+	})
+
+	t.Run("upload surfaces top-level NO_SERVER error", func(t *testing.T) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			writeJSON(w, map[string]any{
+				"status": "error",
+				"error":  map[string]any{"code": "NO_SERVER", "message": "Servers are not allowed"},
+			})
+		}))
+		defer srv.Close()
+		ad := NewAllDebrid(srv.URL + "/v4")
+		_, err := ad.ResolveInfoHash(ctx, "k", "abc123", -1, "")
+		if err == nil || !strings.Contains(err.Error(), "NO_SERVER") {
+			t.Fatalf("expected NO_SERVER error, got %v", err)
+		}
+	})
+
+	t.Run("upload surfaces per-magnet MAGNET_INVALID_URI error", func(t *testing.T) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			writeJSON(w, map[string]any{
+				"status": "success",
+				"data": map[string]any{
+					"magnets": []map[string]any{
+						{"error": map[string]any{"code": "MAGNET_INVALID_URI", "message": "Magnet is not valid"}},
+					},
+				},
+			})
+		}))
+		defer srv.Close()
+		ad := NewAllDebrid(srv.URL + "/v4")
+		_, err := ad.ResolveInfoHash(ctx, "k", "abc123", -1, "")
+		if err == nil || !strings.Contains(err.Error(), "MAGNET_INVALID_URI") {
+			t.Fatalf("expected MAGNET_INVALID_URI error, got %v", err)
+		}
+	})
+
+	t.Run("ready true skips v4.1 status endpoint", func(t *testing.T) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch r.URL.Path {
+			case "/v4/magnet/upload":
+				writeJSON(w, map[string]any{
+					"status": "success",
+					"data":   map[string]any{"magnets": []map[string]any{{"id": 9, "ready": true}}},
+				})
+			case "/v4.1/magnet/status":
+				t.Errorf("status endpoint must not be called when upload returns ready=true")
+				w.WriteHeader(http.StatusInternalServerError)
+			case "/v4/magnet/files":
+				writeJSON(w, map[string]any{
+					"status": "success",
+					"data": map[string]any{
+						"magnets": []map[string]any{
+							{
+								"id":    9,
+								"files": []map[string]any{{"n": "movie.mkv", "s": 2048, "l": "https://ad/m"}},
+							},
+						},
+					},
+				})
+			case "/v4/link/unlock":
+				writeJSON(w, map[string]any{
+					"status": "success",
+					"data":   map[string]any{"link": "https://cdn.ad/movie.mkv", "filename": "movie.mkv", "filesize": 2048},
+				})
+			default:
+				t.Errorf("unexpected path: %s", r.URL.Path)
+				w.WriteHeader(http.StatusNotFound)
+			}
+		}))
+		defer srv.Close()
+		ad := NewAllDebrid(srv.URL + "/v4")
+		res, err := ad.ResolveInfoHash(ctx, "k", "abc123", -1, "")
+		if err != nil || res.URL != "https://cdn.ad/movie.mkv" {
+			t.Fatalf("expected ready fast-path resolve, got %+v %v", res, err)
+		}
+	})
+
+	t.Run("status array with terminal statusCode 7 fails fast on first attempt", func(t *testing.T) {
+		statusCalls := 0
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch r.URL.Path {
+			case "/v4/magnet/upload":
+				writeJSON(w, map[string]any{
+					"status": "success",
+					"data":   map[string]any{"magnets": []map[string]any{{"id": 11, "ready": false}}},
+				})
+			case "/v4.1/magnet/status":
+				statusCalls++
+				writeJSON(w, map[string]any{
+					"status": "success",
+					"data": map[string]any{
+						"magnets": []map[string]any{
+							{"id": 11, "status": "Processing failed", "statusCode": 7},
+						},
+					},
+				})
+			default:
+				t.Errorf("unexpected path: %s", r.URL.Path)
+				w.WriteHeader(http.StatusNotFound)
+			}
+		}))
+		defer srv.Close()
+		ad := NewAllDebrid(srv.URL + "/v4")
+		_, err := ad.ResolveInfoHash(ctx, "k", "abc123", -1, "")
+		if err == nil || !strings.Contains(err.Error(), "statusCode=7") {
+			t.Fatalf("expected terminal statusCode=7 error, got %v", err)
+		}
+		if statusCalls != 1 {
+			t.Fatalf("expected 1 status call (fail fast), got %d", statusCalls)
+		}
+	})
+
+	t.Run("files surfaces per-magnet MAGNET_INVALID_ID with string id", func(t *testing.T) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch r.URL.Path {
+			case "/v4/magnet/upload":
+				writeJSON(w, map[string]any{
+					"status": "success",
+					"data":   map[string]any{"magnets": []map[string]any{{"id": 5, "ready": true}}},
+				})
+			case "/v4/magnet/files":
+				writeJSON(w, map[string]any{
+					"status": "success",
+					"data": map[string]any{
+						"magnets": []map[string]any{
+							{
+								"id":    "5",
+								"error": map[string]any{"code": "MAGNET_INVALID_ID", "message": "This magnet ID does not exist"},
+							},
+						},
+					},
+				})
+			default:
+				t.Errorf("unexpected path: %s", r.URL.Path)
+				w.WriteHeader(http.StatusNotFound)
+			}
+		}))
+		defer srv.Close()
+		ad := NewAllDebrid(srv.URL + "/v4")
+		_, err := ad.ResolveInfoHash(ctx, "k", "abc123", -1, "")
+		if err == nil || !strings.Contains(err.Error(), "MAGNET_INVALID_ID") {
+			t.Fatalf("expected MAGNET_INVALID_ID error, got %v", err)
+		}
+	})
+}
+
+func TestProxyValidationMaskingAndRouting(t *testing.T) {
+	for _, valid := range []string{
+		"",
+		"http://proxy.local:8080",
+		"https://alice:secret@proxy.local:8443",
+		"socks5://127.0.0.1:1080",
+		"socks5h://user:pass@127.0.0.1:1080",
+	} {
+		if _, err := ValidateAndParseProxyURL(valid); err != nil {
+			t.Fatalf("expected valid proxy %q, got err: %v", valid, err)
+		}
+	}
+	for _, invalid := range []string{
+		"ftp://proxy.local:21",
+		"proxy.local:8080",
+		"http://",
+		"http://alice:supersecret@proxy.local:8080\n",
+	} {
+		if _, err := ValidateAndParseProxyURL(invalid); err == nil {
+			t.Fatalf("expected error for invalid proxy %q", invalid)
+		} else if strings.Contains(err.Error(), "supersecret") {
+			t.Fatalf("error leaked credentials: %v", err)
+		}
+	}
+	if got := MaskProxyURL("http://alice:supersecret@proxy.local:8080"); got != "http://alice:••••@proxy.local:8080" {
+		t.Fatalf("unexpected masked proxy URL: %q", got)
+	}
+	if got := MaskProxyURL("socks5://proxy.local:1080"); got != "socks5://proxy.local:1080" {
+		t.Fatalf("unexpected unauth proxy URL: %q", got)
+	}
+	if got := MaskProxyURL("http://alice@proxy.local:8080"); got != "http://alice@proxy.local:8080" {
+		t.Fatalf("unexpected user-only proxy URL: %q", got)
+	}
+
+	writeJSON := func(w http.ResponseWriter, v any) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(v)
+	}
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v4/user":
+			writeJSON(w, map[string]any{
+				"status": "success",
+				"data":   map[string]any{"user": map[string]any{"username": "proxied-ad", "isPremium": true}},
+			})
+		case "/v4/magnet/upload":
+			writeJSON(w, map[string]any{
+				"status": "success",
+				"data":   map[string]any{"magnets": []map[string]any{{"id": 7, "ready": true}}},
+			})
+		case "/v4/magnet/files":
+			writeJSON(w, map[string]any{
+				"status": "success",
+				"data": map[string]any{
+					"magnets": []map[string]any{
+						{"id": 7, "files": []map[string]any{{"n": "movie.mkv", "s": 1024, "l": "https://ad/f"}}},
+					},
+				},
+			})
+		case "/v4/link/unlock":
+			writeJSON(w, map[string]any{
+				"status": "success",
+				"data":   map[string]any{"link": "https://cdn.ad/movie.mkv", "filename": "movie.mkv", "filesize": 1024},
+			})
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer target.Close()
+
+	wantProxyAuth := "Basic " + base64.StdEncoding.EncodeToString([]byte("alice:pass123"))
+	var proxyHits int
+	proxySrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if got := r.Header.Get("Proxy-Authorization"); got != wantProxyAuth {
+			t.Errorf("missing/bad Proxy-Authorization: %q", got)
+			w.WriteHeader(http.StatusProxyAuthRequired)
+			return
+		}
+		proxyHits++
+		fwdReq, err := http.NewRequestWithContext(r.Context(), r.Method, r.RequestURI, r.Body)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadGateway)
+			return
+		}
+		for k, vals := range r.Header {
+			if strings.EqualFold(k, "Proxy-Authorization") || strings.EqualFold(k, "Proxy-Connection") {
+				continue
+			}
+			for _, v := range vals {
+				fwdReq.Header.Add(k, v)
+			}
+		}
+		resp, err := http.DefaultTransport.RoundTrip(fwdReq)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadGateway)
+			return
+		}
+		defer resp.Body.Close()
+		for k, vals := range resp.Header {
+			for _, v := range vals {
+				w.Header().Add(k, v)
+			}
+		}
+		w.WriteHeader(resp.StatusCode)
+		_, _ = io.Copy(w, resp.Body)
+	}))
+	defer proxySrv.Close()
+
+	parsedProxy, err := url.Parse(proxySrv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parsedProxy.User = url.UserPassword("alice", "pass123")
+	proxyURL := parsedProxy.String()
+
+	mgr, err := NewManagerWithProviders(nil, "secret", map[string]Provider{
+		ProviderAllDebrid: NewAllDebrid(target.URL + "/v4"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	encKey, _, err := mgr.EncryptKey("ad-key")
+	if err != nil {
+		t.Fatal(err)
+	}
+	encProxy, preview, err := mgr.EncryptProxyURL(proxyURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(preview, "alice:••••@") {
+		t.Fatalf("expected masked preview, got %q", preview)
+	}
+
+	acct := gendb.DebridAccount{
+		Provider:          ProviderAllDebrid,
+		ApiKeyEncrypted:   encKey,
+		ProxyUrlEncrypted: encProxy,
+	}
+	info, err := mgr.TestAccount(context.Background(), acct)
+	if err != nil || info.Username != "proxied-ad" {
+		t.Fatalf("TestAccount via proxy failed: %+v %v", info, err)
+	}
+	res, err := mgr.ResolveWithAccounts(context.Background(), []gendb.DebridAccount{acct}, "deadbeef", -1, "", "deadbeef:-1:")
+	if err != nil || res.URL != "https://cdn.ad/movie.mkv" || res.ProxyURL != proxyURL {
+		t.Fatalf("ResolveWithAccounts via proxy failed: %+v %v", res, err)
+	}
+	if proxyHits != 4 {
+		t.Fatalf("expected 4 proxied requests (user + upload + files + unlock), got %d", proxyHits)
 	}
 }

@@ -1207,22 +1207,65 @@ func catalogItemToResolvedMetadata(ci catalogsync.CatalogItem) *ResolvedMetadata
 				Name:          c.Name,
 				Role:          "actor",
 				CharacterName: c.Character,
+				ProfileURL:    catalogsync.ImageURL("w185", c.ProfilePath),
 				Order:         int32(i),
 			})
 		}
 		crewOrder := int32(100)
+		seenCrew := make(map[string]bool)
 		for _, c := range ci.Credits.Crew {
 			if strings.TrimSpace(c.Name) == "" {
 				continue
 			}
 			switch c.Job {
 			case "Director":
-				credits = append(credits, ResolvedCredit{Name: c.Name, Role: "director", Order: crewOrder})
+				seenCrew[strings.ToLower(strings.TrimSpace(c.Name))] = true
+				credits = append(credits, ResolvedCredit{
+					Name:       c.Name,
+					Role:       "director",
+					ProfileURL: catalogsync.ImageURL("w185", c.ProfilePath),
+					Order:      crewOrder,
+				})
 				crewOrder++
 			case "Writer", "Screenplay":
-				credits = append(credits, ResolvedCredit{Name: c.Name, Role: "writer", Order: crewOrder})
+				seenCrew[strings.ToLower(strings.TrimSpace(c.Name))] = true
+				credits = append(credits, ResolvedCredit{
+					Name:       c.Name,
+					Role:       "writer",
+					ProfileURL: catalogsync.ImageURL("w185", c.ProfilePath),
+					Order:      crewOrder,
+				})
 				crewOrder++
 			}
+		}
+		for _, cr := range ci.CreatedBy {
+			name := strings.TrimSpace(cr.Name)
+			if name == "" || seenCrew[strings.ToLower(name)] {
+				continue
+			}
+			seenCrew[strings.ToLower(name)] = true
+			credits = append(credits, ResolvedCredit{
+				Name:       name,
+				Role:       "creator",
+				ProfileURL: catalogsync.ImageURL("w185", cr.ProfilePath),
+				Order:      crewOrder,
+			})
+			crewOrder++
+		}
+	} else if len(ci.CreatedBy) > 0 {
+		crewOrder := int32(100)
+		for _, cr := range ci.CreatedBy {
+			name := strings.TrimSpace(cr.Name)
+			if name == "" {
+				continue
+			}
+			credits = append(credits, ResolvedCredit{
+				Name:       name,
+				Role:       "creator",
+				ProfileURL: catalogsync.ImageURL("w185", cr.ProfilePath),
+				Order:      crewOrder,
+			})
+			crewOrder++
 		}
 	}
 

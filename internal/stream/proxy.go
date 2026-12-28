@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/divyam234/aether/internal/debrid"
 )
 
 var hopByHopHeaders = map[string]struct{}{
@@ -48,7 +50,7 @@ func (h *Handler) handleProxyStream(w http.ResponseWriter, r *http.Request) {
 	if label == "" {
 		label = filepath.Base(payload.URL)
 	}
-	h.serveProxiedStream(w, r, payload.URL, payload.Headers, label, "remote_proxy")
+	h.serveProxiedStream(w, r, payload.URL, payload.Headers, "", label, "remote_proxy")
 }
 
 func (h *Handler) handleDebridStream(w http.ResponseWriter, r *http.Request) {
@@ -76,12 +78,21 @@ func (h *Handler) handleDebridStream(w http.ResponseWriter, r *http.Request) {
 	if label == "" {
 		label = payload.InfoHash
 	}
-	h.serveProxiedStream(w, r, resolved.URL, payload.Headers, label, "debrid")
+	h.serveProxiedStream(w, r, resolved.URL, payload.Headers, resolved.ProxyURL, label, "debrid")
 }
 
-func (h *Handler) serveProxiedStream(w http.ResponseWriter, r *http.Request, targetURL string, extraHeaders map[string]string, title, mode string) {
+func (h *Handler) serveProxiedStream(w http.ResponseWriter, r *http.Request, targetURL string, extraHeaders map[string]string, proxyURL, title, mode string) {
 	streamCtx, cancel := context.WithCancel(r.Context())
 	defer cancel()
+
+	if proxyURL != "" {
+		parsed, err := debrid.ValidateAndParseProxyURL(proxyURL)
+		if err != nil {
+			http.Error(w, "invalid debrid proxy url", http.StatusBadGateway)
+			return
+		}
+		streamCtx = debrid.WithProxyURL(streamCtx, parsed)
+	}
 
 	req, err := http.NewRequestWithContext(streamCtx, r.Method, targetURL, nil)
 	if err != nil {

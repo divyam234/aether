@@ -71,16 +71,9 @@ export function mp4SubtitleFormat(
 
 export function mp4AudioPlaysNatively(codec: string): boolean {
   const normalized = codec.toLowerCase();
-  if (normalized === "mp4a" || normalized === "opus" || normalized === "flac") {
-    return true;
-  }
-  if (normalized === "ac-3" || normalized === "ec-3") {
-    return (
-      typeof MediaSource !== "undefined" &&
-      MediaSource.isTypeSupported(`audio/mp4; codecs="${normalized}"`)
-    );
-  }
-  return false;
+  return (
+    normalized === "mp4a" || normalized === "opus" || normalized === "flac"
+  );
 }
 
 type BoxHeader = {

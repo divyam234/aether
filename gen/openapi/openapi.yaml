@@ -3963,6 +3963,8 @@ components:
           type: string
         apiKey:
           type: string
+        proxyUrl:
+          type: string
         priority:
           type: integer
           format: int32
@@ -4027,6 +4029,8 @@ components:
         label:
           type: string
         keyPreview:
+          type: string
+        proxyPreview:
           type: string
         priority:
           type: integer
@@ -4368,6 +4372,8 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/MediaFile'
+        progress:
+          $ref: '#/components/schemas/PlaybackProgress'
     ErrorDetail:
       type: object
       required:
@@ -4619,6 +4625,9 @@ components:
         - seasons
         - credits
         - segments
+        - networks
+        - creators
+        - videos
       properties:
         item:
           $ref: '#/components/schemas/MediaItem'
@@ -4640,6 +4649,27 @@ components:
             $ref: '#/components/schemas/MediaSegment'
         progress:
           $ref: '#/components/schemas/PlaybackProgress'
+        logoUrl:
+          type: string
+        status:
+          type: string
+        originalLanguage:
+          type: string
+        voteCount:
+          type: integer
+          format: int32
+        networks:
+          type: array
+          items:
+            type: string
+        creators:
+          type: array
+          items:
+            type: string
+        videos:
+          type: array
+          items:
+            $ref: '#/components/schemas/MediaVideo'
     MediaFeedbackKind:
       type: string
       enum:
@@ -4846,6 +4876,25 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SubtitleTrack'
+    MediaVideo:
+      type: object
+      required:
+        - name
+        - key
+        - site
+        - type
+        - official
+      properties:
+        name:
+          type: string
+        key:
+          type: string
+        site:
+          type: string
+        type:
+          type: string
+        official:
+          type: boolean
     NextUpItem:
       type: object
       required:
@@ -5423,6 +5472,8 @@ components:
         label:
           type: string
         apiKey:
+          type: string
+        proxyUrl:
           type: string
         priority:
           type: integer

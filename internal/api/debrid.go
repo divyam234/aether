@@ -28,6 +28,9 @@ func toOASDebridAccount(a gendb.DebridAccount) oas.DebridAccount {
 	if a.AccountStatus.Valid {
 		out.AccountStatus = oas.NewOptString(a.AccountStatus.String)
 	}
+	if a.ProxyPreview != "" {
+		out.ProxyPreview = oas.NewOptString(a.ProxyPreview)
+	}
 	if a.AccountUsername.Valid {
 		out.AccountUsername = oas.NewOptString(a.AccountUsername.String)
 	}
@@ -99,6 +102,15 @@ func (h *Handler) CreateDebridAccount(ctx context.Context, req *oas.CreateDebrid
 		e := errEnv("invalid_input", err.Error())
 		return (*oas.CreateDebridAccountBadRequest)(&e), nil
 	}
+	var encProxy []byte
+	var proxyPreview string
+	if req.ProxyUrl.Set && strings.TrimSpace(req.ProxyUrl.Value) != "" {
+		encProxy, proxyPreview, err = h.debridMgr.EncryptProxyURL(req.ProxyUrl.Value)
+		if err != nil {
+			e := errEnv("invalid_input", err.Error())
+			return (*oas.CreateDebridAccountBadRequest)(&e), nil
+		}
+	}
 
 	label := defaultDebridLabel(provider)
 	if req.Label.Set && strings.TrimSpace(req.Label.Value) != "" {
@@ -119,13 +131,15 @@ func (h *Handler) CreateDebridAccount(ctx context.Context, req *oas.CreateDebrid
 		return (*oas.CreateDebridAccountInternalServerError)(&e), nil
 	}
 	row, err := h.queries.CreateDebridAccount(ctx, gendb.CreateDebridAccountParams{
-		ID:              id,
-		Provider:        provider,
-		Label:           label,
-		ApiKeyEncrypted: encKey,
-		KeyPreview:      preview,
-		Priority:        priority,
-		Enabled:         enabled,
+		ID:                id,
+		Provider:          provider,
+		Label:             label,
+		ApiKeyEncrypted:   encKey,
+		KeyPreview:        preview,
+		ProxyUrlEncrypted: encProxy,
+		ProxyPreview:      proxyPreview,
+		Priority:          priority,
+		Enabled:           enabled,
 	})
 	if err != nil {
 		e := errEnv("internal_error", err.Error())
@@ -174,6 +188,21 @@ func (h *Handler) UpdateDebridAccount(ctx context.Context, req *oas.UpdateDebrid
 		}
 		arg.ApiKeyEncrypted = enc
 		arg.KeyPreview = pgtype.Text{String: preview, Valid: true}
+	}
+	if req.ProxyUrl.Set {
+		arg.SetProxy = true
+		if strings.TrimSpace(req.ProxyUrl.Value) == "" {
+			arg.ProxyUrlEncrypted = nil
+			arg.ProxyPreview = pgtype.Text{String: "", Valid: true}
+		} else {
+			enc, preview, err := h.debridMgr.EncryptProxyURL(req.ProxyUrl.Value)
+			if err != nil {
+				e := errEnv("invalid_input", err.Error())
+				return (*oas.UpdateDebridAccountBadRequest)(&e), nil
+			}
+			arg.ProxyUrlEncrypted = enc
+			arg.ProxyPreview = pgtype.Text{String: preview, Valid: true}
+		}
 	}
 
 	row, err := h.queries.UpdateDebridAccount(ctx, arg)

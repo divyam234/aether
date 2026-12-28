@@ -2,12 +2,17 @@ package stream
 
 import (
 	"context"
+	"encoding/base64"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
+
+	gendb "github.com/divyam234/aether/gen/db"
+	"github.com/divyam234/aether/internal/debrid"
 )
 
 func TestTokenSignerVerifyTamperAndExpiry(t *testing.T) {
@@ -137,5 +142,138 @@ func TestSubtitleProxyConvertsSRTToVTT(t *testing.T) {
 	}
 	if !strings.Contains(rec.Body.String(), "WEBVTT") || !strings.Contains(rec.Body.String(), "00:00:01.000 --> 00:00:03.500") {
 		t.Fatalf("unexpected vtt body: %q", rec.Body.String())
+	}
+}
+
+type stubDebridProvider struct {
+	file *debrid.ResolvedFile
+}
+
+func (s stubDebridProvider) Name() string { return debrid.ProviderAllDebrid }
+func (s stubDebridProvider) CheckAccount(context.Context, string) (*debrid.AccountInfo, error) {
+	return &debrid.AccountInfo{Status: "premium"}, nil
+}
+func (s stubDebridProvider) CheckCached(context.Context, string, []string) (map[string]bool, error) {
+	return map[string]bool{}, nil
+}
+func (s stubDebridProvider) ResolveInfoHash(context.Context, string, string, int, string) (*debrid.ResolvedFile, error) {
+	cp := *s.file
+	return &cp, nil
+}
+
+func TestDebridStreamRoutesThroughAccountProxy(t *testing.T) {
+	var seenRange string
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seenRange = r.Header.Get("Range")
+		w.Header().Set("Content-Type", "video/mp4")
+		w.Header().Set("Content-Range", "bytes 0-3/10")
+		w.WriteHeader(http.StatusPartialContent)
+		_, _ = w.Write([]byte("0123"))
+	}))
+	defer upstream.Close()
+
+	wantProxyAuth := "Basic " + base64.StdEncoding.EncodeToString([]byte("alice:pass123"))
+	var seenProxyAuth string
+	proxySrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seenProxyAuth = r.Header.Get("Proxy-Authorization")
+		if seenProxyAuth != wantProxyAuth {
+			w.WriteHeader(http.StatusProxyAuthRequired)
+			return
+		}
+		fwdReq, err := http.NewRequestWithContext(r.Context(), r.Method, r.RequestURI, nil)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadGateway)
+			return
+		}
+		if rng := r.Header.Get("Range"); rng != "" {
+			fwdReq.Header.Set("Range", rng)
+		}
+		resp, err := http.DefaultTransport.RoundTrip(fwdReq)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadGateway)
+			return
+		}
+		defer resp.Body.Close()
+		for k, vals := range resp.Header {
+			for _, v := range vals {
+				w.Header().Add(k, v)
+			}
+		}
+		w.WriteHeader(resp.StatusCode)
+		_, _ = io.Copy(w, resp.Body)
+	}))
+	defer proxySrv.Close()
+
+	parsedProxy, err := url.Parse(proxySrv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parsedProxy.User = url.UserPassword("alice", "pass123")
+	proxyURL := parsedProxy.String()
+
+	mgr, err := debrid.NewManagerWithProviders(nil, "secret", map[string]debrid.Provider{
+		debrid.ProviderAllDebrid: stubDebridProvider{
+			file: &debrid.ResolvedFile{
+				URL:      upstream.URL + "/movie.mp4",
+				Filename: "movie.mp4",
+				Provider: debrid.ProviderAllDebrid,
+			},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	encKey, _, err := mgr.EncryptKey("ad-key")
+	if err != nil {
+		t.Fatal(err)
+	}
+	encProxy, _, err := mgr.EncryptProxyURL(proxyURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hash := "0123456789abcdef0123456789abcdef01234567"
+	_, err = mgr.ResolveWithAccounts(
+		context.Background(),
+		[]gendb.DebridAccount{{
+			Provider:          debrid.ProviderAllDebrid,
+			ApiKeyEncrypted:   encKey,
+			ProxyUrlEncrypted: encProxy,
+		}},
+		hash, -1, "", hash+":-1:",
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	signer := NewTokenSigner("secret")
+	h := NewHandler(nil, nil, nil, nil).WithProxy(mgr, signer)
+	mux := h.Routes()
+
+	tok, err := signer.Sign(ProxyTokenPayload{
+		Kind:     "debrid",
+		InfoHash: hash,
+		FileIdx:  -1,
+		Title:    "Proxied Movie",
+	}, time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/stream/debrid/"+tok, nil)
+	req.Header.Set("Range", "bytes=0-3")
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusPartialContent {
+		t.Fatalf("got status %d, want 206 (%s)", rec.Code, rec.Body.String())
+	}
+	if body := rec.Body.String(); body != "0123" {
+		t.Fatalf("got body %q, want 0123", body)
+	}
+	if seenProxyAuth != wantProxyAuth {
+		t.Fatalf("expected proxy auth %q, got %q", wantProxyAuth, seenProxyAuth)
+	}
+	if seenRange != "bytes=0-3" {
+		t.Fatalf("expected Range forwarded through proxy, got %q", seenRange)
 	}
 }

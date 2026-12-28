@@ -2,7 +2,9 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 
 	"github.com/google/uuid"
@@ -12,6 +14,7 @@ import (
 	gendb "github.com/divyam234/aether/gen/db"
 	"github.com/divyam234/aether/gen/oas"
 	"github.com/divyam234/aether/internal/auth"
+	"github.com/divyam234/aether/internal/catalogsync"
 )
 
 func (h *Handler) ListMedia(ctx context.Context, params oas.ListMediaParams) (oas.ListMediaRes, error) {
@@ -106,6 +109,36 @@ func (h *Handler) GetMediaDetail(ctx context.Context, params oas.GetMediaDetailP
 		}
 	}
 
+	var (
+		latestProgress oas.OptPlaybackProgress
+		epProgress     = make(map[uuid.UUID]oas.PlaybackProgress)
+	)
+	if pid, err := h.requireProfileID(ctx); err == nil {
+		if progs, err := h.queries.ListPlaybackProgressByMediaItem(ctx, gendb.ListPlaybackProgressByMediaItemParams{
+			ProfileID:   pid,
+			MediaItemID: item.ID,
+		}); err == nil && len(progs) > 0 {
+			latestProgress = oas.NewOptPlaybackProgress(toOASProgress(progs[0]))
+			for _, prog := range progs {
+				if prog.EpisodeID.Valid {
+					epProgress[prog.EpisodeID.UUID] = toOASProgress(prog)
+				}
+			}
+		}
+	}
+
+	var catalogMeta *catalogsync.CatalogItem
+	if h.catalogSync != nil {
+		var ext map[string]string
+		if err := json.Unmarshal(item.ExternalIds, &ext); err == nil {
+			if tmdbID := strings.TrimSpace(ext["tmdb"]); tmdbID != "" {
+				if ci, cErr := h.catalogSync.LookupByTMDBID(ctx, item.Kind, tmdbID); cErr == nil && ci != nil {
+					catalogMeta = ci
+				}
+			}
+		}
+	}
+
 	oasSeasons := []oas.Season{}
 	if item.Kind == "series" {
 		seasons, _ := h.queries.ListSeasonsByMediaItem(ctx, item.ID)
@@ -136,6 +169,28 @@ func (h *Handler) GetMediaDetail(ctx context.Context, params oas.GetMediaDetailP
 			}
 			if ep.StillKey.Valid {
 				oep.StillUrl = assetURL(ep.StillKey.String)
+			}
+			if p, ok := epProgress[ep.ID]; ok {
+				oep.Progress = oas.NewOptPlaybackProgress(p)
+			}
+			if catalogMeta != nil {
+				for _, metaEp := range []*catalogsync.Episode{catalogMeta.LastEpisodeToAir, catalogMeta.NextEpisodeToAir} {
+					if metaEp == nil || int32(metaEp.SeasonNumber) != ep.SeasonNumber || int32(metaEp.EpisodeNumber) != ep.EpisodeNumber {
+						continue
+					}
+					if name := strings.TrimSpace(metaEp.Name); name != "" && (oep.Title == "" || oep.Title == fmt.Sprintf("Episode %d", ep.EpisodeNumber)) {
+						oep.Title = name
+					}
+					if !oep.Overview.Set && strings.TrimSpace(metaEp.Overview) != "" {
+						oep.Overview = oas.NewOptString(metaEp.Overview)
+					}
+					if !oep.RuntimeSeconds.Set && metaEp.Runtime > 0 {
+						oep.RuntimeSeconds = oas.NewOptInt32(int32(metaEp.Runtime * 60))
+					}
+					if !oep.StillUrl.Set && strings.TrimSpace(metaEp.StillPath) != "" {
+						oep.StillUrl = assetURL(catalogsync.ImageURL("w500", metaEp.StillPath))
+					}
+				}
 			}
 			epsBySeason[ep.SeasonID] = append(epsBySeason[ep.SeasonID], oep)
 		}
@@ -193,19 +248,51 @@ func (h *Handler) GetMediaDetail(ctx context.Context, params oas.GetMediaDetailP
 		oasSegments = append(oasSegments, toOASMediaSegment(s))
 	}
 
+	oasItem := toOASMediaItem(item)
 	detail := &oas.MediaDetail{
-		Item:     toOASMediaItem(item),
+		Item:     oasItem,
 		Files:    oasFiles,
 		Seasons:  oasSeasons,
 		Credits:  oasCredits,
 		Segments: oasSegments,
+		Progress: latestProgress,
+		Networks: []string{},
+		Creators: []string{},
+		Videos:   []oas.MediaVideo{},
 	}
-	if pid, err := h.requireProfileID(ctx); err == nil {
-		if prog, err := h.queries.GetLatestPlaybackProgress(ctx, gendb.GetLatestPlaybackProgressParams{
-			ProfileID:   pid,
-			MediaItemID: item.ID,
-		}); err == nil {
-			detail.Progress = oas.NewOptPlaybackProgress(toOASProgress(prog))
+	if catalogMeta != nil {
+		if logo := catalogMeta.LogoURL(); logo != "" {
+			detail.LogoUrl = oas.NewOptString(logo)
+		}
+		if st := strings.TrimSpace(catalogMeta.Status); st != "" {
+			detail.Status = oas.NewOptString(st)
+		}
+		if lang := strings.TrimSpace(catalogMeta.OriginalLanguage); lang != "" {
+			detail.OriginalLanguage = oas.NewOptString(lang)
+		}
+		if catalogMeta.VoteCount > 0 {
+			detail.VoteCount = oas.NewOptInt32(catalogMeta.VoteCount)
+		}
+		detail.Networks = catalogMeta.NetworkNames()
+		detail.Creators = catalogMeta.CreatorNames()
+		if len(detail.Item.Studios) == 0 {
+			if st := catalogMeta.StudioNames(); len(st) > 0 {
+				detail.Item.Studios = st
+			}
+		}
+		bestVideos := catalogMeta.BestVideos(6)
+		if len(bestVideos) > 0 {
+			outVideos := make([]oas.MediaVideo, 0, len(bestVideos))
+			for _, v := range bestVideos {
+				outVideos = append(outVideos, oas.MediaVideo{
+					Name:     v.Name,
+					Key:      v.Key,
+					Site:     v.Site,
+					Type:     v.Type,
+					Official: v.Official,
+				})
+			}
+			detail.Videos = outVideos
 		}
 	}
 	return detail, nil

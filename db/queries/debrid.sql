@@ -1,8 +1,8 @@
 -- name: CreateDebridAccount :one
 INSERT INTO /* TEMPLATE: schema */debrid_accounts (
-    id, provider, label, api_key_encrypted, key_preview, priority, enabled
+    id, provider, label, api_key_encrypted, key_preview, proxy_url_encrypted, proxy_preview, priority, enabled
 ) VALUES (
-    $1, $2, $3, $4, $5, $6, $7
+    $1, $2, $3, $4, $5, $6, $7, $8, $9
 )
 RETURNING *;
 
@@ -20,6 +20,8 @@ UPDATE /* TEMPLATE: schema */debrid_accounts
 SET label = COALESCE(sqlc.narg('label')::text, label),
     api_key_encrypted = COALESCE(sqlc.narg('api_key_encrypted')::bytea, api_key_encrypted),
     key_preview = COALESCE(sqlc.narg('key_preview')::text, key_preview),
+    proxy_url_encrypted = CASE WHEN sqlc.arg('set_proxy')::bool THEN sqlc.narg('proxy_url_encrypted')::bytea ELSE proxy_url_encrypted END,
+    proxy_preview = CASE WHEN sqlc.arg('set_proxy')::bool THEN COALESCE(sqlc.narg('proxy_preview')::text, '') ELSE proxy_preview END,
     priority = COALESCE(sqlc.narg('priority')::int, priority),
     enabled = COALESCE(sqlc.narg('enabled')::bool, enabled),
     updated_at = NOW()

@@ -1538,6 +1538,7 @@ type CreateDebridAccountRequest struct {
 	Provider DebridProvider `json:"provider"`
 	Label    OptString      `json:"label"`
 	ApiKey   string         `json:"apiKey"`
+	ProxyUrl OptString      `json:"proxyUrl"`
 	Priority OptInt32       `json:"priority"`
 	Enabled  OptBool        `json:"enabled"`
 }
@@ -1555,6 +1556,11 @@ func (s *CreateDebridAccountRequest) GetLabel() OptString {
 // GetApiKey returns the value of ApiKey.
 func (s *CreateDebridAccountRequest) GetApiKey() string {
 	return s.ApiKey
+}
+
+// GetProxyUrl returns the value of ProxyUrl.
+func (s *CreateDebridAccountRequest) GetProxyUrl() OptString {
+	return s.ProxyUrl
 }
 
 // GetPriority returns the value of Priority.
@@ -1580,6 +1586,11 @@ func (s *CreateDebridAccountRequest) SetLabel(val OptString) {
 // SetApiKey sets the value of ApiKey.
 func (s *CreateDebridAccountRequest) SetApiKey(val string) {
 	s.ApiKey = val
+}
+
+// SetProxyUrl sets the value of ProxyUrl.
+func (s *CreateDebridAccountRequest) SetProxyUrl(val OptString) {
+	s.ProxyUrl = val
 }
 
 // SetPriority sets the value of Priority.
@@ -1779,6 +1790,7 @@ type DebridAccount struct {
 	Provider        DebridProvider `json:"provider"`
 	Label           string         `json:"label"`
 	KeyPreview      string         `json:"keyPreview"`
+	ProxyPreview    OptString      `json:"proxyPreview"`
 	Priority        int32          `json:"priority"`
 	Enabled         bool           `json:"enabled"`
 	AccountStatus   OptString      `json:"accountStatus"`
@@ -1806,6 +1818,11 @@ func (s *DebridAccount) GetLabel() string {
 // GetKeyPreview returns the value of KeyPreview.
 func (s *DebridAccount) GetKeyPreview() string {
 	return s.KeyPreview
+}
+
+// GetProxyPreview returns the value of ProxyPreview.
+func (s *DebridAccount) GetProxyPreview() OptString {
+	return s.ProxyPreview
 }
 
 // GetPriority returns the value of Priority.
@@ -1861,6 +1878,11 @@ func (s *DebridAccount) SetLabel(val string) {
 // SetKeyPreview sets the value of KeyPreview.
 func (s *DebridAccount) SetKeyPreview(val string) {
 	s.KeyPreview = val
+}
+
+// SetProxyPreview sets the value of ProxyPreview.
+func (s *DebridAccount) SetProxyPreview(val OptString) {
+	s.ProxyPreview = val
 }
 
 // SetPriority sets the value of Priority.
@@ -3051,17 +3073,18 @@ func (*EmbeddingTestResponse) testEmbeddingProviderRes() {}
 
 // Ref: #/components/schemas/Episode
 type Episode struct {
-	ID             UUID        `json:"id"`
-	SeasonId       UUID        `json:"seasonId"`
-	MediaItemId    UUID        `json:"mediaItemId"`
-	SeasonNumber   int32       `json:"seasonNumber"`
-	EpisodeNumber  int32       `json:"episodeNumber"`
-	AbsoluteNumber OptInt32    `json:"absoluteNumber"`
-	Title          string      `json:"title"`
-	Overview       OptString   `json:"overview"`
-	RuntimeSeconds OptInt32    `json:"runtimeSeconds"`
-	StillUrl       OptString   `json:"stillUrl"`
-	Files          []MediaFile `json:"files"`
+	ID             UUID                `json:"id"`
+	SeasonId       UUID                `json:"seasonId"`
+	MediaItemId    UUID                `json:"mediaItemId"`
+	SeasonNumber   int32               `json:"seasonNumber"`
+	EpisodeNumber  int32               `json:"episodeNumber"`
+	AbsoluteNumber OptInt32            `json:"absoluteNumber"`
+	Title          string              `json:"title"`
+	Overview       OptString           `json:"overview"`
+	RuntimeSeconds OptInt32            `json:"runtimeSeconds"`
+	StillUrl       OptString           `json:"stillUrl"`
+	Files          []MediaFile         `json:"files"`
+	Progress       OptPlaybackProgress `json:"progress"`
 }
 
 // GetID returns the value of ID.
@@ -3119,6 +3142,11 @@ func (s *Episode) GetFiles() []MediaFile {
 	return s.Files
 }
 
+// GetProgress returns the value of Progress.
+func (s *Episode) GetProgress() OptPlaybackProgress {
+	return s.Progress
+}
+
 // SetID sets the value of ID.
 func (s *Episode) SetID(val UUID) {
 	s.ID = val
@@ -3172,6 +3200,11 @@ func (s *Episode) SetStillUrl(val OptString) {
 // SetFiles sets the value of Files.
 func (s *Episode) SetFiles(val []MediaFile) {
 	s.Files = val
+}
+
+// SetProgress sets the value of Progress.
+func (s *Episode) SetProgress(val OptPlaybackProgress) {
+	s.Progress = val
 }
 
 // Ref: #/components/schemas/ErrorDetail
@@ -4361,12 +4394,19 @@ func (s *MediaCredit) SetOrder(val int32) {
 
 // Ref: #/components/schemas/MediaDetail
 type MediaDetail struct {
-	Item     MediaItem           `json:"item"`
-	Files    []MediaFile         `json:"files"`
-	Seasons  []Season            `json:"seasons"`
-	Credits  []MediaCredit       `json:"credits"`
-	Segments []MediaSegment      `json:"segments"`
-	Progress OptPlaybackProgress `json:"progress"`
+	Item             MediaItem           `json:"item"`
+	Files            []MediaFile         `json:"files"`
+	Seasons          []Season            `json:"seasons"`
+	Credits          []MediaCredit       `json:"credits"`
+	Segments         []MediaSegment      `json:"segments"`
+	Progress         OptPlaybackProgress `json:"progress"`
+	LogoUrl          OptString           `json:"logoUrl"`
+	Status           OptString           `json:"status"`
+	OriginalLanguage OptString           `json:"originalLanguage"`
+	VoteCount        OptInt32            `json:"voteCount"`
+	Networks         []string            `json:"networks"`
+	Creators         []string            `json:"creators"`
+	Videos           []MediaVideo        `json:"videos"`
 }
 
 // GetItem returns the value of Item.
@@ -4399,6 +4439,41 @@ func (s *MediaDetail) GetProgress() OptPlaybackProgress {
 	return s.Progress
 }
 
+// GetLogoUrl returns the value of LogoUrl.
+func (s *MediaDetail) GetLogoUrl() OptString {
+	return s.LogoUrl
+}
+
+// GetStatus returns the value of Status.
+func (s *MediaDetail) GetStatus() OptString {
+	return s.Status
+}
+
+// GetOriginalLanguage returns the value of OriginalLanguage.
+func (s *MediaDetail) GetOriginalLanguage() OptString {
+	return s.OriginalLanguage
+}
+
+// GetVoteCount returns the value of VoteCount.
+func (s *MediaDetail) GetVoteCount() OptInt32 {
+	return s.VoteCount
+}
+
+// GetNetworks returns the value of Networks.
+func (s *MediaDetail) GetNetworks() []string {
+	return s.Networks
+}
+
+// GetCreators returns the value of Creators.
+func (s *MediaDetail) GetCreators() []string {
+	return s.Creators
+}
+
+// GetVideos returns the value of Videos.
+func (s *MediaDetail) GetVideos() []MediaVideo {
+	return s.Videos
+}
+
 // SetItem sets the value of Item.
 func (s *MediaDetail) SetItem(val MediaItem) {
 	s.Item = val
@@ -4427,6 +4502,41 @@ func (s *MediaDetail) SetSegments(val []MediaSegment) {
 // SetProgress sets the value of Progress.
 func (s *MediaDetail) SetProgress(val OptPlaybackProgress) {
 	s.Progress = val
+}
+
+// SetLogoUrl sets the value of LogoUrl.
+func (s *MediaDetail) SetLogoUrl(val OptString) {
+	s.LogoUrl = val
+}
+
+// SetStatus sets the value of Status.
+func (s *MediaDetail) SetStatus(val OptString) {
+	s.Status = val
+}
+
+// SetOriginalLanguage sets the value of OriginalLanguage.
+func (s *MediaDetail) SetOriginalLanguage(val OptString) {
+	s.OriginalLanguage = val
+}
+
+// SetVoteCount sets the value of VoteCount.
+func (s *MediaDetail) SetVoteCount(val OptInt32) {
+	s.VoteCount = val
+}
+
+// SetNetworks sets the value of Networks.
+func (s *MediaDetail) SetNetworks(val []string) {
+	s.Networks = val
+}
+
+// SetCreators sets the value of Creators.
+func (s *MediaDetail) SetCreators(val []string) {
+	s.Creators = val
+}
+
+// SetVideos sets the value of Videos.
+func (s *MediaDetail) SetVideos(val []MediaVideo) {
+	s.Videos = val
 }
 
 func (*MediaDetail) getMediaDetailRes() {}
@@ -5161,6 +5271,65 @@ func (s *MediaSubtitleListResponse) SetItems(val []SubtitleTrack) {
 }
 
 func (*MediaSubtitleListResponse) listMediaSubtitlesRes() {}
+
+// Ref: #/components/schemas/MediaVideo
+type MediaVideo struct {
+	Name     string `json:"name"`
+	Key      string `json:"key"`
+	Site     string `json:"site"`
+	Type     string `json:"type"`
+	Official bool   `json:"official"`
+}
+
+// GetName returns the value of Name.
+func (s *MediaVideo) GetName() string {
+	return s.Name
+}
+
+// GetKey returns the value of Key.
+func (s *MediaVideo) GetKey() string {
+	return s.Key
+}
+
+// GetSite returns the value of Site.
+func (s *MediaVideo) GetSite() string {
+	return s.Site
+}
+
+// GetType returns the value of Type.
+func (s *MediaVideo) GetType() string {
+	return s.Type
+}
+
+// GetOfficial returns the value of Official.
+func (s *MediaVideo) GetOfficial() bool {
+	return s.Official
+}
+
+// SetName sets the value of Name.
+func (s *MediaVideo) SetName(val string) {
+	s.Name = val
+}
+
+// SetKey sets the value of Key.
+func (s *MediaVideo) SetKey(val string) {
+	s.Key = val
+}
+
+// SetSite sets the value of Site.
+func (s *MediaVideo) SetSite(val string) {
+	s.Site = val
+}
+
+// SetType sets the value of Type.
+func (s *MediaVideo) SetType(val string) {
+	s.Type = val
+}
+
+// SetOfficial sets the value of Official.
+func (s *MediaVideo) SetOfficial(val bool) {
+	s.Official = val
+}
 
 // Ref: #/components/schemas/NextUpItem
 type NextUpItem struct {
@@ -8200,6 +8369,7 @@ func (*UpdateDebridAccountNotFound) updateDebridAccountRes() {}
 type UpdateDebridAccountRequest struct {
 	Label    OptString `json:"label"`
 	ApiKey   OptString `json:"apiKey"`
+	ProxyUrl OptString `json:"proxyUrl"`
 	Priority OptInt32  `json:"priority"`
 	Enabled  OptBool   `json:"enabled"`
 }
@@ -8212,6 +8382,11 @@ func (s *UpdateDebridAccountRequest) GetLabel() OptString {
 // GetApiKey returns the value of ApiKey.
 func (s *UpdateDebridAccountRequest) GetApiKey() OptString {
 	return s.ApiKey
+}
+
+// GetProxyUrl returns the value of ProxyUrl.
+func (s *UpdateDebridAccountRequest) GetProxyUrl() OptString {
+	return s.ProxyUrl
 }
 
 // GetPriority returns the value of Priority.
@@ -8232,6 +8407,11 @@ func (s *UpdateDebridAccountRequest) SetLabel(val OptString) {
 // SetApiKey sets the value of ApiKey.
 func (s *UpdateDebridAccountRequest) SetApiKey(val OptString) {
 	s.ApiKey = val
+}
+
+// SetProxyUrl sets the value of ProxyUrl.
+func (s *UpdateDebridAccountRequest) SetProxyUrl(val OptString) {
+	s.ProxyUrl = val
 }
 
 // SetPriority sets the value of Priority.

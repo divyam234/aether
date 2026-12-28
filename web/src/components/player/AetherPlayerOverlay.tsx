@@ -199,7 +199,11 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
           toast.error(source.error);
           return;
         }
-        setEmbeddedSnapshot(tracks.getSnapshot());
+        const snapshot = tracks.getSnapshot();
+        setEmbeddedSnapshot(snapshot);
+        if (snapshot.audioWarning) {
+          toast.warning(snapshot.audioWarning);
+        }
         // Bind video listeners BEFORE assigning video.src so MSE sourceopen sees the element.
         tracks.attachVideo(videoRef.current);
         setIsBrowserMse(source.src !== streamUrl);
@@ -310,13 +314,26 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
       (track) => track.id === embeddedSnapshot.activeAudio,
     );
     if (activeTrack) {
-      return activeTrack.mode === "transcode"
-        ? `${activeTrack.label} · ${activeTrack.detail} (Browser Opus)`
-        : `${activeTrack.label} · ${activeTrack.detail} (Browser MSE)`;
+      if (activeTrack.mode === "transcode") {
+        const target =
+          activeTrack.transcodeCodec === "flac"
+            ? "Browser FLAC"
+            : "Browser Opus";
+        return `${activeTrack.label} · ${activeTrack.detail} (${target})`;
+      }
+      return `${activeTrack.label} · ${activeTrack.detail} (Browser MSE)`;
+    }
+    if (embeddedSnapshot?.audioWarning) {
+      return embeddedSnapshot.audioWarning;
     }
     if (isBrowserMse) return "Direct Play · Browser Audio";
     return undefined;
-  }, [embeddedSnapshot?.audio, embeddedSnapshot?.activeAudio, isBrowserMse]);
+  }, [
+    embeddedSnapshot?.audio,
+    embeddedSnapshot?.activeAudio,
+    embeddedSnapshot?.audioWarning,
+    isBrowserMse,
+  ]);
 
   const selectedSubTrack = subtitleTracks.find((t) => t.url === selectedSubUrl);
   const isAssSub =
@@ -724,7 +741,7 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
         ref={containerRef}
         data-testid="aether-player-overlay"
         style={cueStyle}
-        className="aether-player-overlay fixed inset-0 z-50 bg-canvas text-ink flex flex-col justify-between overflow-hidden select-none"
+        className="aether-player-overlay fixed inset-0 z-50 bg-canvas text-ink overflow-hidden select-none"
         onMouseMove={bumpHud}
       >
         {/* Video.js 10 Player Surface */}
@@ -858,7 +875,7 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
         {/* Top Glass HUD */}
         <div
           data-hidden={!hudVisible ? "true" : undefined}
-          className="aether-player-hud aether-player-hud-top relative z-30 p-5 sm:p-7 flex items-center justify-between gap-3 bg-gradient-to-b from-canvas/90 to-transparent"
+          className="aether-player-hud aether-player-hud-top absolute inset-x-0 top-0 z-30 p-5 sm:p-7 flex items-center justify-between gap-3 bg-gradient-to-b from-canvas/90 to-transparent"
         >
           <div className="flex items-center gap-3 min-w-0">
             <Tooltip
@@ -918,7 +935,7 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
         {/* Bottom Silky Glass HUD */}
         <div
           data-hidden={!hudVisible ? "true" : undefined}
-          className="aether-player-hud aether-player-hud-bottom relative z-30 px-5 sm:px-8 pb-6 pt-10 bg-gradient-to-t from-canvas via-canvas/80 to-transparent"
+          className="aether-player-hud aether-player-hud-bottom absolute inset-x-0 bottom-0 z-30 px-5 sm:px-8 pb-6 pt-10 bg-gradient-to-t from-canvas via-canvas/80 to-transparent"
         >
           <Surface
             variant="glass"
@@ -1041,6 +1058,7 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
                   embeddedAudio={embeddedAudio}
                   activeAudioId={embeddedSnapshot?.activeAudio}
                   audioBusy={embeddedSnapshot?.audioBusy ?? false}
+                  audioWarning={embeddedSnapshot?.audioWarning}
                   onSelectEmbeddedAudio={handleSelectEmbeddedAudio}
                   embeddedSubtitles={embeddedSubtitles}
                   activeEmbeddedSub={activeEmbeddedSub}

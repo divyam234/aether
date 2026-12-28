@@ -9,6 +9,7 @@ import {
   Database,
   Globe,
   Key,
+  Pencil,
   Plus,
   Server,
   Thunderbolt,
@@ -18,6 +19,7 @@ import { toast } from "sonner";
 import {
   api,
   extractErrorMessage,
+  type DebridAccount,
   type DebridProvider,
   type DiscoveryProviderKind,
   type EmbeddingStatus,
@@ -40,7 +42,11 @@ import {
 } from "@/components/ui/primitives";
 
 type ActiveSourcesDialog =
-  { kind: "addon" } | { kind: "debrid" } | { kind: "embeddings" } | null;
+  | { kind: "addon" }
+  | { kind: "debrid" }
+  | { kind: "edit-debrid"; account: DebridAccount }
+  | { kind: "embeddings" }
+  | null;
 
 const EMBEDDING_MODEL_PRESETS = [
   { value: "embeddinggemma-300m", label: "EmbeddingGemma-300M (Recommended)" },
@@ -194,6 +200,7 @@ function AddDebridDialog({ onClose }: { onClose: () => void }) {
   const [provider, setProvider] = useState<DebridProvider>("realdebrid");
   const [label, setLabel] = useState("");
   const [apiKey, setApiKey] = useState("");
+  const [proxyUrl, setProxyUrl] = useState("");
   const [priority, setPriority] = useState("10");
 
   const createDebrid = useMutation({
@@ -203,6 +210,7 @@ function AddDebridDialog({ onClose }: { onClose: () => void }) {
           provider,
           label: label.trim() || undefined,
           apiKey: apiKey.trim(),
+          proxyUrl: proxyUrl.trim() || undefined,
           priority: Number(priority) || 10,
           enabled: true,
         },
@@ -225,7 +233,7 @@ function AddDebridDialog({ onClose }: { onClose: () => void }) {
         if (!open) onClose();
       }}
       title="Add Debrid Account"
-      description="Keys are encrypted at rest with AES-256-GCM and never returned in API responses."
+      description="Keys and proxy credentials are encrypted at rest with AES-256-GCM and never returned in API responses."
     >
       <div className="space-y-3">
         <FormField label="Provider" htmlFor="debrid-provider">
@@ -247,6 +255,20 @@ function AddDebridDialog({ onClose }: { onClose: () => void }) {
             onChange={(e) => setApiKey(e.target.value)}
             placeholder="Paste provider API key"
           />
+        </FormField>
+        <FormField label="Proxy URL (optional)" htmlFor="debrid-proxy">
+          <Input
+            id="debrid-proxy"
+            data-testid="debrid-proxy-input"
+            mono
+            value={proxyUrl}
+            onChange={(e) => setProxyUrl(e.target.value)}
+            placeholder="http://user:pass@host:port or socks5://host:port"
+          />
+          <p className="text-[11px] text-ink-subtle mt-1">
+            Optional HTTP, HTTPS, or SOCKS5 proxy for API calls and media
+            streams (recommended on VPS IPs).
+          </p>
         </FormField>
         <FormField label="Label (optional)" htmlFor="debrid-label">
           <Input
@@ -280,6 +302,156 @@ function AddDebridDialog({ onClose }: { onClose: () => void }) {
             onClick={() => createDebrid.mutate()}
           >
             Save Account
+          </Button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
+function EditDebridDialog({
+  account,
+  onClose,
+}: {
+  account: DebridAccount;
+  onClose: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const [label, setLabel] = useState(account.label);
+  const [apiKey, setApiKey] = useState("");
+  const [proxyUrl, setProxyUrl] = useState("");
+  const [clearProxy, setClearProxy] = useState(false);
+  const [priority, setPriority] = useState(String(account.priority));
+
+  const updateDebrid = useMutation({
+    mutationFn: async () => {
+      const nextProxy = clearProxy
+        ? ""
+        : proxyUrl.trim()
+          ? proxyUrl.trim()
+          : undefined;
+      const { data, error } = await api.PATCH("/debrid/{accountId}", {
+        params: { path: { accountId: account.id } },
+        body: {
+          label: label.trim() || undefined,
+          apiKey: apiKey.trim() || undefined,
+          proxyUrl: nextProxy,
+          priority: Number.isFinite(Number(priority))
+            ? Number(priority)
+            : account.priority,
+        },
+      });
+      if (error || !data) throw new Error(extractErrorMessage(error));
+      return data;
+    },
+    onSuccess: (acct) => {
+      toast.success(`Updated "${acct.label}"`);
+      onClose();
+      void queryClient.invalidateQueries({ queryKey: ["debrid-accounts"] });
+    },
+    onError: (err) => toast.error(extractErrorMessage(err)),
+  });
+
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      title={`Edit ${providerDisplayName(account.provider)}`}
+      description="Leave API key or proxy blank to keep existing encrypted values."
+    >
+      <div className="space-y-3">
+        <FormField label="Label" htmlFor="edit-debrid-label">
+          <Input
+            id="edit-debrid-label"
+            value={label}
+            onChange={(e) => setLabel(e.target.value)}
+            placeholder={providerDisplayName(account.provider)}
+          />
+        </FormField>
+        <FormField label="New API Key (optional)" htmlFor="edit-debrid-apikey">
+          <Input
+            id="edit-debrid-apikey"
+            type="password"
+            mono
+            value={apiKey}
+            onChange={(e) => setApiKey(e.target.value)}
+            placeholder={`Current: ${account.keyPreview}`}
+          />
+        </FormField>
+        <FormField label="Proxy URL (optional)" htmlFor="edit-debrid-proxy">
+          {account.proxyPreview && !clearProxy && (
+            <div className="flex items-center justify-between gap-2 mb-1.5 px-2.5 py-1.5 rounded-lg bg-surface-elevated border border-line-subtle">
+              <span className="font-mono text-[11px] text-ink-muted truncate flex items-center gap-1.5">
+                <Globe className="w-3 h-3 shrink-0" />
+                {account.proxyPreview}
+              </span>
+              <Button
+                variant="ghost"
+                size="xs"
+                onClick={() => {
+                  setClearProxy(true);
+                  setProxyUrl("");
+                }}
+              >
+                Remove Proxy
+              </Button>
+            </div>
+          )}
+          {clearProxy && account.proxyPreview && (
+            <div className="flex items-center justify-between gap-2 mb-1.5 px-2.5 py-1.5 rounded-lg bg-warning-soft text-warning">
+              <span className="text-[11px]">
+                Proxy will be removed when you save.
+              </span>
+              <Button
+                variant="ghost"
+                size="xs"
+                onClick={() => setClearProxy(false)}
+              >
+                Undo
+              </Button>
+            </div>
+          )}
+          <Input
+            id="edit-debrid-proxy"
+            data-testid="edit-debrid-proxy-input"
+            mono
+            value={proxyUrl}
+            onChange={(e) => {
+              setProxyUrl(e.target.value);
+              if (clearProxy) setClearProxy(false);
+            }}
+            placeholder="http://user:pass@host:port or socks5://host:port"
+          />
+          <p className="text-[11px] text-ink-subtle mt-1">
+            Routes API calls and media streams through this HTTP, HTTPS, or
+            SOCKS5 proxy.
+          </p>
+        </FormField>
+        <FormField
+          label="Priority (lower = preferred)"
+          htmlFor="edit-debrid-priority"
+        >
+          <Input
+            id="edit-debrid-priority"
+            type="number"
+            value={priority}
+            onChange={(e) => setPriority(e.target.value)}
+          />
+        </FormField>
+        <div className="flex justify-end gap-2 pt-2">
+          <Button variant="ghost" size="sm" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button
+            variant="accent"
+            size="sm"
+            data-testid="edit-debrid-save-btn"
+            disabled={updateDebrid.isPending}
+            onClick={() => updateDebrid.mutate()}
+          >
+            Save Changes
           </Button>
         </div>
       </div>
@@ -980,6 +1152,14 @@ export function SourcesPage() {
                               ? ` · Expires ${new Date(acct.expiresAt).toLocaleDateString()}`
                               : ""}
                           </div>
+                          {acct.proxyPreview && (
+                            <div className="font-mono text-[10px] text-ink-subtle truncate mt-1 flex items-center gap-1">
+                              <Globe className="w-3 h-3 shrink-0" />
+                              <span className="truncate">
+                                {acct.proxyPreview}
+                              </span>
+                            </div>
+                          )}
                         </div>
                       </div>
                       {isAdmin ? (
@@ -1007,6 +1187,18 @@ export function SourcesPage() {
                       </span>
                       {isAdmin && (
                         <div className="flex items-center gap-2">
+                          <Button
+                            variant="ghost"
+                            size="xs"
+                            onClick={() =>
+                              setActiveDialog({
+                                kind: "edit-debrid",
+                                account: acct,
+                              })
+                            }
+                          >
+                            <Pencil className="w-3.5 h-3.5" /> Edit
+                          </Button>
                           <Button
                             variant="surface"
                             size="xs"
@@ -1322,6 +1514,12 @@ export function SourcesPage() {
       )}
       {activeDialog?.kind === "debrid" && (
         <AddDebridDialog onClose={() => setActiveDialog(null)} />
+      )}
+      {activeDialog?.kind === "edit-debrid" && (
+        <EditDebridDialog
+          account={activeDialog.account}
+          onClose={() => setActiveDialog(null)}
+        />
       )}
       {activeDialog?.kind === "embeddings" && embeddingStatus && (
         <ConfigureEmbeddingsDialog

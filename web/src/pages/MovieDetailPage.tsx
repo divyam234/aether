@@ -12,21 +12,27 @@ import {
   Pencil,
   PlayFill,
   TrashBin,
+  Video,
 } from "@gravity-ui/icons";
 import { toast } from "sonner";
 import { api, extractErrorMessage, type MediaItem } from "@/api/client";
-import { cn } from "@/lib/cn";
 import { appStore } from "@/state/store";
 import { useOpenMedia } from "@/hooks/useOpenMedia";
 import { useWatchlist } from "@/hooks/useWatchlist";
 import { MediaArt } from "@/components/media/MediaArt";
 import {
+  CastCrewGrid,
   DeleteMediaDialog,
   EditMediaDialog,
+  formatLanguageName,
   formatRuntime,
+  formatVoteCount,
+  HeroTitleLogo,
   IdentifyMediaDialog,
   MediaFeedbackButtons,
   PersonFilmographyDialog,
+  StatusBadge,
+  TrailerDialog,
 } from "@/components/media/MediaDetailShared";
 import { StreamPickerDialog } from "@/components/media/StreamPickerDialog";
 import { PosterCard } from "@/components/media/PosterCard";
@@ -38,7 +44,6 @@ import {
   Tooltip,
   TooltipProvider,
 } from "@/components/ui/primitives";
-import { buttonVariants } from "@/components/ui/variants";
 
 type ActiveMovieDialog =
   | { kind: "edit" }
@@ -46,6 +51,7 @@ type ActiveMovieDialog =
   | { kind: "person"; personId: string }
   | { kind: "delete" }
   | { kind: "streams" }
+  | { kind: "trailer" }
   | null;
 
 export function MovieDetailPage({ mediaId }: { mediaId: string }) {
@@ -124,7 +130,13 @@ export function MovieDetailPage({ mediaId }: { mediaId: string }) {
     );
   }
 
-  const { item, credits, progress } = detail;
+  const { item, credits, progress, videos } = detail;
+  const originalLanguage = formatLanguageName(detail.originalLanguage);
+  const votesLabel = formatVoteCount(detail.voteCount);
+  const showOriginalTitle =
+    Boolean(item.originalTitle) &&
+    item.originalTitle?.trim().toLowerCase() !==
+      item.title.trim().toLowerCase();
   const similar: MediaItem[] = similarData ?? [];
   const inWatchlist = watchlistIds.has(mediaId);
 
@@ -183,13 +195,27 @@ export function MovieDetailPage({ mediaId }: { mediaId: string }) {
                   {typeof item.rating === "number" && item.rating > 0 && (
                     <span className="font-mono tabular-nums text-xs text-warning">
                       ★ {item.rating.toFixed(1)}
+                      {votesLabel ? (
+                        <span className="text-ink-subtle ml-1">
+                          ({votesLabel})
+                        </span>
+                      ) : null}
+                    </span>
+                  )}
+                  <StatusBadge status={detail.status} />
+                  {originalLanguage && (
+                    <span className="font-mono text-[11px] text-ink-muted">
+                      {originalLanguage}
                     </span>
                   )}
                 </div>
 
-                <h1 className="text-3xl sm:text-5xl font-bold tracking-tight">
-                  {item.title}
-                </h1>
+                <HeroTitleLogo title={item.title} logoUrl={detail.logoUrl} />
+                {showOriginalTitle && (
+                  <p className="text-xs text-ink-subtle">
+                    {item.originalTitle}
+                  </p>
+                )}
                 {item.tagline && (
                   <p className="text-xs italic text-ink-muted">
                     {item.tagline}
@@ -198,6 +224,11 @@ export function MovieDetailPage({ mediaId }: { mediaId: string }) {
                 {item.overview && (
                   <p className="text-xs sm:text-sm text-ink-secondary leading-relaxed">
                     {item.overview}
+                  </p>
+                )}
+                {item.studios.length > 0 && (
+                  <p className="font-mono text-[10px] text-ink-subtle">
+                    {item.studios.slice(0, 3).join(" · ")}
                   </p>
                 )}
 
@@ -230,6 +261,16 @@ export function MovieDetailPage({ mediaId }: { mediaId: string }) {
                       ? "Resume"
                       : "Play"}
                   </Button>
+
+                  {videos.length > 0 && (
+                    <Button
+                      variant="glass"
+                      data-testid="movie-trailer-btn"
+                      onClick={() => setActiveDialog({ kind: "trailer" })}
+                    >
+                      <Video className="w-4 h-4" /> Trailer
+                    </Button>
+                  )}
 
                   <Button
                     variant="glass"
@@ -305,28 +346,12 @@ export function MovieDetailPage({ mediaId }: { mediaId: string }) {
           {credits.length > 0 && (
             <section className="space-y-3">
               <h2 className="text-sm font-semibold">Cast &amp; Crew</h2>
-              <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-3">
-                {credits.slice(0, 12).map((c) => (
-                  <BaseButton
-                    key={`${c.person.id}-${c.order}`}
-                    type="button"
-                    onClick={() =>
-                      setActiveDialog({ kind: "person", personId: c.person.id })
-                    }
-                    className={cn(
-                      buttonVariants({ variant: "cardAction", size: "none" }),
-                      "p-3 flex-col items-start gap-1.5 font-normal",
-                    )}
-                  >
-                    <div className="text-xs font-semibold truncate w-full">
-                      {c.person.name}
-                    </div>
-                    <div className="text-[11px] text-ink-subtle truncate w-full">
-                      {c.characterName || c.role}
-                    </div>
-                  </BaseButton>
-                ))}
-              </div>
+              <CastCrewGrid
+                credits={credits}
+                onSelectPerson={(personId) =>
+                  setActiveDialog({ kind: "person", personId })
+                }
+              />
             </section>
           )}
 
@@ -375,6 +400,14 @@ export function MovieDetailPage({ mediaId }: { mediaId: string }) {
             startPositionSeconds={
               progress && !progress.completed ? progress.positionSeconds : 0
             }
+            onClose={() => setActiveDialog(null)}
+          />
+        )}
+
+        {activeDialog?.kind === "trailer" && videos.length > 0 && (
+          <TrailerDialog
+            title={item.title}
+            videos={videos}
             onClose={() => setActiveDialog(null)}
           />
         )}

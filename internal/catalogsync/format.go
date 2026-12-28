@@ -11,6 +11,7 @@ import (
 	"io"
 	"math"
 	"os"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -396,6 +397,118 @@ func (it CatalogItem) PosterURL() string {
 // BackdropURL returns the w1280 TMDB backdrop URL if BackdropPath is set.
 func (it CatalogItem) BackdropURL() string {
 	return tmdbImageURL("w1280", it.BackdropPath)
+}
+
+// LogoURL selects the best transparent PNG title logo preferring English, then original language, then language-neutral.
+func (it CatalogItem) LogoURL() string {
+	if it.Images == nil || len(it.Images.Logos) == 0 {
+		return ""
+	}
+	langRank := func(lang string) int {
+		l := strings.ToLower(strings.TrimSpace(lang))
+		switch {
+		case l == "en":
+			return 3
+		case it.OriginalLanguage != "" && l == strings.ToLower(it.OriginalLanguage):
+			return 2
+		case l == "":
+			return 1
+		default:
+			return 0
+		}
+	}
+	best := it.Images.Logos[0]
+	bestRank := langRank(best.ISO6391)
+	for _, img := range it.Images.Logos[1:] {
+		if strings.TrimSpace(img.FilePath) == "" {
+			continue
+		}
+		r := langRank(img.ISO6391)
+		if r > bestRank ||
+			(r == bestRank && img.VoteAverage > best.VoteAverage) ||
+			(r == bestRank && img.VoteAverage == best.VoteAverage && img.VoteCount > best.VoteCount) ||
+			(r == bestRank && img.VoteAverage == best.VoteAverage && img.VoteCount == best.VoteCount && img.Width > best.Width) {
+			best = img
+			bestRank = r
+		}
+	}
+	return tmdbImageURL("w500", best.FilePath)
+}
+
+// BestVideos returns up to limit YouTube videos ranked by Trailer > Teaser > Clip, official status, English, size, and recency.
+func (it CatalogItem) BestVideos(limit int) []Video {
+	if len(it.Videos) == 0 || limit <= 0 {
+		return nil
+	}
+	candidates := make([]Video, 0, len(it.Videos))
+	for _, v := range it.Videos {
+		if strings.EqualFold(strings.TrimSpace(v.Site), "YouTube") && strings.TrimSpace(v.Key) != "" {
+			candidates = append(candidates, v)
+		}
+	}
+	if len(candidates) == 0 {
+		return nil
+	}
+	typeRank := func(t string) int {
+		switch strings.ToLower(strings.TrimSpace(t)) {
+		case "trailer":
+			return 3
+		case "teaser":
+			return 2
+		case "clip":
+			return 1
+		default:
+			return 0
+		}
+	}
+	sort.SliceStable(candidates, func(i, j int) bool {
+		a, b := candidates[i], candidates[j]
+		ta, tb := typeRank(a.Type), typeRank(b.Type)
+		if ta != tb {
+			return ta > tb
+		}
+		if a.Official != b.Official {
+			return a.Official
+		}
+		ea, eb := strings.EqualFold(a.ISO6391, "en"), strings.EqualFold(b.ISO6391, "en")
+		if ea != eb {
+			return ea
+		}
+		if a.Size != b.Size {
+			return a.Size > b.Size
+		}
+		return a.PublishedAt > b.PublishedAt
+	})
+	if len(candidates) > limit {
+		candidates = candidates[:limit]
+	}
+	return candidates
+}
+
+// NetworkNames returns deduplicated TV network names.
+func (it CatalogItem) NetworkNames() []string {
+	out := []string{}
+	seen := make(map[string]bool)
+	for _, net := range it.Networks {
+		if n := strings.TrimSpace(net.Name); n != "" && !seen[n] {
+			seen[n] = true
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+// CreatorNames returns deduplicated TV series creator names.
+func (it CatalogItem) CreatorNames() []string {
+	out := []string{}
+	seen := make(map[string]bool)
+	for _, cr := range it.CreatedBy {
+		if n := strings.TrimSpace(cr.Name); n != "" && !seen[n] {
+			seen[n] = true
+			out = append(out, n)
+		}
+	}
+	return out
 }
 
 // ImageURL normalizes a TMDB image path (or absolute URL) into a full CDN URL.

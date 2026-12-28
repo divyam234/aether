@@ -97,6 +97,14 @@ model MediaFile {
   createdAt: utcDateTime;
 }
 
+model MediaVideo {
+  name: string;
+  key: string;
+  site: string;
+  type: string;
+  official: boolean;
+}
+
 model Episode {
   id: Uuid;
   seasonId: Uuid;
@@ -109,6 +117,7 @@ model Episode {
   runtimeSeconds?: int32;
   stillUrl?: string;
   files: MediaFile[];
+  progress?: PlaybackProgress;
 }
 
 model Season {
@@ -128,6 +137,13 @@ model MediaDetail {
   credits: MediaCredit[];
   segments: MediaSegment[];
   progress?: PlaybackProgress;
+  logoUrl?: string;
+  status?: string;
+  originalLanguage?: string;
+  voteCount?: int32;
+  networks: string[];
+  creators: string[];
+  videos: MediaVideo[];
 }
 
 model Library {

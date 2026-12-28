@@ -467,6 +467,7 @@ func (h *Handler) MaterializeCatalogItem(ctx context.Context, req *oas.Materiali
 		person, uErr := h.queries.UpsertPerson(ctx, gendb.UpsertPersonParams{
 			ID:          personID,
 			Name:        c.Name,
+			ProfileKey:  pgtype.Text{String: c.ProfileURL, Valid: c.ProfileURL != ""},
 			ExternalIds: []byte(`{}`),
 		})
 		if uErr != nil {

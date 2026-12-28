@@ -26,7 +26,10 @@ type httpClient struct {
 
 func newHTTPClient() httpClient {
 	return httpClient{
-		client: &http.Client{Timeout: 12 * time.Second},
+		client: &http.Client{
+			Timeout:   12 * time.Second,
+			Transport: NewProxyAwareTransport(),
+		},
 	}
 }
 
@@ -401,9 +404,103 @@ func NewAllDebrid(baseURL string) *AllDebrid {
 
 func (p *AllDebrid) Name() string { return ProviderAllDebrid }
 
+type allDebridError struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
+}
+
+func checkAllDebridError(op, status string, apiErr *allDebridError) error {
+	if apiErr != nil && (apiErr.Code != "" || apiErr.Message != "") {
+		switch {
+		case apiErr.Message != "" && apiErr.Code != "":
+			return fmt.Errorf("alldebrid %s: %s (%s)", op, apiErr.Message, apiErr.Code)
+		case apiErr.Message != "":
+			return fmt.Errorf("alldebrid %s: %s", op, apiErr.Message)
+		default:
+			return fmt.Errorf("alldebrid %s: %s", op, apiErr.Code)
+		}
+	}
+	if status == "error" {
+		return fmt.Errorf("alldebrid %s: api returned status=error", op)
+	}
+	return nil
+}
+
+type allDebridStatusMagnet struct {
+	ID         int64  `json:"id"`
+	Status     string `json:"status"`
+	StatusCode int    `json:"statusCode"`
+}
+
+func decodeAllDebridStatusMagnet(raw json.RawMessage, wantID int64) (allDebridStatusMagnet, error) {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
+		return allDebridStatusMagnet{}, errors.New("alldebrid status returned no magnet")
+	}
+	if trimmed[0] == '[' {
+		var list []allDebridStatusMagnet
+		if err := json.Unmarshal(trimmed, &list); err != nil {
+			return allDebridStatusMagnet{}, fmt.Errorf("alldebrid status decode list: %w", err)
+		}
+		if len(list) == 0 {
+			return allDebridStatusMagnet{}, errors.New("alldebrid status returned empty magnet list")
+		}
+		for _, m := range list {
+			if m.ID == wantID {
+				return m, nil
+			}
+		}
+		return list[0], nil
+	}
+	var m allDebridStatusMagnet
+	if err := json.Unmarshal(trimmed, &m); err != nil {
+		return allDebridStatusMagnet{}, fmt.Errorf("alldebrid status decode: %w", err)
+	}
+	return m, nil
+}
+
+type allDebridFileNode struct {
+	Name    string              `json:"n"`
+	Size    int64               `json:"s"`
+	Link    string              `json:"l"`
+	Entries []allDebridFileNode `json:"e"`
+}
+
+func flattenAllDebridFiles(nodes []allDebridFileNode, prefix string, out *[]CandidateFile) {
+	for _, node := range nodes {
+		fullPath := node.Name
+		if prefix != "" && node.Name != "" {
+			fullPath = prefix + "/" + node.Name
+		} else if prefix != "" {
+			fullPath = prefix
+		}
+		if len(node.Entries) > 0 {
+			flattenAllDebridFiles(node.Entries, fullPath, out)
+		}
+		if node.Link == "" {
+			continue
+		}
+		*out = append(*out, CandidateFile{
+			Index: len(*out),
+			Name:  fullPath,
+			Size:  node.Size,
+			URL:   node.Link,
+		})
+	}
+}
+
+func (p *AllDebrid) v41BaseURL() string {
+	if strings.HasSuffix(p.baseURL, "/v4") {
+		return strings.TrimSuffix(p.baseURL, "/v4") + "/v4.1"
+	}
+	return p.baseURL
+}
+
 func (p *AllDebrid) CheckAccount(ctx context.Context, apiKey string) (*AccountInfo, error) {
 	var resp struct {
-		Data struct {
+		Status string          `json:"status"`
+		Error  *allDebridError `json:"error"`
+		Data   struct {
 			User struct {
 				Username     string `json:"username"`
 				IsPremium    bool   `json:"isPremium"`
@@ -416,6 +513,12 @@ func (p *AllDebrid) CheckAccount(ctx context.Context, apiKey string) (*AccountIn
 	}, nil, "", &resp)
 	if err != nil {
 		return nil, err
+	}
+	if err := checkAllDebridError("user", resp.Status, resp.Error); err != nil {
+		return nil, err
+	}
+	if resp.Data.User.Username == "" {
+		return nil, errors.New("alldebrid user returned empty profile")
 	}
 	status := "free"
 	if resp.Data.User.IsPremium {
@@ -441,61 +544,113 @@ func (p *AllDebrid) ResolveInfoHash(ctx context.Context, apiKey, infoHash string
 	auth := map[string]string{"Authorization": "Bearer " + apiKey}
 	form := url.Values{"magnets[]": {MagnetURI(infoHash)}}
 	var uploaded struct {
-		Data struct {
+		Status string          `json:"status"`
+		Error  *allDebridError `json:"error"`
+		Data   struct {
 			Magnets []struct {
-				ID int `json:"id"`
+				ID    int64           `json:"id"`
+				Ready bool            `json:"ready"`
+				Error *allDebridError `json:"error"`
 			} `json:"magnets"`
 		} `json:"data"`
 	}
 	if err := p.http.doJSON(ctx, http.MethodPost, p.baseURL+"/magnet/upload?agent=aether", auth, strings.NewReader(form.Encode()), "application/x-www-form-urlencoded", &uploaded); err != nil {
 		return nil, fmt.Errorf("alldebrid upload: %w", err)
 	}
-	if len(uploaded.Data.Magnets) == 0 || uploaded.Data.Magnets[0].ID == 0 {
+	if err := checkAllDebridError("upload", uploaded.Status, uploaded.Error); err != nil {
+		return nil, err
+	}
+	if len(uploaded.Data.Magnets) == 0 {
+		return nil, errors.New("alldebrid upload returned no magnets")
+	}
+	if err := checkAllDebridError("upload", "", uploaded.Data.Magnets[0].Error); err != nil {
+		return nil, err
+	}
+	if uploaded.Data.Magnets[0].ID == 0 {
 		return nil, errors.New("alldebrid upload returned no magnet id")
 	}
 	id := uploaded.Data.Magnets[0].ID
+	ready := uploaded.Data.Magnets[0].Ready
 
-	var st struct {
-		Data struct {
-			Magnets struct {
-				StatusCode int `json:"statusCode"`
-				Links      []struct {
-					Link     string `json:"link"`
-					Filename string `json:"filename"`
-					Size     int64  `json:"size"`
-				} `json:"links"`
+	if !ready {
+		var (
+			lastStatus string
+			lastCode   int
+		)
+		for attempt := 0; attempt < defaultPollAttempts; attempt++ {
+			var st struct {
+				Status string          `json:"status"`
+				Error  *allDebridError `json:"error"`
+				Data   struct {
+					Magnets json.RawMessage `json:"magnets"`
+				} `json:"data"`
+			}
+			u := fmt.Sprintf("%s/magnet/status?agent=aether&id=%s", p.v41BaseURL(), strconv.FormatInt(id, 10))
+			if err := p.http.doJSON(ctx, http.MethodGet, u, auth, nil, "", &st); err != nil {
+				return nil, fmt.Errorf("alldebrid status: %w", err)
+			}
+			if err := checkAllDebridError("status", st.Status, st.Error); err != nil {
+				return nil, err
+			}
+			mag, err := decodeAllDebridStatusMagnet(st.Data.Magnets, id)
+			if err != nil {
+				return nil, err
+			}
+			lastStatus = mag.Status
+			lastCode = mag.StatusCode
+			if mag.StatusCode == 4 {
+				ready = true
+				break
+			}
+			if mag.StatusCode >= 5 {
+				return nil, fmt.Errorf("alldebrid magnet failed (status=%s, statusCode=%d)", mag.Status, mag.StatusCode)
+			}
+			if attempt < defaultPollAttempts-1 && !sleepPoll(ctx, defaultPollDelay) {
+				return nil, ctx.Err()
+			}
+		}
+		if !ready {
+			return nil, fmt.Errorf("alldebrid magnet not ready (status=%s, statusCode=%d)", lastStatus, lastCode)
+		}
+	}
+
+	filesForm := url.Values{"id[]": {strconv.FormatInt(id, 10)}}
+	var filesResp struct {
+		Status string          `json:"status"`
+		Error  *allDebridError `json:"error"`
+		Data   struct {
+			Magnets []struct {
+				ID    json.RawMessage     `json:"id"`
+				Files []allDebridFileNode `json:"files"`
+				Error *allDebridError     `json:"error"`
 			} `json:"magnets"`
 		} `json:"data"`
 	}
-	for attempt := 0; attempt < defaultPollAttempts; attempt++ {
-		u := fmt.Sprintf("%s/magnet/status?agent=aether&id=%d", p.baseURL, id)
-		if err := p.http.doJSON(ctx, http.MethodGet, u, auth, nil, "", &st); err != nil {
-			return nil, fmt.Errorf("alldebrid status: %w", err)
-		}
-		if st.Data.Magnets.StatusCode == 4 && len(st.Data.Magnets.Links) > 0 {
-			break
-		}
-		if attempt < defaultPollAttempts-1 && !sleepPoll(ctx, defaultPollDelay) {
-			return nil, ctx.Err()
-		}
+	if err := p.http.doJSON(ctx, http.MethodPost, p.baseURL+"/magnet/files?agent=aether", auth, strings.NewReader(filesForm.Encode()), "application/x-www-form-urlencoded", &filesResp); err != nil {
+		return nil, fmt.Errorf("alldebrid files: %w", err)
 	}
-	if len(st.Data.Magnets.Links) == 0 {
-		return nil, fmt.Errorf("alldebrid magnet not ready (statusCode=%d)", st.Data.Magnets.StatusCode)
+	if err := checkAllDebridError("files", filesResp.Status, filesResp.Error); err != nil {
+		return nil, err
 	}
-	candidates := make([]CandidateFile, 0, len(st.Data.Magnets.Links))
-	for i, l := range st.Data.Magnets.Links {
-		candidates = append(candidates, CandidateFile{
-			Index: i,
-			Name:  l.Filename,
-			Size:  l.Size,
-			URL:   l.Link,
-		})
+	if len(filesResp.Data.Magnets) == 0 {
+		return nil, errors.New("alldebrid files returned no magnets")
+	}
+	if err := checkAllDebridError("files", "", filesResp.Data.Magnets[0].Error); err != nil {
+		return nil, err
+	}
+
+	var candidates []CandidateFile
+	flattenAllDebridFiles(filesResp.Data.Magnets[0].Files, "", &candidates)
+	if len(candidates) == 0 {
+		return nil, errors.New("alldebrid magnet has no downloadable files")
 	}
 	chosen, _ := SelectVideoFile(candidates, fileIdx, filename)
 
 	q := url.Values{"agent": {"aether"}, "link": {chosen.URL}}
 	var unlocked struct {
-		Data struct {
+		Status string          `json:"status"`
+		Error  *allDebridError `json:"error"`
+		Data   struct {
 			Link     string `json:"link"`
 			Filename string `json:"filename"`
 			Filesize int64  `json:"filesize"`
@@ -503,6 +658,9 @@ func (p *AllDebrid) ResolveInfoHash(ctx context.Context, apiKey, infoHash string
 	}
 	if err := p.http.doJSON(ctx, http.MethodGet, p.baseURL+"/link/unlock?"+q.Encode(), auth, nil, "", &unlocked); err != nil {
 		return nil, fmt.Errorf("alldebrid unlock: %w", err)
+	}
+	if err := checkAllDebridError("unlock", unlocked.Status, unlocked.Error); err != nil {
+		return nil, err
 	}
 	if unlocked.Data.Link == "" {
 		return nil, errors.New("alldebrid unlock returned empty link")

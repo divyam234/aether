@@ -26,6 +26,11 @@ WHERE profile_id = $1 AND media_item_id = $2
 ORDER BY updated_at DESC
 LIMIT 1;
 
+-- name: ListPlaybackProgressByMediaItem :many
+SELECT * FROM /* TEMPLATE: schema */playback_progress
+WHERE profile_id = $1 AND media_item_id = $2
+ORDER BY updated_at DESC;
+
 -- name: ListContinueWatching :many
 SELECT * FROM /* TEMPLATE: schema */playback_progress
 WHERE profile_id = $1 AND completed = FALSE AND position_seconds > 0

@@ -12,6 +12,7 @@ import {
   Pencil,
   PlayFill,
   TrashBin,
+  Video,
 } from "@gravity-ui/icons";
 import { toast } from "sonner";
 import {
@@ -20,17 +21,22 @@ import {
   type Episode,
   type MediaItem,
 } from "@/api/client";
-import { cn } from "@/lib/cn";
 import { appStore } from "@/state/store";
 import { useOpenMedia } from "@/hooks/useOpenMedia";
 import { useWatchlist } from "@/hooks/useWatchlist";
 import { MediaArt } from "@/components/media/MediaArt";
 import {
+  CastCrewGrid,
   DeleteMediaDialog,
   EditMediaDialog,
+  formatLanguageName,
+  formatVoteCount,
+  HeroTitleLogo,
   IdentifyMediaDialog,
   MediaFeedbackButtons,
   PersonFilmographyDialog,
+  StatusBadge,
+  TrailerDialog,
 } from "@/components/media/MediaDetailShared";
 import { StreamPickerDialog } from "@/components/media/StreamPickerDialog";
 import { PosterCard } from "@/components/media/PosterCard";
@@ -40,19 +46,20 @@ import {
   Button,
   EmptyState,
   FilterPill,
+  ProgressBar,
   Surface,
   SwapLabel,
   Tooltip,
   TooltipProvider,
 } from "@/components/ui/primitives";
-import { buttonVariants } from "@/components/ui/variants";
 
 type ActiveSeriesDialog =
   | { kind: "edit" }
   | { kind: "identify" }
   | { kind: "person"; personId: string }
   | { kind: "delete" }
-  | { kind: "streams"; episode: Episode }
+  | { kind: "streams"; episode: Episode; startPositionSeconds?: number }
+  | { kind: "trailer" }
   | null;
 
 export function SeriesDetailPage({ mediaId }: { mediaId: string }) {
@@ -141,12 +148,57 @@ export function SeriesDetailPage({ mediaId }: { mediaId: string }) {
     );
   }
 
-  const { item, seasons, credits } = detail;
+  const { item, seasons, credits, networks, creators, videos } = detail;
   const activeSeason =
     seasons.find((s) => s.seasonNumber === selectedSeasonNum) ??
     seasons[0] ??
     null;
   const episodes: Episode[] = activeSeason?.episodes ?? [];
+  const allEpisodes: Episode[] = seasons.flatMap((s) => s.episodes);
+
+  let heroEpisode: Episode | null = null;
+  let heroResumePos = 0;
+  let latestInProgressAt = "";
+  for (const ep of allEpisodes) {
+    if (
+      ep.progress &&
+      !ep.progress.completed &&
+      ep.progress.positionSeconds > 10
+    ) {
+      if (!latestInProgressAt || ep.progress.updatedAt > latestInProgressAt) {
+        latestInProgressAt = ep.progress.updatedAt;
+        heroEpisode = ep;
+        heroResumePos = ep.progress.positionSeconds;
+      }
+    }
+  }
+  if (!heroEpisode) {
+    let lastWatchedIdx = -1;
+    allEpisodes.forEach((ep, idx) => {
+      if (ep.progress?.completed) lastWatchedIdx = idx;
+    });
+    if (lastWatchedIdx >= 0 && lastWatchedIdx + 1 < allEpisodes.length) {
+      heroEpisode = allEpisodes[lastWatchedIdx + 1];
+    } else {
+      heroEpisode = episodes[0] ?? allEpisodes[0] ?? null;
+    }
+  }
+
+  const originalLanguage = formatLanguageName(detail.originalLanguage);
+  const votesLabel = formatVoteCount(detail.voteCount);
+  const showOriginalTitle =
+    Boolean(item.originalTitle) &&
+    item.originalTitle?.trim().toLowerCase() !==
+      item.title.trim().toLowerCase();
+  const studioOrNetwork =
+    networks.length > 0 ? networks.slice(0, 3) : item.studios.slice(0, 3);
+  const heroMetaParts: string[] = [];
+  if (creators.length > 0) {
+    heroMetaParts.push(`Created by ${creators.slice(0, 2).join(", ")}`);
+  }
+  if (studioOrNetwork.length > 0) {
+    heroMetaParts.push(studioOrNetwork.join(" · "));
+  }
   const similar: MediaItem[] = similarData ?? [];
   const inWatchlist = watchlistIds.has(mediaId);
 
@@ -200,12 +252,26 @@ export function SeriesDetailPage({ mediaId }: { mediaId: string }) {
                   {typeof item.rating === "number" && item.rating > 0 && (
                     <span className="font-mono tabular-nums text-xs text-warning">
                       ★ {item.rating.toFixed(1)}
+                      {votesLabel ? (
+                        <span className="text-ink-subtle ml-1">
+                          ({votesLabel})
+                        </span>
+                      ) : null}
+                    </span>
+                  )}
+                  <StatusBadge status={detail.status} />
+                  {originalLanguage && (
+                    <span className="font-mono text-[11px] text-ink-muted">
+                      {originalLanguage}
                     </span>
                   )}
                 </div>
-                <h1 className="text-3xl sm:text-5xl font-bold tracking-tight">
-                  {item.title}
-                </h1>
+                <HeroTitleLogo title={item.title} logoUrl={detail.logoUrl} />
+                {showOriginalTitle && (
+                  <p className="text-xs text-ink-subtle">
+                    {item.originalTitle}
+                  </p>
+                )}
                 {item.tagline && (
                   <p className="text-xs italic text-ink-muted">
                     {item.tagline}
@@ -214,6 +280,11 @@ export function SeriesDetailPage({ mediaId }: { mediaId: string }) {
                 {item.overview && (
                   <p className="text-xs sm:text-sm text-ink-secondary leading-relaxed">
                     {item.overview}
+                  </p>
+                )}
+                {heroMetaParts.length > 0 && (
+                  <p className="font-mono text-[10px] text-ink-subtle">
+                    {heroMetaParts.join(" · ")}
                   </p>
                 )}
                 {item.genres.length > 0 && (
@@ -232,7 +303,7 @@ export function SeriesDetailPage({ mediaId }: { mediaId: string }) {
                 )}
 
                 <div className="flex flex-wrap items-center gap-3 pt-2">
-                  {episodes[0] && (
+                  {heroEpisode && (
                     <Button
                       variant="accent"
                       size="lg"
@@ -240,13 +311,25 @@ export function SeriesDetailPage({ mediaId }: { mediaId: string }) {
                       onClick={() =>
                         setActiveDialog({
                           kind: "streams",
-                          episode: episodes[0],
+                          episode: heroEpisode,
+                          startPositionSeconds: heroResumePos,
                         })
                       }
                     >
-                      <PlayFill className="w-4 h-4" /> Play S
-                      {String(episodes[0].seasonNumber).padStart(2, "0")}E
-                      {String(episodes[0].episodeNumber).padStart(2, "0")}
+                      <PlayFill className="w-4 h-4" />{" "}
+                      {heroResumePos > 10 ? "Resume" : "Play"} S
+                      {String(heroEpisode.seasonNumber).padStart(2, "0")}E
+                      {String(heroEpisode.episodeNumber).padStart(2, "0")}
+                    </Button>
+                  )}
+
+                  {videos.length > 0 && (
+                    <Button
+                      variant="glass"
+                      data-testid="series-trailer-btn"
+                      onClick={() => setActiveDialog({ kind: "trailer" })}
+                    >
+                      <Video className="w-4 h-4" /> Trailer
                     </Button>
                   )}
 
@@ -311,20 +394,27 @@ export function SeriesDetailPage({ mediaId }: { mediaId: string }) {
         <div className="px-6 sm:px-10 lg:px-12 space-y-10 mt-6">
           <section className="space-y-6">
             {seasons.length > 0 && (
-              <div className="flex items-center gap-2 overflow-x-auto no-scrollbar h-9">
-                {seasons.map((s) => (
-                  <FilterPill
-                    key={s.id}
-                    active={activeSeason?.id === s.id}
-                    onClick={() => setSelectedSeasonNum(s.seasonNumber)}
-                    className="px-4"
-                  >
-                    {s.title || `Season ${s.seasonNumber}`}
-                    <span className="font-mono tabular-nums text-[10px] opacity-60 ml-1.5">
-                      {s.episodes.length}
-                    </span>
-                  </FilterPill>
-                ))}
+              <div className="space-y-3">
+                <div className="flex items-center gap-2 overflow-x-auto no-scrollbar h-9">
+                  {seasons.map((s) => (
+                    <FilterPill
+                      key={s.id}
+                      active={activeSeason?.id === s.id}
+                      onClick={() => setSelectedSeasonNum(s.seasonNumber)}
+                      className="px-4"
+                    >
+                      {s.title || `Season ${s.seasonNumber}`}
+                      <span className="font-mono tabular-nums text-[10px] opacity-60 ml-1.5">
+                        {s.episodes.length}
+                      </span>
+                    </FilterPill>
+                  ))}
+                </div>
+                {activeSeason?.overview && (
+                  <p className="text-xs text-ink-muted max-w-3xl leading-relaxed">
+                    {activeSeason.overview}
+                  </p>
+                )}
               </div>
             )}
 
@@ -337,6 +427,26 @@ export function SeriesDetailPage({ mediaId }: { mediaId: string }) {
               <div className="space-y-3">
                 {episodes.map((ep) => {
                   const firstFile = ep.files[0];
+                  const isCompleted = Boolean(ep.progress?.completed);
+                  const resumePos =
+                    ep.progress &&
+                    !ep.progress.completed &&
+                    ep.progress.positionSeconds > 10
+                      ? ep.progress.positionSeconds
+                      : 0;
+                  const pct =
+                    ep.progress &&
+                    !ep.progress.completed &&
+                    ep.progress.durationSeconds > 0
+                      ? Math.min(
+                          100,
+                          Math.round(
+                            (ep.progress.positionSeconds /
+                              ep.progress.durationSeconds) *
+                              100,
+                          ),
+                        )
+                      : 0;
                   return (
                     <Surface
                       key={ep.id}
@@ -363,15 +473,34 @@ export function SeriesDetailPage({ mediaId }: { mediaId: string }) {
                             <PlayFill className="w-3.5 h-3.5 ml-0.5" />
                           </div>
                         </div>
+                        {pct > 0 && resumePos > 0 && (
+                          <div className="absolute inset-x-0 bottom-0 p-1.5 bg-gradient-to-t from-canvas/85 to-transparent">
+                            <ProgressBar
+                              value={pct}
+                              size="sm"
+                              ariaLabel={`${ep.title} progress`}
+                            />
+                          </div>
+                        )}
                       </div>
                       <div className="flex-1 min-w-0 space-y-1 pointer-events-none">
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono tabular-nums text-[11px] text-ink-subtle">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="font-mono tabular-nums text-[11px] text-ink-subtle shrink-0">
                             E{String(ep.episodeNumber).padStart(2, "0")}
                           </span>
                           <span className="text-sm font-semibold truncate">
                             {ep.title}
                           </span>
+                          {isCompleted && (
+                            <Badge
+                              tone="success"
+                              shape="tag"
+                              mono
+                              className="shrink-0"
+                            >
+                              Watched
+                            </Badge>
+                          )}
                         </div>
                         {ep.overview && (
                           <p className="text-xs text-ink-muted line-clamp-2">
@@ -392,9 +521,13 @@ export function SeriesDetailPage({ mediaId }: { mediaId: string }) {
                       </div>
                       <BaseButton
                         type="button"
-                        aria-label={`Play episode ${ep.episodeNumber}: ${ep.title}`}
+                        aria-label={`${resumePos > 0 ? "Resume" : "Play"} episode ${ep.episodeNumber}: ${ep.title}`}
                         onClick={() =>
-                          setActiveDialog({ kind: "streams", episode: ep })
+                          setActiveDialog({
+                            kind: "streams",
+                            episode: ep,
+                            startPositionSeconds: resumePos,
+                          })
                         }
                         className="absolute inset-0 z-10 rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-focus cursor-pointer"
                       />
@@ -405,11 +538,15 @@ export function SeriesDetailPage({ mediaId }: { mediaId: string }) {
                           onClick={() =>
                             markEpisodePlayed.mutate({
                               episodeId: ep.id,
-                              played: true,
+                              played: !isCompleted,
                             })
                           }
                         >
-                          <Check className="w-3.5 h-3.5" /> Mark Watched
+                          <Check className="w-3.5 h-3.5" />
+                          <SwapLabel
+                            active={isCompleted ? "Watched" : "Mark Watched"}
+                            options={["Mark Watched", "Watched"]}
+                          />
                         </Button>
                       </div>
                     </Surface>
@@ -423,28 +560,12 @@ export function SeriesDetailPage({ mediaId }: { mediaId: string }) {
           {credits.length > 0 && (
             <section className="space-y-3">
               <h2 className="text-sm font-semibold">Cast &amp; Crew</h2>
-              <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-3">
-                {credits.slice(0, 12).map((c) => (
-                  <BaseButton
-                    key={`${c.person.id}-${c.order}`}
-                    type="button"
-                    onClick={() =>
-                      setActiveDialog({ kind: "person", personId: c.person.id })
-                    }
-                    className={cn(
-                      buttonVariants({ variant: "cardAction", size: "none" }),
-                      "p-3 flex-col items-start gap-1.5 font-normal",
-                    )}
-                  >
-                    <div className="text-xs font-semibold truncate w-full">
-                      {c.person.name}
-                    </div>
-                    <div className="text-[11px] text-ink-subtle truncate w-full">
-                      {c.characterName || c.role}
-                    </div>
-                  </BaseButton>
-                ))}
-              </div>
+              <CastCrewGrid
+                credits={credits}
+                onSelectPerson={(personId) =>
+                  setActiveDialog({ kind: "person", personId })
+                }
+              />
             </section>
           )}
 
@@ -487,6 +608,14 @@ export function SeriesDetailPage({ mediaId }: { mediaId: string }) {
           <StreamPickerDialog
             item={item}
             episode={activeDialog.episode}
+            startPositionSeconds={activeDialog.startPositionSeconds}
+            onClose={() => setActiveDialog(null)}
+          />
+        )}
+        {activeDialog?.kind === "trailer" && videos.length > 0 && (
+          <TrailerDialog
+            title={item.title}
+            videos={videos}
             onClose={() => setActiveDialog(null)}
           />
         )}

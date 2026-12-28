@@ -12,6 +12,7 @@ type NFOCredit struct {
 	Name          string
 	Role          string // "actor" | "director" | "writer"
 	CharacterName string
+	ProfileURL    string
 	Order         int
 }
 

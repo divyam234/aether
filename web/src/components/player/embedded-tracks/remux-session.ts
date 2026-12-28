@@ -24,6 +24,7 @@ import {
 import { fetchWithEnabledFlags } from "./patched-fetch";
 
 export type AudioMode = "direct" | "transcode" | "unsupported";
+export type TranscodeCodec = "opus" | "flac";
 
 export type AudioTrackInfo = {
   id: number;
@@ -34,6 +35,7 @@ export type AudioTrackInfo = {
   sampleRate: number;
   isDefault: boolean;
   mode: AudioMode;
+  transcodeCodec?: TranscodeCodec;
 };
 
 export type RemuxSessionOptions = {
@@ -61,6 +63,22 @@ function ensureAc3Decoder(): Promise<void> {
   return ac3Registered;
 }
 
+let dtsRegistered: Promise<void> | undefined;
+function ensureDtsDecoder(): Promise<void> {
+  dtsRegistered ??= import("@mediabunny/dts").then(({ registerDtsDecoder }) =>
+    registerDtsDecoder(),
+  );
+  return dtsRegistered;
+}
+
+let flacEncoderRegistered: Promise<void> | undefined;
+function ensureFlacEncoder(): Promise<void> {
+  flacEncoderRegistered ??= import("@mediabunny/flac-encoder").then(
+    ({ registerFlacEncoder }) => registerFlacEncoder(),
+  );
+  return flacEncoderRegistered;
+}
+
 function supportsMse(): boolean {
   return (
     typeof MediaSource !== "undefined" &&
@@ -72,26 +90,56 @@ function mimeFor(kind: "video" | "audio", codec: string) {
   return `${kind}/mp4; codecs="${codec}"`;
 }
 
+function supportedFlacMseCodec(): string | undefined {
+  if (!supportsMse()) return undefined;
+  if (MediaSource.isTypeSupported(mimeFor("audio", "flac"))) return "flac";
+  if (MediaSource.isTypeSupported(mimeFor("audio", "fLaC"))) return "fLaC";
+  return undefined;
+}
+
+async function pickTranscodeCodec(): Promise<TranscodeCodec | undefined> {
+  if (
+    (await canEncodeAudio("opus")) &&
+    supportsMse() &&
+    MediaSource.isTypeSupported(mimeFor("audio", "opus"))
+  ) {
+    return "opus";
+  }
+  if (supportedFlacMseCodec()) return "flac";
+  return undefined;
+}
+
 async function audioModeFor(
   codec: string | null,
   config: AudioDecoderConfig | null,
-): Promise<AudioMode> {
-  if (!codec || !config) return "unsupported";
+): Promise<{ mode: AudioMode; transcodeCodec?: TranscodeCodec }> {
+  if (!codec || !config) return { mode: "unsupported" };
   const output = new Mp4OutputFormat({ fastStart: "fragmented" });
   const copyable = output.getSupportedAudioCodecs().includes(codec as never);
+  const alwaysTranscode =
+    codec === "ac3" || codec === "eac3" || codec === "dts";
   if (
+    !alwaysTranscode &&
     copyable &&
     supportsMse() &&
     MediaSource.isTypeSupported(mimeFor("audio", config.codec))
   ) {
-    return "direct";
+    return { mode: "direct" };
   }
-  const decodable =
-    codec === "ac3" ||
-    codec === "eac3" ||
-    (await canDecodeAudio(codec as never));
-  if (decodable && (await canEncodeAudio("opus"))) return "transcode";
-  return "unsupported";
+  const decodable = alwaysTranscode || (await canDecodeAudio(codec as never));
+  if (decodable) {
+    const target = await pickTranscodeCodec();
+    if (target) return { mode: "transcode", transcodeCodec: target };
+  }
+  if (
+    alwaysTranscode &&
+    copyable &&
+    supportsMse() &&
+    MediaSource.isTypeSupported(mimeFor("audio", config.codec))
+  ) {
+    return { mode: "direct" };
+  }
+  return { mode: "unsupported" };
 }
 
 class BoxSplitter {
@@ -279,6 +327,7 @@ export class RemuxSession {
         const disposition = await track.getDisposition();
         const language = await track.getLanguageCode();
         audioInputs.set(track.id, track);
+        const { mode, transcodeCodec } = await audioModeFor(codec, config);
         infos.push({
           id: track.id,
           codec: codec ?? "unknown",
@@ -287,7 +336,8 @@ export class RemuxSession {
           channels: await track.getNumberOfChannels(),
           sampleRate: await track.getSampleRate(),
           isDefault: disposition.default,
-          mode: await audioModeFor(codec, config),
+          mode,
+          transcodeCodec,
         });
       }
       const playable = infos.filter((info) => info.mode !== "unsupported");
@@ -358,7 +408,12 @@ export class RemuxSession {
   };
 
   private async audioConfigFor(track: AudioTrackInfo): Promise<string> {
-    if (track.mode === "transcode") return "opus";
+    if (track.mode === "transcode") {
+      if (track.transcodeCodec === "flac") {
+        return supportedFlacMseCodec() ?? "flac";
+      }
+      return "opus";
+    }
     const input = this.audioInputs.get(track.id);
     const config = await input?.getDecoderConfig();
     if (!config) throw new Error("Unsupported audio track");
@@ -477,17 +532,27 @@ export class RemuxSession {
           }
         }
       } else {
-        const source = new AudioSampleSource({
-          codec: "opus",
-          bitrate: 160_000,
-          transform: {
-            numberOfChannels: Math.min(info.channels, 2),
-            sampleRate: 48_000,
-          },
-        });
+        const targetCodec = info.transcodeCodec ?? "opus";
+        const transform = {
+          numberOfChannels: Math.min(info.channels, 2),
+          sampleRate: 48_000,
+        };
+        const source =
+          targetCodec === "flac"
+            ? new AudioSampleSource({ codec: "flac", transform })
+            : new AudioSampleSource({
+                codec: "opus",
+                bitrate: 160_000,
+                transform,
+              });
         output.addAudioTrack(source);
+        if (targetCodec === "flac") {
+          await ensureFlacEncoder();
+        }
         if (info.codec === "ac3" || info.codec === "eac3") {
           await ensureAc3Decoder();
+        } else if (info.codec === "dts") {
+          await ensureDtsDecoder();
         }
         await output.start();
         const sink = new AudioSampleSink(track);

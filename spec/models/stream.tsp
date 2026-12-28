@@ -98,6 +98,7 @@ model DebridAccount {
   provider: DebridProvider;
   label: string;
   keyPreview: string;
+  proxyPreview?: string;
   priority: int32;
   enabled: boolean;
   accountStatus?: string;
@@ -115,6 +116,7 @@ model CreateDebridAccountRequest {
   provider: DebridProvider;
   label?: string;
   apiKey: string;
+  proxyUrl?: string;
   priority?: int32;
   enabled?: boolean;
 }
@@ -122,6 +124,7 @@ model CreateDebridAccountRequest {
 model UpdateDebridAccountRequest {
   label?: string;
   apiKey?: string;
+  proxyUrl?: string;
   priority?: int32;
   enabled?: boolean;
 }

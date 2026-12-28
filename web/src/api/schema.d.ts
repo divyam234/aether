@@ -1275,6 +1275,7 @@ export interface components {
       provider: components["schemas"]["DebridProvider"];
       label?: string;
       apiKey: string;
+      proxyUrl?: string;
       /** Format: int32 */
       priority?: number;
       enabled?: boolean;
@@ -1301,6 +1302,7 @@ export interface components {
       provider: components["schemas"]["DebridProvider"];
       label: string;
       keyPreview: string;
+      proxyPreview?: string;
       /** Format: int32 */
       priority: number;
       enabled: boolean;
@@ -1451,6 +1453,7 @@ export interface components {
       runtimeSeconds?: number;
       stillUrl?: string;
       files: components["schemas"]["MediaFile"][];
+      progress?: components["schemas"]["PlaybackProgress"];
     };
     ErrorDetail: {
       code: string;
@@ -1559,6 +1562,14 @@ export interface components {
       credits: components["schemas"]["MediaCredit"][];
       segments: components["schemas"]["MediaSegment"][];
       progress?: components["schemas"]["PlaybackProgress"];
+      logoUrl?: string;
+      status?: string;
+      originalLanguage?: string;
+      /** Format: int32 */
+      voteCount?: number;
+      networks: string[];
+      creators: string[];
+      videos: components["schemas"]["MediaVideo"][];
     };
     /** @enum {string} */
     MediaFeedbackKind: "liked" | "disliked" | "dismissed";
@@ -1645,6 +1656,13 @@ export interface components {
     };
     MediaSubtitleListResponse: {
       items: components["schemas"]["SubtitleTrack"][];
+    };
+    MediaVideo: {
+      name: string;
+      key: string;
+      site: string;
+      type: string;
+      official: boolean;
     };
     NextUpItem: {
       media: components["schemas"]["MediaItem"];
@@ -1887,6 +1905,7 @@ export interface components {
     UpdateDebridAccountRequest: {
       label?: string;
       apiKey?: string;
+      proxyUrl?: string;
       /** Format: int32 */
       priority?: number;
       enabled?: boolean;
