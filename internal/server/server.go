@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	gendb "github.com/divyam234/aether/gen/db"
 	"github.com/divyam234/aether/gen/oas"
 	"github.com/divyam234/aether/internal/api"
 	"github.com/divyam234/aether/internal/auth"
@@ -52,11 +53,16 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*App, err
 		logger = slog.Default()
 	}
 
+	if err := gendb.ConfigureSchema(cfg.DBSchema); err != nil {
+		return nil, fmt.Errorf("configure database schema: %w", err)
+	}
+	schema := gendb.CurrentSchema()
+
 	store, err := db.Connect(ctx, cfg.DatabaseURL)
 	if err != nil {
 		return nil, err
 	}
-	if err := db.MigrateUp(ctx, store.Pool); err != nil {
+	if err := db.MigrateUp(ctx, store.Pool, schema); err != nil {
 		store.Close()
 		return nil, err
 	}
@@ -122,6 +128,7 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*App, err
 	catalogSyncer := catalogsync.NewSyncer(store.Pool, cfg.CatalogBaseURL, logger)
 	jobsMgr, err := jobs.NewManager(jobs.Deps{
 		Pool:              store.Pool,
+		Schema:            schema,
 		Queries:           store.Queries,
 		Prober:            prober,
 		Cache:             cache,

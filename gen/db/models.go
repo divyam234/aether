@@ -24,6 +24,59 @@ type Addon struct {
 	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
 }
 
+type CatalogCalendar struct {
+	ID          string             `json:"id"`
+	Kind        string             `json:"kind"`
+	Title       string             `json:"title"`
+	ReleaseDate string             `json:"release_date"`
+	Poster      string             `json:"poster"`
+	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+}
+
+type CatalogItem struct {
+	ID            string             `json:"id"`
+	Kind          string             `json:"kind"`
+	Title         string             `json:"title"`
+	OriginalTitle string             `json:"original_title"`
+	Overview      string             `json:"overview"`
+	Tagline       string             `json:"tagline"`
+	ReleaseYear   int32              `json:"release_year"`
+	Genres        []string           `json:"genres"`
+	Studios       []string           `json:"studios"`
+	Directors     []string           `json:"directors"`
+	CastNames     []string           `json:"cast_names"`
+	Poster        string             `json:"poster"`
+	Backdrop      string             `json:"backdrop"`
+	Ext           []byte             `json:"ext"`
+	Rating        float64            `json:"rating"`
+	Votes         int32              `json:"votes"`
+	ContentRating string             `json:"content_rating"`
+	Dimensions    int32              `json:"dimensions"`
+	Embedding     any                `json:"embedding"`
+	UpdatedAt     pgtype.Timestamptz `json:"updated_at"`
+}
+
+type CatalogShelf struct {
+	ShelfKey  string             `json:"shelf_key"`
+	ItemIds   []string           `json:"item_ids"`
+	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+}
+
+type CatalogSyncState struct {
+	ID                 int16              `json:"id"`
+	Epoch              string             `json:"epoch"`
+	ByteOffset         int64              `json:"byte_offset"`
+	IndexEtag          string             `json:"index_etag"`
+	ShelvesEtag        string             `json:"shelves_etag"`
+	Model              string             `json:"model"`
+	Dimensions         int32              `json:"dimensions"`
+	LastMode           string             `json:"last_mode"`
+	LastRecordsApplied int32              `json:"last_records_applied"`
+	LastBytesFetched   int64              `json:"last_bytes_fetched"`
+	LastSyncedAt       pgtype.Timestamptz `json:"last_synced_at"`
+	UpdatedAt          pgtype.Timestamptz `json:"updated_at"`
+}
+
 type Collection struct {
 	ID          uuid.UUID          `json:"id"`
 	ProfileID   uuid.UUID          `json:"profile_id"`

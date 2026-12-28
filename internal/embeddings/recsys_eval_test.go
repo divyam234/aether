@@ -382,13 +382,13 @@ func TestRecSysEval(t *testing.T) {
 		insertCatalogItem := func(title, overview string, vec []float32) uuid.UUID {
 			id := uuid.New()
 			if _, err := store.Pool.Exec(ctx,
-				`INSERT INTO media_items (id, kind, title, overview, content_rating_rank, search_vector) VALUES ($1, 'movie', $2, $3, 10, setweight(to_tsvector('english', $2), 'A') || setweight(to_tsvector('english', $3), 'B'))`,
+				gendb.RenderSchema(`INSERT INTO /* TEMPLATE: schema */media_items (id, kind, title, overview, content_rating_rank, search_vector) VALUES ($1, 'movie', $2, $3, 10, setweight(to_tsvector('english', $2), 'A') || setweight(to_tsvector('english', $3), 'B'))`),
 				id, title, overview,
 			); err != nil {
 				t.Fatalf("insert media_item %s: %v", title, err)
 			}
 			t.Cleanup(func() {
-				_, _ = store.Pool.Exec(context.Background(), `DELETE FROM media_items WHERE id = $1`, id)
+				_, _ = store.Pool.Exec(context.Background(), gendb.RenderSchema(`DELETE FROM /* TEMPLATE: schema */media_items WHERE id = $1`), id)
 			})
 			if err := store.Queries.UpsertMediaEmbedding(ctx, gendb.UpsertMediaEmbeddingParams{
 				MediaItemID: id,
@@ -459,7 +459,7 @@ func TestRecSysEval(t *testing.T) {
 		// Regression 4: Verify EXPLAIN on 768-D halfvec cosine query executes cleanly with VectorChord.
 		qVec := pgvector.NewHalfVector(makeVec768(0.98, 0.12, 0, 0))
 		rows, err := store.Pool.Query(ctx,
-			`EXPLAIN SELECT media_item_id FROM media_embeddings WHERE dimensions = 768 ORDER BY (embedding::halfvec(768)) <=> $1::halfvec(768) LIMIT 5`,
+			gendb.RenderSchema(`EXPLAIN SELECT media_item_id FROM /* TEMPLATE: schema */media_embeddings WHERE dimensions = 768 ORDER BY (embedding::halfvec(768)) <=> $1::halfvec(768) LIMIT 5`),
 			qVec,
 		)
 		if err != nil {
@@ -482,16 +482,16 @@ func TestRecSysEval(t *testing.T) {
 		userID := uuid.New()
 		profileID := uuid.New()
 		if _, err := store.Pool.Exec(ctx,
-			`INSERT INTO users (id, username, email, password_hash, role) VALUES ($1, $2, $3, 'hash', 'admin')`,
+			gendb.RenderSchema(`INSERT INTO /* TEMPLATE: schema */users (id, username, email, password_hash, role) VALUES ($1, $2, $3, 'hash', 'admin')`),
 			userID, "eval_"+userID.String()[:8], "eval_"+userID.String()[:8]+"@example.com",
 		); err != nil {
 			t.Fatalf("insert test user: %v", err)
 		}
 		t.Cleanup(func() {
-			_, _ = store.Pool.Exec(context.Background(), `DELETE FROM users WHERE id = $1`, userID)
+			_, _ = store.Pool.Exec(context.Background(), gendb.RenderSchema(`DELETE FROM /* TEMPLATE: schema */users WHERE id = $1`), userID)
 		})
 		if _, err := store.Pool.Exec(ctx,
-			`INSERT INTO profiles (id, user_id, name) VALUES ($1, $2, 'EvalProfile')`,
+			gendb.RenderSchema(`INSERT INTO /* TEMPLATE: schema */profiles (id, user_id, name) VALUES ($1, $2, 'EvalProfile')`),
 			profileID, userID,
 		); err != nil {
 			t.Fatalf("insert test profile: %v", err)

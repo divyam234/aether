@@ -14,14 +14,14 @@ import (
 
 const countMediaItems = `-- name: CountMediaItems :one
 SELECT COUNT(*)
-FROM media_items m
+FROM /* TEMPLATE: schema */media_items m
 WHERE ($1::text IS NULL OR m.kind = $1::text)
   AND m.content_rating_rank <= $2::smallint
   AND ($3::text IS NULL OR $3::text = ANY(m.genres))
   AND (
       $4::uuid IS NULL
       OR EXISTS (
-          SELECT 1 FROM media_files mf
+          SELECT 1 FROM /* TEMPLATE: schema */media_files mf
           WHERE mf.media_item_id = m.id
             AND mf.library_id = $4::uuid
             AND mf.missing_since IS NULL
@@ -49,7 +49,7 @@ func (q *Queries) CountMediaItems(ctx context.Context, arg CountMediaItemsParams
 }
 
 const createMediaFile = `-- name: CreateMediaFile :one
-INSERT INTO media_files (
+INSERT INTO /* TEMPLATE: schema */media_files (
     id, library_id, media_item_id, episode_id, file_path, file_size, file_mtime,
     file_hash, container, edition
 ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
@@ -113,7 +113,7 @@ func (q *Queries) CreateMediaFile(ctx context.Context, arg CreateMediaFileParams
 }
 
 const createMediaItem = `-- name: CreateMediaItem :one
-INSERT INTO media_items (
+INSERT INTO /* TEMPLATE: schema */media_items (
     id, kind, title, original_title, overview, release_year, rating,
     runtime_seconds, genres, external_ids, poster_key, backdrop_key, accent_color, search_vector
 ) VALUES (
@@ -186,7 +186,7 @@ func (q *Queries) CreateMediaItem(ctx context.Context, arg CreateMediaItemParams
 }
 
 const deleteExpiredMissingMediaFiles = `-- name: DeleteExpiredMissingMediaFiles :execrows
-DELETE FROM media_files
+DELETE FROM /* TEMPLATE: schema */media_files
 WHERE missing_since IS NOT NULL AND missing_since < $1
 `
 
@@ -199,7 +199,7 @@ func (q *Queries) DeleteExpiredMissingMediaFiles(ctx context.Context, missingSin
 }
 
 const deleteMediaItem = `-- name: DeleteMediaItem :execrows
-DELETE FROM media_items WHERE id = $1
+DELETE FROM /* TEMPLATE: schema */media_items WHERE id = $1
 `
 
 func (q *Queries) DeleteMediaItem(ctx context.Context, id uuid.UUID) (int64, error) {
@@ -211,7 +211,7 @@ func (q *Queries) DeleteMediaItem(ctx context.Context, id uuid.UUID) (int64, err
 }
 
 const findMediaItemByExternalID = `-- name: FindMediaItemByExternalID :one
-SELECT id, kind, title, original_title, overview, release_year, rating, runtime_seconds, genres, external_ids, poster_key, backdrop_key, accent_color, search_vector, created_at, updated_at, content_rating, content_rating_rank, tagline, studios, metadata_locked FROM media_items
+SELECT id, kind, title, original_title, overview, release_year, rating, runtime_seconds, genres, external_ids, poster_key, backdrop_key, accent_color, search_vector, created_at, updated_at, content_rating, content_rating_rank, tagline, studios, metadata_locked FROM /* TEMPLATE: schema */media_items
 WHERE ($1::text IS NOT NULL AND external_ids->>'imdb' = $1::text)
    OR ($2::text IS NOT NULL AND external_ids->>'tmdb' = $2::text)
    OR ($3::text IS NOT NULL AND external_ids->>'anilist' = $3::text)
@@ -254,7 +254,7 @@ func (q *Queries) FindMediaItemByExternalID(ctx context.Context, arg FindMediaIt
 }
 
 const findMediaItemByTitleAndKind = `-- name: FindMediaItemByTitleAndKind :one
-SELECT id, kind, title, original_title, overview, release_year, rating, runtime_seconds, genres, external_ids, poster_key, backdrop_key, accent_color, search_vector, created_at, updated_at, content_rating, content_rating_rank, tagline, studios, metadata_locked FROM media_items
+SELECT id, kind, title, original_title, overview, release_year, rating, runtime_seconds, genres, external_ids, poster_key, backdrop_key, accent_color, search_vector, created_at, updated_at, content_rating, content_rating_rank, tagline, studios, metadata_locked FROM /* TEMPLATE: schema */media_items
 WHERE kind = $1 AND lower(title) = lower($2)
   AND ($3::int IS NULL OR release_year = $3::int)
 LIMIT 1
@@ -296,7 +296,7 @@ func (q *Queries) FindMediaItemByTitleAndKind(ctx context.Context, arg FindMedia
 }
 
 const findMissingMediaFileByHashAndSize = `-- name: FindMissingMediaFileByHashAndSize :one
-SELECT id, library_id, media_item_id, episode_id, file_path, file_size, file_mtime, file_hash, container, video_spec, audio_tracks, subtitle_tracks, resolution, hdr_format, bitrate, duration_secs, edition, thumbnail_key, sprite_key, vtt_key, probed_at, missing_since, created_at, updated_at FROM media_files
+SELECT id, library_id, media_item_id, episode_id, file_path, file_size, file_mtime, file_hash, container, video_spec, audio_tracks, subtitle_tracks, resolution, hdr_format, bitrate, duration_secs, edition, thumbnail_key, sprite_key, vtt_key, probed_at, missing_since, created_at, updated_at FROM /* TEMPLATE: schema */media_files
 WHERE library_id = $1 AND file_hash = $2 AND file_size = $3
 LIMIT 1
 `
@@ -340,7 +340,7 @@ func (q *Queries) FindMissingMediaFileByHashAndSize(ctx context.Context, arg Fin
 }
 
 const getEpisode = `-- name: GetEpisode :one
-SELECT id, season_id, media_item_id, season_number, episode_number, absolute_number, title, overview, runtime_seconds, still_key, created_at, updated_at FROM episodes WHERE id = $1
+SELECT id, season_id, media_item_id, season_number, episode_number, absolute_number, title, overview, runtime_seconds, still_key, created_at, updated_at FROM /* TEMPLATE: schema */episodes WHERE id = $1
 `
 
 func (q *Queries) GetEpisode(ctx context.Context, id uuid.UUID) (Episode, error) {
@@ -364,7 +364,7 @@ func (q *Queries) GetEpisode(ctx context.Context, id uuid.UUID) (Episode, error)
 }
 
 const getMediaFile = `-- name: GetMediaFile :one
-SELECT id, library_id, media_item_id, episode_id, file_path, file_size, file_mtime, file_hash, container, video_spec, audio_tracks, subtitle_tracks, resolution, hdr_format, bitrate, duration_secs, edition, thumbnail_key, sprite_key, vtt_key, probed_at, missing_since, created_at, updated_at FROM media_files WHERE id = $1
+SELECT id, library_id, media_item_id, episode_id, file_path, file_size, file_mtime, file_hash, container, video_spec, audio_tracks, subtitle_tracks, resolution, hdr_format, bitrate, duration_secs, edition, thumbnail_key, sprite_key, vtt_key, probed_at, missing_since, created_at, updated_at FROM /* TEMPLATE: schema */media_files WHERE id = $1
 `
 
 func (q *Queries) GetMediaFile(ctx context.Context, id uuid.UUID) (MediaFile, error) {
@@ -400,7 +400,7 @@ func (q *Queries) GetMediaFile(ctx context.Context, id uuid.UUID) (MediaFile, er
 }
 
 const getMediaFileByPath = `-- name: GetMediaFileByPath :one
-SELECT id, library_id, media_item_id, episode_id, file_path, file_size, file_mtime, file_hash, container, video_spec, audio_tracks, subtitle_tracks, resolution, hdr_format, bitrate, duration_secs, edition, thumbnail_key, sprite_key, vtt_key, probed_at, missing_since, created_at, updated_at FROM media_files WHERE file_path = $1
+SELECT id, library_id, media_item_id, episode_id, file_path, file_size, file_mtime, file_hash, container, video_spec, audio_tracks, subtitle_tracks, resolution, hdr_format, bitrate, duration_secs, edition, thumbnail_key, sprite_key, vtt_key, probed_at, missing_since, created_at, updated_at FROM /* TEMPLATE: schema */media_files WHERE file_path = $1
 `
 
 func (q *Queries) GetMediaFileByPath(ctx context.Context, filePath string) (MediaFile, error) {
@@ -436,7 +436,7 @@ func (q *Queries) GetMediaFileByPath(ctx context.Context, filePath string) (Medi
 }
 
 const getMediaItem = `-- name: GetMediaItem :one
-SELECT id, kind, title, original_title, overview, release_year, rating, runtime_seconds, genres, external_ids, poster_key, backdrop_key, accent_color, search_vector, created_at, updated_at, content_rating, content_rating_rank, tagline, studios, metadata_locked FROM media_items WHERE id = $1
+SELECT id, kind, title, original_title, overview, release_year, rating, runtime_seconds, genres, external_ids, poster_key, backdrop_key, accent_color, search_vector, created_at, updated_at, content_rating, content_rating_rank, tagline, studios, metadata_locked FROM /* TEMPLATE: schema */media_items WHERE id = $1
 `
 
 func (q *Queries) GetMediaItem(ctx context.Context, id uuid.UUID) (MediaItem, error) {
@@ -469,7 +469,7 @@ func (q *Queries) GetMediaItem(ctx context.Context, id uuid.UUID) (MediaItem, er
 }
 
 const listEpisodesByMediaItem = `-- name: ListEpisodesByMediaItem :many
-SELECT id, season_id, media_item_id, season_number, episode_number, absolute_number, title, overview, runtime_seconds, still_key, created_at, updated_at FROM episodes
+SELECT id, season_id, media_item_id, season_number, episode_number, absolute_number, title, overview, runtime_seconds, still_key, created_at, updated_at FROM /* TEMPLATE: schema */episodes
 WHERE media_item_id = $1
 ORDER BY season_number ASC, episode_number ASC
 `
@@ -512,10 +512,10 @@ SELECT
     m.id,
     m.external_ids,
     EXISTS (
-        SELECT 1 FROM media_files mf
+        SELECT 1 FROM /* TEMPLATE: schema */media_files mf
         WHERE mf.media_item_id = m.id AND mf.missing_since IS NULL
     ) AS has_local_file
-FROM media_items m
+FROM /* TEMPLATE: schema */media_items m
 WHERE m.external_ids <> '{}'::jsonb
 `
 
@@ -546,7 +546,7 @@ func (q *Queries) ListMediaExternalIDPresence(ctx context.Context) ([]ListMediaE
 }
 
 const listMediaFilesByEpisode = `-- name: ListMediaFilesByEpisode :many
-SELECT id, library_id, media_item_id, episode_id, file_path, file_size, file_mtime, file_hash, container, video_spec, audio_tracks, subtitle_tracks, resolution, hdr_format, bitrate, duration_secs, edition, thumbnail_key, sprite_key, vtt_key, probed_at, missing_since, created_at, updated_at FROM media_files
+SELECT id, library_id, media_item_id, episode_id, file_path, file_size, file_mtime, file_hash, container, video_spec, audio_tracks, subtitle_tracks, resolution, hdr_format, bitrate, duration_secs, edition, thumbnail_key, sprite_key, vtt_key, probed_at, missing_since, created_at, updated_at FROM /* TEMPLATE: schema */media_files
 WHERE episode_id = $1 AND missing_since IS NULL
 ORDER BY bitrate DESC, file_size DESC
 `
@@ -597,7 +597,7 @@ func (q *Queries) ListMediaFilesByEpisode(ctx context.Context, episodeID uuid.Nu
 }
 
 const listMediaFilesByLibrary = `-- name: ListMediaFilesByLibrary :many
-SELECT id, library_id, media_item_id, episode_id, file_path, file_size, file_mtime, file_hash, container, video_spec, audio_tracks, subtitle_tracks, resolution, hdr_format, bitrate, duration_secs, edition, thumbnail_key, sprite_key, vtt_key, probed_at, missing_since, created_at, updated_at FROM media_files WHERE library_id = $1
+SELECT id, library_id, media_item_id, episode_id, file_path, file_size, file_mtime, file_hash, container, video_spec, audio_tracks, subtitle_tracks, resolution, hdr_format, bitrate, duration_secs, edition, thumbnail_key, sprite_key, vtt_key, probed_at, missing_since, created_at, updated_at FROM /* TEMPLATE: schema */media_files WHERE library_id = $1
 `
 
 func (q *Queries) ListMediaFilesByLibrary(ctx context.Context, libraryID uuid.UUID) ([]MediaFile, error) {
@@ -646,7 +646,7 @@ func (q *Queries) ListMediaFilesByLibrary(ctx context.Context, libraryID uuid.UU
 }
 
 const listMediaFilesByMediaItem = `-- name: ListMediaFilesByMediaItem :many
-SELECT id, library_id, media_item_id, episode_id, file_path, file_size, file_mtime, file_hash, container, video_spec, audio_tracks, subtitle_tracks, resolution, hdr_format, bitrate, duration_secs, edition, thumbnail_key, sprite_key, vtt_key, probed_at, missing_since, created_at, updated_at FROM media_files
+SELECT id, library_id, media_item_id, episode_id, file_path, file_size, file_mtime, file_hash, container, video_spec, audio_tracks, subtitle_tracks, resolution, hdr_format, bitrate, duration_secs, edition, thumbnail_key, sprite_key, vtt_key, probed_at, missing_since, created_at, updated_at FROM /* TEMPLATE: schema */media_files
 WHERE media_item_id = $1 AND missing_since IS NULL
 ORDER BY bitrate DESC, file_size DESC
 `
@@ -698,14 +698,14 @@ func (q *Queries) ListMediaFilesByMediaItem(ctx context.Context, mediaItemID uui
 
 const listMediaItems = `-- name: ListMediaItems :many
 SELECT m.id, m.kind, m.title, m.original_title, m.overview, m.release_year, m.rating, m.runtime_seconds, m.genres, m.external_ids, m.poster_key, m.backdrop_key, m.accent_color, m.search_vector, m.created_at, m.updated_at, m.content_rating, m.content_rating_rank, m.tagline, m.studios, m.metadata_locked
-FROM media_items m
+FROM /* TEMPLATE: schema */media_items m
 WHERE ($3::text IS NULL OR m.kind = $3::text)
   AND m.content_rating_rank <= $4::smallint
   AND ($5::text IS NULL OR $5::text = ANY(m.genres))
   AND (
       $6::uuid IS NULL
       OR EXISTS (
-          SELECT 1 FROM media_files mf
+          SELECT 1 FROM /* TEMPLATE: schema */media_files mf
           WHERE mf.media_item_id = m.id
             AND mf.library_id = $6::uuid
             AND mf.missing_since IS NULL
@@ -781,23 +781,23 @@ func (q *Queries) ListMediaItems(ctx context.Context, arg ListMediaItemsParams) 
 
 const listReferencedCacheKeys = `-- name: ListReferencedCacheKeys :many
 SELECT key FROM (
-    SELECT poster_key AS key FROM media_items WHERE poster_key IS NOT NULL
+    SELECT poster_key AS key FROM /* TEMPLATE: schema */media_items WHERE poster_key IS NOT NULL
     UNION
-    SELECT backdrop_key AS key FROM media_items WHERE backdrop_key IS NOT NULL
+    SELECT backdrop_key AS key FROM /* TEMPLATE: schema */media_items WHERE backdrop_key IS NOT NULL
     UNION
-    SELECT poster_key AS key FROM seasons WHERE poster_key IS NOT NULL
+    SELECT poster_key AS key FROM /* TEMPLATE: schema */seasons WHERE poster_key IS NOT NULL
     UNION
-    SELECT still_key AS key FROM episodes WHERE still_key IS NOT NULL
+    SELECT still_key AS key FROM /* TEMPLATE: schema */episodes WHERE still_key IS NOT NULL
     UNION
-    SELECT thumbnail_key AS key FROM media_files WHERE thumbnail_key IS NOT NULL
+    SELECT thumbnail_key AS key FROM /* TEMPLATE: schema */media_files WHERE thumbnail_key IS NOT NULL
     UNION
-    SELECT sprite_key AS key FROM media_files WHERE sprite_key IS NOT NULL
+    SELECT sprite_key AS key FROM /* TEMPLATE: schema */media_files WHERE sprite_key IS NOT NULL
     UNION
-    SELECT vtt_key AS key FROM media_files WHERE vtt_key IS NOT NULL
+    SELECT vtt_key AS key FROM /* TEMPLATE: schema */media_files WHERE vtt_key IS NOT NULL
     UNION
-    SELECT profile_key AS key FROM people WHERE profile_key IS NOT NULL
+    SELECT profile_key AS key FROM /* TEMPLATE: schema */people WHERE profile_key IS NOT NULL
     UNION
-    SELECT elem->>'cache_key' AS key FROM media_files, LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(subtitle_tracks) = 'array' THEN subtitle_tracks ELSE '[]'::jsonb END) AS elem WHERE elem->>'cache_key' IS NOT NULL AND elem->>'cache_key' <> ''
+    SELECT elem->>'cache_key' AS key FROM /* TEMPLATE: schema */media_files, LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(subtitle_tracks) = 'array' THEN subtitle_tracks ELSE '[]'::jsonb END) AS elem WHERE elem->>'cache_key' IS NOT NULL AND elem->>'cache_key' <> ''
 ) AS keys
 `
 
@@ -822,7 +822,7 @@ func (q *Queries) ListReferencedCacheKeys(ctx context.Context) ([]pgtype.Text, e
 }
 
 const listSeasonsByMediaItem = `-- name: ListSeasonsByMediaItem :many
-SELECT id, media_item_id, season_number, title, overview, poster_key, created_at, updated_at FROM seasons
+SELECT id, media_item_id, season_number, title, overview, poster_key, created_at, updated_at FROM /* TEMPLATE: schema */seasons
 WHERE media_item_id = $1
 ORDER BY season_number ASC
 `
@@ -857,7 +857,7 @@ func (q *Queries) ListSeasonsByMediaItem(ctx context.Context, mediaItemID uuid.U
 }
 
 const markMediaFileMissing = `-- name: MarkMediaFileMissing :exec
-UPDATE media_files
+UPDATE /* TEMPLATE: schema */media_files
 SET missing_since = COALESCE(missing_since, NOW()), updated_at = NOW()
 WHERE id = $1
 `
@@ -868,7 +868,7 @@ func (q *Queries) MarkMediaFileMissing(ctx context.Context, id uuid.UUID) error 
 }
 
 const refreshMediaItemSearchVector = `-- name: RefreshMediaItemSearchVector :exec
-UPDATE media_items
+UPDATE /* TEMPLATE: schema */media_items
 SET search_vector =
     setweight(to_tsvector('english', coalesce(title, '')), 'A') ||
     setweight(to_tsvector('english', coalesce(original_title, '')), 'B') ||
@@ -884,7 +884,7 @@ func (q *Queries) RefreshMediaItemSearchVector(ctx context.Context, id uuid.UUID
 }
 
 const relocateMediaFile = `-- name: RelocateMediaFile :one
-UPDATE media_files
+UPDATE /* TEMPLATE: schema */media_files
 SET file_path = $2, file_mtime = $3, missing_since = NULL, updated_at = NOW()
 WHERE id = $1
 RETURNING id, library_id, media_item_id, episode_id, file_path, file_size, file_mtime, file_hash, container, video_spec, audio_tracks, subtitle_tracks, resolution, hdr_format, bitrate, duration_secs, edition, thumbnail_key, sprite_key, vtt_key, probed_at, missing_since, created_at, updated_at
@@ -930,7 +930,7 @@ func (q *Queries) RelocateMediaFile(ctx context.Context, arg RelocateMediaFilePa
 
 const searchMediaItems = `-- name: SearchMediaItems :many
 SELECT m.id, m.kind, m.title, m.original_title, m.overview, m.release_year, m.rating, m.runtime_seconds, m.genres, m.external_ids, m.poster_key, m.backdrop_key, m.accent_color, m.search_vector, m.created_at, m.updated_at, m.content_rating, m.content_rating_rank, m.tagline, m.studios, m.metadata_locked
-FROM media_items m
+FROM /* TEMPLATE: schema */media_items m
 WHERE ($2::text IS NULL OR m.kind = $2::text)
   AND m.content_rating_rank <= $3::smallint
   AND (
@@ -1002,7 +1002,7 @@ func (q *Queries) SearchMediaItems(ctx context.Context, arg SearchMediaItemsPara
 }
 
 const updateEpisodeStill = `-- name: UpdateEpisodeStill :exec
-UPDATE episodes
+UPDATE /* TEMPLATE: schema */episodes
 SET still_key = COALESCE(still_key, $2),
     updated_at = NOW()
 WHERE id = $1
@@ -1019,7 +1019,7 @@ func (q *Queries) UpdateEpisodeStill(ctx context.Context, arg UpdateEpisodeStill
 }
 
 const updateMediaFileProbe = `-- name: UpdateMediaFileProbe :one
-UPDATE media_files
+UPDATE /* TEMPLATE: schema */media_files
 SET media_item_id = COALESCE($2, media_item_id),
     episode_id = COALESCE($3, episode_id),
     container = $4,
@@ -1099,7 +1099,7 @@ func (q *Queries) UpdateMediaFileProbe(ctx context.Context, arg UpdateMediaFileP
 }
 
 const updateMediaFileSubtitles = `-- name: UpdateMediaFileSubtitles :exec
-UPDATE media_files
+UPDATE /* TEMPLATE: schema */media_files
 SET subtitle_tracks = $2, updated_at = NOW()
 WHERE id = $1
 `
@@ -1115,7 +1115,7 @@ func (q *Queries) UpdateMediaFileSubtitles(ctx context.Context, arg UpdateMediaF
 }
 
 const updateMediaFileThumbnails = `-- name: UpdateMediaFileThumbnails :one
-UPDATE media_files
+UPDATE /* TEMPLATE: schema */media_files
 SET thumbnail_key = COALESCE($2, thumbnail_key),
     sprite_key = COALESCE($3, sprite_key),
     vtt_key = COALESCE($4, vtt_key),
@@ -1169,7 +1169,7 @@ func (q *Queries) UpdateMediaFileThumbnails(ctx context.Context, arg UpdateMedia
 }
 
 const updateMediaItemArtwork = `-- name: UpdateMediaItemArtwork :one
-UPDATE media_items
+UPDATE /* TEMPLATE: schema */media_items
 SET poster_key = COALESCE($2, poster_key),
     backdrop_key = COALESCE($3, backdrop_key),
     accent_color = COALESCE($4, accent_color),
@@ -1220,7 +1220,7 @@ func (q *Queries) UpdateMediaItemArtwork(ctx context.Context, arg UpdateMediaIte
 }
 
 const updateMediaItemMetadata = `-- name: UpdateMediaItemMetadata :one
-UPDATE media_items
+UPDATE /* TEMPLATE: schema */media_items
 SET title = $2,
     original_title = COALESCE($3, original_title),
     overview = COALESCE($4, overview),
@@ -1286,7 +1286,7 @@ func (q *Queries) UpdateMediaItemMetadata(ctx context.Context, arg UpdateMediaIt
 }
 
 const upsertEpisode = `-- name: UpsertEpisode :one
-INSERT INTO episodes (
+INSERT INTO /* TEMPLATE: schema */episodes (
     id, season_id, media_item_id, season_number, episode_number,
     absolute_number, title, overview, runtime_seconds, still_key
 ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
@@ -1345,7 +1345,7 @@ func (q *Queries) UpsertEpisode(ctx context.Context, arg UpsertEpisodeParams) (E
 }
 
 const upsertSeason = `-- name: UpsertSeason :one
-INSERT INTO seasons (id, media_item_id, season_number, title, overview, poster_key)
+INSERT INTO /* TEMPLATE: schema */seasons (id, media_item_id, season_number, title, overview, poster_key)
 VALUES ($1, $2, $3, $4, $5, $6)
 ON CONFLICT (media_item_id, season_number) DO UPDATE
 SET title = EXCLUDED.title,

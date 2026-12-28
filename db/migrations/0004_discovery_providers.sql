@@ -1,6 +1,6 @@
 -- +goose Up
 -- +goose StatementBegin
-CREATE TABLE IF NOT EXISTS discovery_providers (
+CREATE TABLE IF NOT EXISTS /* TEMPLATE: schema */discovery_providers (
     provider          TEXT PRIMARY KEY CHECK (provider IN ('tmdb', 'anilist', 'mdblist', 'trakt')),
     api_key_encrypted BYTEA,
     key_preview       TEXT NOT NULL DEFAULT '',
@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS discovery_providers (
     updated_at        TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE TABLE IF NOT EXISTS curated_lists (
+CREATE TABLE IF NOT EXISTS /* TEMPLATE: schema */curated_lists (
     id           UUID PRIMARY KEY,
     provider     TEXT NOT NULL CHECK (provider IN ('mdblist', 'trakt')),
     name         TEXT NOT NULL,
@@ -21,11 +21,11 @@ CREATE TABLE IF NOT EXISTS curated_lists (
 );
 
 CREATE INDEX IF NOT EXISTS idx_curated_lists_enabled_priority
-    ON curated_lists(enabled, priority ASC, created_at ASC);
+    ON /* TEMPLATE: schema */curated_lists(enabled, priority ASC, created_at ASC);
 -- +goose StatementEnd
 
 -- +goose Down
 -- +goose StatementBegin
-DROP TABLE IF EXISTS curated_lists;
-DROP TABLE IF EXISTS discovery_providers;
+DROP TABLE IF EXISTS /* TEMPLATE: schema */curated_lists;
+DROP TABLE IF EXISTS /* TEMPLATE: schema */discovery_providers;
 -- +goose StatementEnd

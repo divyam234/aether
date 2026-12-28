@@ -42,13 +42,13 @@ func main() {
 
 		switch dir {
 		case "up":
-			if err := db.MigrateUp(ctx, store.Pool); err != nil {
+			if err := db.MigrateUp(ctx, store.Pool, cfg.DBSchema); err != nil {
 				logger.Error("migrate up failed", "err", err)
 				os.Exit(1)
 			}
 			logger.Info("migrations applied successfully")
 		case "down":
-			if err := db.MigrateDown(ctx, store.Pool); err != nil {
+			if err := db.MigrateDown(ctx, store.Pool, cfg.DBSchema); err != nil {
 				logger.Error("migrate down failed", "err", err)
 				os.Exit(1)
 			}

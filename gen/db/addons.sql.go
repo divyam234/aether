@@ -13,7 +13,7 @@ import (
 )
 
 const createAddon = `-- name: CreateAddon :one
-INSERT INTO addons (id, name, manifest_url, addon_id, version, description, manifest_json, priority, enabled)
+INSERT INTO /* TEMPLATE: schema */addons (id, name, manifest_url, addon_id, version, description, manifest_json, priority, enabled)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 RETURNING id, name, manifest_url, addon_id, version, description, manifest_json, priority, enabled, created_at, updated_at
 `
@@ -60,7 +60,7 @@ func (q *Queries) CreateAddon(ctx context.Context, arg CreateAddonParams) (Addon
 }
 
 const deleteAddon = `-- name: DeleteAddon :execrows
-DELETE FROM addons WHERE id = $1
+DELETE FROM /* TEMPLATE: schema */addons WHERE id = $1
 `
 
 func (q *Queries) DeleteAddon(ctx context.Context, id uuid.UUID) (int64, error) {
@@ -72,7 +72,7 @@ func (q *Queries) DeleteAddon(ctx context.Context, id uuid.UUID) (int64, error) 
 }
 
 const getAddon = `-- name: GetAddon :one
-SELECT id, name, manifest_url, addon_id, version, description, manifest_json, priority, enabled, created_at, updated_at FROM addons WHERE id = $1
+SELECT id, name, manifest_url, addon_id, version, description, manifest_json, priority, enabled, created_at, updated_at FROM /* TEMPLATE: schema */addons WHERE id = $1
 `
 
 func (q *Queries) GetAddon(ctx context.Context, id uuid.UUID) (Addon, error) {
@@ -95,7 +95,7 @@ func (q *Queries) GetAddon(ctx context.Context, id uuid.UUID) (Addon, error) {
 }
 
 const listAddons = `-- name: ListAddons :many
-SELECT id, name, manifest_url, addon_id, version, description, manifest_json, priority, enabled, created_at, updated_at FROM addons ORDER BY priority ASC, created_at ASC
+SELECT id, name, manifest_url, addon_id, version, description, manifest_json, priority, enabled, created_at, updated_at FROM /* TEMPLATE: schema */addons ORDER BY priority ASC, created_at ASC
 `
 
 func (q *Queries) ListAddons(ctx context.Context) ([]Addon, error) {
@@ -131,7 +131,7 @@ func (q *Queries) ListAddons(ctx context.Context) ([]Addon, error) {
 }
 
 const listEnabledAddons = `-- name: ListEnabledAddons :many
-SELECT id, name, manifest_url, addon_id, version, description, manifest_json, priority, enabled, created_at, updated_at FROM addons WHERE enabled = TRUE ORDER BY priority ASC, created_at ASC
+SELECT id, name, manifest_url, addon_id, version, description, manifest_json, priority, enabled, created_at, updated_at FROM /* TEMPLATE: schema */addons WHERE enabled = TRUE ORDER BY priority ASC, created_at ASC
 `
 
 func (q *Queries) ListEnabledAddons(ctx context.Context) ([]Addon, error) {
@@ -167,7 +167,7 @@ func (q *Queries) ListEnabledAddons(ctx context.Context) ([]Addon, error) {
 }
 
 const updateAddon = `-- name: UpdateAddon :one
-UPDATE addons
+UPDATE /* TEMPLATE: schema */addons
 SET name = COALESCE($2::text, name),
     priority = COALESCE($3::int, priority),
     enabled = COALESCE($4::bool, enabled),

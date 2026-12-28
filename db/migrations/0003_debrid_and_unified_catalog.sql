@@ -1,6 +1,6 @@
 -- +goose Up
 -- +goose StatementBegin
-CREATE TABLE IF NOT EXISTS debrid_accounts (
+CREATE TABLE IF NOT EXISTS /* TEMPLATE: schema */debrid_accounts (
     id                UUID PRIMARY KEY,
     provider          TEXT NOT NULL CHECK (provider IN (
         'realdebrid', 'torbox', 'alldebrid', 'premiumize',
@@ -20,10 +20,10 @@ CREATE TABLE IF NOT EXISTS debrid_accounts (
 );
 
 CREATE INDEX IF NOT EXISTS idx_debrid_accounts_enabled_priority
-    ON debrid_accounts(enabled, priority ASC);
+    ON /* TEMPLATE: schema */debrid_accounts(enabled, priority ASC);
 -- +goose StatementEnd
 
 -- +goose Down
 -- +goose StatementBegin
-DROP TABLE IF EXISTS debrid_accounts;
+DROP TABLE IF EXISTS /* TEMPLATE: schema */debrid_accounts;
 -- +goose StatementEnd

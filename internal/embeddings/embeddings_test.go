@@ -181,7 +181,8 @@ func TestPgvectorSimilarAndMultiClusterRecommend(t *testing.T) {
 	// Verify VectorChord vchordrq halfvec index was created by migrations.
 	var idxDef string
 	if err := store.Pool.QueryRow(ctx,
-		`SELECT indexdef FROM pg_indexes WHERE tablename = 'media_embeddings' AND indexname = 'idx_media_embeddings_vchordrq_768'`,
+		`SELECT indexdef FROM pg_indexes WHERE schemaname = $1 AND tablename = 'media_embeddings' AND indexname = 'idx_media_embeddings_vchordrq_768'`,
+		gendb.CurrentSchema(),
 	).Scan(&idxDef); err != nil {
 		t.Fatalf("expected vchordrq index on media_embeddings: %v", err)
 	}
@@ -192,13 +193,13 @@ func TestPgvectorSimilarAndMultiClusterRecommend(t *testing.T) {
 	insertItem := func(title, overview string, vec []float32) uuid.UUID {
 		id := uuid.New()
 		if _, err := store.Pool.Exec(ctx,
-			`INSERT INTO media_items (id, kind, title, overview, content_rating_rank) VALUES ($1, 'movie', $2, $3, 10)`,
+			gendb.RenderSchema(`INSERT INTO /* TEMPLATE: schema */media_items (id, kind, title, overview, content_rating_rank) VALUES ($1, 'movie', $2, $3, 10)`),
 			id, title, overview,
 		); err != nil {
 			t.Fatalf("insert media_item %s: %v", title, err)
 		}
 		t.Cleanup(func() {
-			_, _ = store.Pool.Exec(context.Background(), `DELETE FROM media_items WHERE id = $1`, id)
+			_, _ = store.Pool.Exec(context.Background(), gendb.RenderSchema(`DELETE FROM /* TEMPLATE: schema */media_items WHERE id = $1`), id)
 		})
 		norm := Normalize(vec)
 		if err := store.Queries.UpsertMediaEmbedding(ctx, gendb.UpsertMediaEmbeddingParams{

@@ -30,19 +30,19 @@ func (h *Handler) ListServerJobs(ctx context.Context, params oas.ListServerJobsP
 	}
 
 	var activeCount, pendingCount int64
-	_ = h.pool.QueryRow(ctx, `
+	_ = h.pool.QueryRow(ctx, gendb.RenderSchema(`
 		SELECT
 			COUNT(*) FILTER (WHERE state = 'running')::bigint,
 			COUNT(*) FILTER (WHERE state IN ('available', 'scheduled', 'retryable', 'pending'))::bigint
-		FROM public.river_job
-	`).Scan(&activeCount, &pendingCount)
+		FROM /* TEMPLATE: schema */river_job
+	`)).Scan(&activeCount, &pendingCount)
 
-	rows, err := h.pool.Query(ctx, `
+	rows, err := h.pool.Query(ctx, gendb.RenderSchema(`
 		SELECT id, kind, queue, state::text, attempt, created_at, attempted_at
-		FROM public.river_job
+		FROM /* TEMPLATE: schema */river_job
 		ORDER BY id DESC
 		LIMIT $1
-	`, limit)
+	`), limit)
 	if err != nil {
 		e := errEnv("internal_error", err.Error())
 		return (*oas.ListServerJobsInternalServerError)(&e), nil

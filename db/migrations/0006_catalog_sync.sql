@@ -1,6 +1,6 @@
 -- +goose Up
 -- +goose StatementBegin
-CREATE TABLE IF NOT EXISTS catalog_sync_state (
+CREATE TABLE IF NOT EXISTS /* TEMPLATE: schema */catalog_sync_state (
     id                   SMALLINT PRIMARY KEY CHECK (id = 1),
     epoch                TEXT NOT NULL DEFAULT '',
     byte_offset          BIGINT NOT NULL DEFAULT 0,
@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS catalog_sync_state (
     updated_at           TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE TABLE IF NOT EXISTS catalog_items (
+CREATE TABLE IF NOT EXISTS /* TEMPLATE: schema */catalog_items (
     id             TEXT PRIMARY KEY,
     kind           TEXT NOT NULL CHECK (kind IN ('movie', 'series')),
     title          TEXT NOT NULL,
@@ -39,16 +39,16 @@ CREATE TABLE IF NOT EXISTS catalog_items (
 );
 
 CREATE INDEX IF NOT EXISTS idx_catalog_items_kind_votes_rating
-    ON catalog_items(kind, votes DESC, rating DESC);
+    ON /* TEMPLATE: schema */catalog_items(kind, votes DESC, rating DESC);
 
 CREATE INDEX IF NOT EXISTS idx_catalog_items_kind_year
-    ON catalog_items(kind, release_year DESC);
+    ON /* TEMPLATE: schema */catalog_items(kind, release_year DESC);
 
 CREATE INDEX IF NOT EXISTS idx_catalog_items_genres_gin
-    ON catalog_items USING gin(genres);
+    ON /* TEMPLATE: schema */catalog_items USING gin(genres);
 
 CREATE INDEX IF NOT EXISTS idx_catalog_items_vchordrq_768
-    ON catalog_items
+    ON /* TEMPLATE: schema */catalog_items
     USING vchordrq ((embedding::halfvec(768)) halfvec_cosine_ops)
     WITH (options = $$
         residual_quantization = true
@@ -58,13 +58,13 @@ CREATE INDEX IF NOT EXISTS idx_catalog_items_vchordrq_768
     $$)
     WHERE dimensions = 768 AND embedding IS NOT NULL;
 
-CREATE TABLE IF NOT EXISTS catalog_shelves (
+CREATE TABLE IF NOT EXISTS /* TEMPLATE: schema */catalog_shelves (
     shelf_key  TEXT PRIMARY KEY,
     item_ids   TEXT[] NOT NULL DEFAULT '{}',
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE TABLE IF NOT EXISTS catalog_calendar (
+CREATE TABLE IF NOT EXISTS /* TEMPLATE: schema */catalog_calendar (
     id           TEXT NOT NULL,
     kind         TEXT NOT NULL,
     title        TEXT NOT NULL,
@@ -75,13 +75,13 @@ CREATE TABLE IF NOT EXISTS catalog_calendar (
 );
 
 CREATE INDEX IF NOT EXISTS idx_catalog_calendar_release_date
-    ON catalog_calendar(release_date ASC);
+    ON /* TEMPLATE: schema */catalog_calendar(release_date ASC);
 -- +goose StatementEnd
 
 -- +goose Down
 -- +goose StatementBegin
-DROP TABLE IF EXISTS catalog_calendar;
-DROP TABLE IF EXISTS catalog_shelves;
-DROP TABLE IF EXISTS catalog_items;
-DROP TABLE IF EXISTS catalog_sync_state;
+DROP TABLE IF EXISTS /* TEMPLATE: schema */catalog_calendar;
+DROP TABLE IF EXISTS /* TEMPLATE: schema */catalog_shelves;
+DROP TABLE IF EXISTS /* TEMPLATE: schema */catalog_items;
+DROP TABLE IF EXISTS /* TEMPLATE: schema */catalog_sync_state;
 -- +goose StatementEnd

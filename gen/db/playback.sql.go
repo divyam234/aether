@@ -12,7 +12,7 @@ import (
 )
 
 const getLatestPlaybackProgress = `-- name: GetLatestPlaybackProgress :one
-SELECT id, profile_id, media_item_id, episode_id, position_seconds, duration_seconds, completed, updated_at, play_count, last_played_at FROM playback_progress
+SELECT id, profile_id, media_item_id, episode_id, position_seconds, duration_seconds, completed, updated_at, play_count, last_played_at FROM /* TEMPLATE: schema */playback_progress
 WHERE profile_id = $1 AND media_item_id = $2
 ORDER BY updated_at DESC
 LIMIT 1
@@ -42,7 +42,7 @@ func (q *Queries) GetLatestPlaybackProgress(ctx context.Context, arg GetLatestPl
 }
 
 const listContinueWatching = `-- name: ListContinueWatching :many
-SELECT id, profile_id, media_item_id, episode_id, position_seconds, duration_seconds, completed, updated_at, play_count, last_played_at FROM playback_progress
+SELECT id, profile_id, media_item_id, episode_id, position_seconds, duration_seconds, completed, updated_at, play_count, last_played_at FROM /* TEMPLATE: schema */playback_progress
 WHERE profile_id = $1 AND completed = FALSE AND position_seconds > 0
 ORDER BY updated_at DESC
 LIMIT $2
@@ -85,7 +85,7 @@ func (q *Queries) ListContinueWatching(ctx context.Context, arg ListContinueWatc
 }
 
 const upsertEpisodePlaybackProgress = `-- name: UpsertEpisodePlaybackProgress :one
-INSERT INTO playback_progress (id, profile_id, media_item_id, episode_id, position_seconds, duration_seconds, completed, updated_at)
+INSERT INTO /* TEMPLATE: schema */playback_progress (id, profile_id, media_item_id, episode_id, position_seconds, duration_seconds, completed, updated_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, NOW())
 ON CONFLICT (profile_id, media_item_id, episode_id) WHERE episode_id IS NOT NULL
 DO UPDATE SET
@@ -133,7 +133,7 @@ func (q *Queries) UpsertEpisodePlaybackProgress(ctx context.Context, arg UpsertE
 }
 
 const upsertMoviePlaybackProgress = `-- name: UpsertMoviePlaybackProgress :one
-INSERT INTO playback_progress (id, profile_id, media_item_id, episode_id, position_seconds, duration_seconds, completed, updated_at)
+INSERT INTO /* TEMPLATE: schema */playback_progress (id, profile_id, media_item_id, episode_id, position_seconds, duration_seconds, completed, updated_at)
 VALUES ($1, $2, $3, NULL, $4, $5, $6, NOW())
 ON CONFLICT (profile_id, media_item_id) WHERE episode_id IS NULL
 DO UPDATE SET

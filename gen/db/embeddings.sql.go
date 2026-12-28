@@ -14,7 +14,7 @@ import (
 )
 
 const countAllMediaItems = `-- name: CountAllMediaItems :one
-SELECT COUNT(*) FROM media_items
+SELECT COUNT(*) FROM /* TEMPLATE: schema */media_items
 `
 
 func (q *Queries) CountAllMediaItems(ctx context.Context) (int64, error) {
@@ -25,7 +25,7 @@ func (q *Queries) CountAllMediaItems(ctx context.Context) (int64, error) {
 }
 
 const countMediaEmbeddingsByModel = `-- name: CountMediaEmbeddingsByModel :one
-SELECT COUNT(*) FROM media_embeddings WHERE model = $1
+SELECT COUNT(*) FROM /* TEMPLATE: schema */media_embeddings WHERE model = $1
 `
 
 func (q *Queries) CountMediaEmbeddingsByModel(ctx context.Context, model string) (int64, error) {
@@ -36,7 +36,7 @@ func (q *Queries) CountMediaEmbeddingsByModel(ctx context.Context, model string)
 }
 
 const deleteAllMediaEmbeddings = `-- name: DeleteAllMediaEmbeddings :exec
-DELETE FROM media_embeddings
+DELETE FROM /* TEMPLATE: schema */media_embeddings
 `
 
 func (q *Queries) DeleteAllMediaEmbeddings(ctx context.Context) error {
@@ -45,7 +45,7 @@ func (q *Queries) DeleteAllMediaEmbeddings(ctx context.Context) error {
 }
 
 const deleteProfileMediaFeedback = `-- name: DeleteProfileMediaFeedback :exec
-DELETE FROM profile_media_feedback
+DELETE FROM /* TEMPLATE: schema */profile_media_feedback
 WHERE profile_id = $1 AND media_item_id = $2
 `
 
@@ -60,7 +60,7 @@ func (q *Queries) DeleteProfileMediaFeedback(ctx context.Context, arg DeleteProf
 }
 
 const getEmbeddingConfig = `-- name: GetEmbeddingConfig :one
-SELECT id, enabled, endpoint_url, model, api_key_encrypted, key_preview, dimensions, updated_at FROM embedding_config WHERE id = 1
+SELECT id, enabled, endpoint_url, model, api_key_encrypted, key_preview, dimensions, updated_at FROM /* TEMPLATE: schema */embedding_config WHERE id = 1
 `
 
 func (q *Queries) GetEmbeddingConfig(ctx context.Context) (EmbeddingConfig, error) {
@@ -81,7 +81,7 @@ func (q *Queries) GetEmbeddingConfig(ctx context.Context) (EmbeddingConfig, erro
 
 const getMediaEmbeddingHash = `-- name: GetMediaEmbeddingHash :one
 SELECT text_hash
-FROM media_embeddings
+FROM /* TEMPLATE: schema */media_embeddings
 WHERE media_item_id = $1 AND model = $2
 `
 
@@ -99,7 +99,7 @@ func (q *Queries) GetMediaEmbeddingHash(ctx context.Context, arg GetMediaEmbeddi
 
 const getMediaEmbeddingsByIDs = `-- name: GetMediaEmbeddingsByIDs :many
 SELECT media_item_id, dimensions, embedding
-FROM media_embeddings
+FROM /* TEMPLATE: schema */media_embeddings
 WHERE model = $1
   AND media_item_id = ANY($2::uuid[])
 `
@@ -136,7 +136,7 @@ func (q *Queries) GetMediaEmbeddingsByIDs(ctx context.Context, arg GetMediaEmbed
 }
 
 const getMediaItemsByIDs = `-- name: GetMediaItemsByIDs :many
-SELECT id, kind, title, original_title, overview, release_year, rating, runtime_seconds, genres, external_ids, poster_key, backdrop_key, accent_color, search_vector, created_at, updated_at, content_rating, content_rating_rank, tagline, studios, metadata_locked FROM media_items
+SELECT id, kind, title, original_title, overview, release_year, rating, runtime_seconds, genres, external_ids, poster_key, backdrop_key, accent_color, search_vector, created_at, updated_at, content_rating, content_rating_rank, tagline, studios, metadata_locked FROM /* TEMPLATE: schema */media_items
 WHERE id = ANY($1::uuid[])
   AND content_rating_rank <= $2::smallint
 `
@@ -190,7 +190,7 @@ func (q *Queries) GetMediaItemsByIDs(ctx context.Context, arg GetMediaItemsByIDs
 
 const getProfileMediaFeedback = `-- name: GetProfileMediaFeedback :one
 SELECT feedback
-FROM profile_media_feedback
+FROM /* TEMPLATE: schema */profile_media_feedback
 WHERE profile_id = $1 AND media_item_id = $2
 `
 
@@ -211,7 +211,7 @@ WITH semantic AS MATERIALIZED (
     SELECT e.media_item_id AS id,
            (1.0 - (e.embedding <=> $1::halfvec))::float8 AS sim,
            ROW_NUMBER() OVER (ORDER BY e.embedding <=> $1::halfvec ASC) AS r
-    FROM media_embeddings e
+    FROM /* TEMPLATE: schema */media_embeddings e
     WHERE e.model = $2
       AND e.dimensions = $3
     ORDER BY e.embedding <=> $1::halfvec ASC
@@ -220,7 +220,7 @@ WITH semantic AS MATERIALIZED (
 lexical AS MATERIALIZED (
     SELECT m.id,
            ROW_NUMBER() OVER (ORDER BY ts_rank_cd(m.search_vector, websearch_to_tsquery('english', $4)) DESC) AS r
-    FROM media_items m
+    FROM /* TEMPLATE: schema */media_items m
     WHERE m.search_vector @@ websearch_to_tsquery('english', $4)
       AND m.content_rating_rank <= $5::smallint
       AND ($6::text = '' OR m.kind = $6::text)
@@ -231,7 +231,7 @@ SELECT m.id AS media_item_id,
        COALESCE(s.sim, 0.0)::float8 AS semantic_sim
 FROM semantic s
 FULL OUTER JOIN lexical l ON s.id = l.id
-JOIN media_items m ON m.id = COALESCE(s.id, l.id)
+JOIN /* TEMPLATE: schema */media_items m ON m.id = COALESCE(s.id, l.id)
 WHERE m.content_rating_rank <= $5::smallint
   AND ($6::text = '' OR m.kind = $6::text)
 ORDER BY rrf_score DESC, semantic_sim DESC
@@ -286,21 +286,21 @@ const listAllMediaItemsForEmbedding = `-- name: ListAllMediaItemsForEmbedding :m
 SELECT m.id, m.kind, m.title, m.original_title, m.overview, m.tagline, m.release_year, m.rating, m.genres, m.studios, m.content_rating_rank,
        COALESCE(ARRAY(
            SELECT p.name
-           FROM media_credits mc
-           JOIN people p ON p.id = mc.person_id
+           FROM /* TEMPLATE: schema */media_credits mc
+           JOIN /* TEMPLATE: schema */people p ON p.id = mc.person_id
            WHERE mc.media_item_id = m.id AND mc.role = 'director'
            ORDER BY mc.credit_order ASC
            LIMIT 3
        ), '{}'::text[])::text[] AS directors,
        COALESCE(ARRAY(
            SELECT p.name
-           FROM media_credits mc
-           JOIN people p ON p.id = mc.person_id
+           FROM /* TEMPLATE: schema */media_credits mc
+           JOIN /* TEMPLATE: schema */people p ON p.id = mc.person_id
            WHERE mc.media_item_id = m.id AND mc.role = 'actor'
            ORDER BY mc.credit_order ASC
            LIMIT 6
        ), '{}'::text[])::text[] AS cast_names
-FROM media_items m
+FROM /* TEMPLATE: schema */media_items m
 ORDER BY m.updated_at DESC
 `
 
@@ -356,7 +356,7 @@ func (q *Queries) ListAllMediaItemsForEmbedding(ctx context.Context) ([]ListAllM
 
 const listMediaEmbeddingHashesByModel = `-- name: ListMediaEmbeddingHashesByModel :many
 SELECT media_item_id, text_hash
-FROM media_embeddings
+FROM /* TEMPLATE: schema */media_embeddings
 WHERE model = $1
 `
 
@@ -388,7 +388,7 @@ func (q *Queries) ListMediaEmbeddingHashesByModel(ctx context.Context, model str
 const searchEmbeddingsByVector = `-- name: SearchEmbeddingsByVector :many
 SELECT media_item_id,
        (1.0 - (embedding <=> $1::halfvec))::float8 AS similarity
-FROM media_embeddings
+FROM /* TEMPLATE: schema */media_embeddings
 WHERE model = $2
   AND dimensions = $3
 ORDER BY embedding <=> $1::halfvec ASC
@@ -435,8 +435,8 @@ func (q *Queries) SearchEmbeddingsByVector(ctx context.Context, arg SearchEmbedd
 const searchSimilarMediaEmbeddings = `-- name: SearchSimilarMediaEmbeddings :many
 SELECT m.media_item_id,
        (1.0 - (m.embedding <=> target.embedding))::float8 AS similarity
-FROM media_embeddings m
-JOIN media_embeddings target
+FROM /* TEMPLATE: schema */media_embeddings m
+JOIN /* TEMPLATE: schema */media_embeddings target
   ON target.media_item_id = $1
 WHERE target.model = $2
   AND m.model = target.model
@@ -478,7 +478,7 @@ func (q *Queries) SearchSimilarMediaEmbeddings(ctx context.Context, arg SearchSi
 }
 
 const upsertEmbeddingConfig = `-- name: UpsertEmbeddingConfig :one
-INSERT INTO embedding_config (id, enabled, endpoint_url, model, api_key_encrypted, key_preview, dimensions, updated_at)
+INSERT INTO /* TEMPLATE: schema */embedding_config (id, enabled, endpoint_url, model, api_key_encrypted, key_preview, dimensions, updated_at)
 VALUES (1, $1, $2, $3, $4, $5, $6, NOW())
 ON CONFLICT (id) DO UPDATE
 SET enabled = EXCLUDED.enabled,
@@ -524,7 +524,7 @@ func (q *Queries) UpsertEmbeddingConfig(ctx context.Context, arg UpsertEmbedding
 }
 
 const upsertMediaEmbedding = `-- name: UpsertMediaEmbedding :exec
-INSERT INTO media_embeddings (media_item_id, model, dimensions, text_hash, embedding, updated_at)
+INSERT INTO /* TEMPLATE: schema */media_embeddings (media_item_id, model, dimensions, text_hash, embedding, updated_at)
 VALUES ($1, $2, $3, $4, $5, NOW())
 ON CONFLICT (media_item_id) DO UPDATE
 SET model = EXCLUDED.model,
@@ -554,7 +554,7 @@ func (q *Queries) UpsertMediaEmbedding(ctx context.Context, arg UpsertMediaEmbed
 }
 
 const upsertProfileMediaFeedback = `-- name: UpsertProfileMediaFeedback :exec
-INSERT INTO profile_media_feedback (profile_id, media_item_id, feedback, updated_at)
+INSERT INTO /* TEMPLATE: schema */profile_media_feedback (profile_id, media_item_id, feedback, updated_at)
 VALUES ($1, $2, $3, NOW())
 ON CONFLICT (profile_id, media_item_id) DO UPDATE
 SET feedback = EXCLUDED.feedback,

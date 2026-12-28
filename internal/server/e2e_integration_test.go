@@ -21,6 +21,7 @@ import (
 	"time"
 	"github.com/google/uuid"
 
+	gendb "github.com/divyam234/aether/gen/db"
 	"github.com/divyam234/aether/internal/config"
 	"github.com/divyam234/aether/internal/jobs"
 	"github.com/divyam234/aether/internal/server"
@@ -665,7 +666,7 @@ func TestAetherBackendE2E(t *testing.T) {
 		defer slowAddon.Close()
 
 		// Attach IMDb external ID to movie
-		_, err := app.Store.Pool.Exec(ctx, `UPDATE media_items SET external_ids = '{"imdb":"tt0816692"}'::jsonb WHERE id = $1`, movieID)
+		_, err := app.Store.Pool.Exec(ctx, gendb.RenderSchema(`UPDATE /* TEMPLATE: schema */media_items SET external_ids = '{"imdb":"tt0816692"}'::jsonb WHERE id = $1`), movieID)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -13,7 +13,7 @@ import (
 )
 
 const createCuratedList = `-- name: CreateCuratedList :one
-INSERT INTO curated_lists (id, provider, name, external_ref, kind, enabled, priority)
+INSERT INTO /* TEMPLATE: schema */curated_lists (id, provider, name, external_ref, kind, enabled, priority)
 VALUES ($1, $2, $3, $4, $5, $6, $7)
 RETURNING id, provider, name, external_ref, kind, enabled, priority, created_at, updated_at
 `
@@ -54,7 +54,7 @@ func (q *Queries) CreateCuratedList(ctx context.Context, arg CreateCuratedListPa
 }
 
 const deleteCuratedList = `-- name: DeleteCuratedList :execrows
-DELETE FROM curated_lists WHERE id = $1
+DELETE FROM /* TEMPLATE: schema */curated_lists WHERE id = $1
 `
 
 func (q *Queries) DeleteCuratedList(ctx context.Context, id uuid.UUID) (int64, error) {
@@ -66,7 +66,7 @@ func (q *Queries) DeleteCuratedList(ctx context.Context, id uuid.UUID) (int64, e
 }
 
 const getCuratedList = `-- name: GetCuratedList :one
-SELECT id, provider, name, external_ref, kind, enabled, priority, created_at, updated_at FROM curated_lists WHERE id = $1
+SELECT id, provider, name, external_ref, kind, enabled, priority, created_at, updated_at FROM /* TEMPLATE: schema */curated_lists WHERE id = $1
 `
 
 func (q *Queries) GetCuratedList(ctx context.Context, id uuid.UUID) (CuratedList, error) {
@@ -87,7 +87,7 @@ func (q *Queries) GetCuratedList(ctx context.Context, id uuid.UUID) (CuratedList
 }
 
 const getDiscoveryProvider = `-- name: GetDiscoveryProvider :one
-SELECT provider, api_key_encrypted, key_preview, enabled, updated_at FROM discovery_providers WHERE provider = $1
+SELECT provider, api_key_encrypted, key_preview, enabled, updated_at FROM /* TEMPLATE: schema */discovery_providers WHERE provider = $1
 `
 
 func (q *Queries) GetDiscoveryProvider(ctx context.Context, provider string) (DiscoveryProvider, error) {
@@ -104,7 +104,7 @@ func (q *Queries) GetDiscoveryProvider(ctx context.Context, provider string) (Di
 }
 
 const listCuratedLists = `-- name: ListCuratedLists :many
-SELECT id, provider, name, external_ref, kind, enabled, priority, created_at, updated_at FROM curated_lists ORDER BY priority ASC, created_at ASC
+SELECT id, provider, name, external_ref, kind, enabled, priority, created_at, updated_at FROM /* TEMPLATE: schema */curated_lists ORDER BY priority ASC, created_at ASC
 `
 
 func (q *Queries) ListCuratedLists(ctx context.Context) ([]CuratedList, error) {
@@ -138,7 +138,7 @@ func (q *Queries) ListCuratedLists(ctx context.Context) ([]CuratedList, error) {
 }
 
 const listDiscoveryProviders = `-- name: ListDiscoveryProviders :many
-SELECT provider, api_key_encrypted, key_preview, enabled, updated_at FROM discovery_providers ORDER BY provider ASC
+SELECT provider, api_key_encrypted, key_preview, enabled, updated_at FROM /* TEMPLATE: schema */discovery_providers ORDER BY provider ASC
 `
 
 func (q *Queries) ListDiscoveryProviders(ctx context.Context) ([]DiscoveryProvider, error) {
@@ -168,7 +168,7 @@ func (q *Queries) ListDiscoveryProviders(ctx context.Context) ([]DiscoveryProvid
 }
 
 const listEnabledCuratedLists = `-- name: ListEnabledCuratedLists :many
-SELECT id, provider, name, external_ref, kind, enabled, priority, created_at, updated_at FROM curated_lists WHERE enabled = TRUE ORDER BY priority ASC, created_at ASC
+SELECT id, provider, name, external_ref, kind, enabled, priority, created_at, updated_at FROM /* TEMPLATE: schema */curated_lists WHERE enabled = TRUE ORDER BY priority ASC, created_at ASC
 `
 
 func (q *Queries) ListEnabledCuratedLists(ctx context.Context) ([]CuratedList, error) {
@@ -211,53 +211,53 @@ SELECT
     m.rating,
     m.external_ids,
     EXISTS (
-        SELECT 1 FROM playback_progress pp
+        SELECT 1 FROM /* TEMPLATE: schema */playback_progress pp
         WHERE pp.profile_id = $1 AND pp.media_item_id = m.id AND pp.completed = TRUE
     ) AS is_completed,
     EXISTS (
-        SELECT 1 FROM playback_progress pp
+        SELECT 1 FROM /* TEMPLATE: schema */playback_progress pp
         WHERE pp.profile_id = $1 AND pp.media_item_id = m.id AND pp.position_seconds > 60
     ) AS is_started,
     EXISTS (
         SELECT 1
-        FROM collection_items ci
-        JOIN collections c ON c.id = ci.collection_id
+        FROM /* TEMPLATE: schema */collection_items ci
+        JOIN /* TEMPLATE: schema */collections c ON c.id = ci.collection_id
         WHERE c.profile_id = $1 AND ci.media_item_id = m.id
     ) AS in_collection,
     COALESCE((
         SELECT MAX(CASE WHEN pp.completed THEN 1.0 WHEN pp.duration_seconds > 0 THEN LEAST(1.0, pp.position_seconds / pp.duration_seconds) ELSE 0.0 END)
-        FROM playback_progress pp
+        FROM /* TEMPLATE: schema */playback_progress pp
         WHERE pp.profile_id = $1 AND pp.media_item_id = m.id
     ), 0.0)::float8 AS completion_ratio,
     COALESCE((
         SELECT MAX(pp.play_count)
-        FROM playback_progress pp
+        FROM /* TEMPLATE: schema */playback_progress pp
         WHERE pp.profile_id = $1 AND pp.media_item_id = m.id
     ), 0)::int4 AS play_count,
     COALESCE((
         SELECT MAX(COALESCE(pp.last_played_at, pp.updated_at))
-        FROM playback_progress pp
+        FROM /* TEMPLATE: schema */playback_progress pp
         WHERE pp.profile_id = $1 AND pp.media_item_id = m.id
     ), (
-        SELECT pf.updated_at FROM profile_media_feedback pf
+        SELECT pf.updated_at FROM /* TEMPLATE: schema */profile_media_feedback pf
         WHERE pf.profile_id = $1 AND pf.media_item_id = m.id
     ), m.updated_at)::timestamptz AS last_interacted_at,
     COALESCE((
-        SELECT pf.feedback FROM profile_media_feedback pf
+        SELECT pf.feedback FROM /* TEMPLATE: schema */profile_media_feedback pf
         WHERE pf.profile_id = $1 AND pf.media_item_id = m.id
     ), '')::text AS feedback
-FROM media_items m
+FROM /* TEMPLATE: schema */media_items m
 WHERE m.content_rating_rank <= $2
   AND (
-      EXISTS (SELECT 1 FROM playback_progress pp WHERE pp.profile_id = $1 AND pp.media_item_id = m.id)
+      EXISTS (SELECT 1 FROM /* TEMPLATE: schema */playback_progress pp WHERE pp.profile_id = $1 AND pp.media_item_id = m.id)
       OR EXISTS (
           SELECT 1
-          FROM collection_items ci
-          JOIN collections c ON c.id = ci.collection_id
+          FROM /* TEMPLATE: schema */collection_items ci
+          JOIN /* TEMPLATE: schema */collections c ON c.id = ci.collection_id
           WHERE c.profile_id = $1 AND ci.media_item_id = m.id
       )
       OR EXISTS (
-          SELECT 1 FROM profile_media_feedback pf
+          SELECT 1 FROM /* TEMPLATE: schema */profile_media_feedback pf
           WHERE pf.profile_id = $1 AND pf.media_item_id = m.id
       )
   )
@@ -323,7 +323,7 @@ func (q *Queries) ListProfileTasteSignals(ctx context.Context, arg ListProfileTa
 }
 
 const updateCuratedList = `-- name: UpdateCuratedList :one
-UPDATE curated_lists
+UPDATE /* TEMPLATE: schema */curated_lists
 SET name = COALESCE($2, name),
     external_ref = COALESCE($3, external_ref),
     kind = COALESCE($4, kind),
@@ -368,7 +368,7 @@ func (q *Queries) UpdateCuratedList(ctx context.Context, arg UpdateCuratedListPa
 }
 
 const upsertDiscoveryProvider = `-- name: UpsertDiscoveryProvider :one
-INSERT INTO discovery_providers (provider, api_key_encrypted, key_preview, enabled, updated_at)
+INSERT INTO /* TEMPLATE: schema */discovery_providers (provider, api_key_encrypted, key_preview, enabled, updated_at)
 VALUES ($1, $2, $3, $4, NOW())
 ON CONFLICT (provider) DO UPDATE
 SET api_key_encrypted = COALESCE(EXCLUDED.api_key_encrypted, discovery_providers.api_key_encrypted),

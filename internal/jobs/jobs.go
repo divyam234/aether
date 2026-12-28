@@ -158,6 +158,7 @@ type Manager struct {
 
 type Deps struct {
 	Pool              *pgxpool.Pool
+	Schema            string
 	Queries           *gendb.Queries
 	Prober            *media.Prober
 	Cache             *media.Cache
@@ -200,10 +201,14 @@ func NewManager(deps Deps) (*Manager, error) {
 	river.AddWorker(workers, river.WorkFunc(m.workMaintenanceCleanup))
 	river.AddWorker(workers, river.WorkFunc(m.workSyncCatalog))
 
+	schema := strings.TrimSpace(deps.Schema)
+	if schema == "" {
+		schema = gendb.CurrentSchema()
+	}
 	driver := riverpropgxv5.New(deps.Pool)
 	cfg := (&riverpro.Config{
 		Config: river.Config{
-			Schema:  "public",
+			Schema:  schema,
 			Logger:  deps.Logger,
 			Workers: workers,
 			Queues: map[string]river.QueueConfig{

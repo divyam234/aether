@@ -13,7 +13,7 @@ import (
 )
 
 const addCollectionItem = `-- name: AddCollectionItem :exec
-INSERT INTO collection_items (collection_id, media_item_id, position)
+INSERT INTO /* TEMPLATE: schema */collection_items (collection_id, media_item_id, position)
 VALUES ($1, $2, $3)
 ON CONFLICT (collection_id, media_item_id) DO NOTHING
 `
@@ -30,7 +30,7 @@ func (q *Queries) AddCollectionItem(ctx context.Context, arg AddCollectionItemPa
 }
 
 const createCollection = `-- name: CreateCollection :one
-INSERT INTO collections (id, profile_id, name, kind, description, rules_json)
+INSERT INTO /* TEMPLATE: schema */collections (id, profile_id, name, kind, description, rules_json)
 VALUES ($1, $2, $3, $4, $5, $6)
 RETURNING id, profile_id, name, kind, description, rules_json, created_at, updated_at
 `
@@ -68,7 +68,7 @@ func (q *Queries) CreateCollection(ctx context.Context, arg CreateCollectionPara
 }
 
 const deleteCollection = `-- name: DeleteCollection :execrows
-DELETE FROM collections
+DELETE FROM /* TEMPLATE: schema */collections
 WHERE id = $1 AND profile_id = $2 AND kind <> 'watchlist'
 `
 
@@ -87,8 +87,8 @@ func (q *Queries) DeleteCollection(ctx context.Context, arg DeleteCollectionPara
 
 const getCollection = `-- name: GetCollection :one
 SELECT c.id, c.profile_id, c.name, c.kind, c.description, c.rules_json, c.created_at, c.updated_at, COUNT(ci.media_item_id)::bigint AS item_count
-FROM collections c
-LEFT JOIN collection_items ci ON ci.collection_id = c.id
+FROM /* TEMPLATE: schema */collections c
+LEFT JOIN /* TEMPLATE: schema */collection_items ci ON ci.collection_id = c.id
 WHERE c.id = $1
 GROUP BY c.id
 `
@@ -124,8 +124,8 @@ func (q *Queries) GetCollection(ctx context.Context, id uuid.UUID) (GetCollectio
 
 const listCollectionMediaItems = `-- name: ListCollectionMediaItems :many
 SELECT m.id, m.kind, m.title, m.original_title, m.overview, m.release_year, m.rating, m.runtime_seconds, m.genres, m.external_ids, m.poster_key, m.backdrop_key, m.accent_color, m.search_vector, m.created_at, m.updated_at, m.content_rating, m.content_rating_rank, m.tagline, m.studios, m.metadata_locked
-FROM media_items m
-JOIN collection_items ci ON ci.media_item_id = m.id
+FROM /* TEMPLATE: schema */media_items m
+JOIN /* TEMPLATE: schema */collection_items ci ON ci.media_item_id = m.id
 WHERE ci.collection_id = $1
 ORDER BY ci.position ASC, ci.added_at DESC
 `
@@ -174,8 +174,8 @@ func (q *Queries) ListCollectionMediaItems(ctx context.Context, collectionID uui
 
 const listCollectionsByProfile = `-- name: ListCollectionsByProfile :many
 SELECT c.id, c.profile_id, c.name, c.kind, c.description, c.rules_json, c.created_at, c.updated_at, COUNT(ci.media_item_id)::bigint AS item_count
-FROM collections c
-LEFT JOIN collection_items ci ON ci.collection_id = c.id
+FROM /* TEMPLATE: schema */collections c
+LEFT JOIN /* TEMPLATE: schema */collection_items ci ON ci.collection_id = c.id
 WHERE c.profile_id = $1
 GROUP BY c.id
 ORDER BY c.created_at ASC
@@ -224,7 +224,7 @@ func (q *Queries) ListCollectionsByProfile(ctx context.Context, profileID uuid.U
 }
 
 const removeCollectionItem = `-- name: RemoveCollectionItem :execrows
-DELETE FROM collection_items
+DELETE FROM /* TEMPLATE: schema */collection_items
 WHERE collection_id = $1 AND media_item_id = $2
 `
 
@@ -242,7 +242,7 @@ func (q *Queries) RemoveCollectionItem(ctx context.Context, arg RemoveCollection
 }
 
 const updateCollection = `-- name: UpdateCollection :one
-UPDATE collections
+UPDATE /* TEMPLATE: schema */collections
 SET name = COALESCE($3::text, name),
     description = COALESCE($4::text, description),
     rules_json = COALESCE($5::jsonb, rules_json),

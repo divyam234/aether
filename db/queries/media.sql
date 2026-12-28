@@ -1,5 +1,5 @@
 -- name: CreateMediaItem :one
-INSERT INTO media_items (
+INSERT INTO /* TEMPLATE: schema */media_items (
     id, kind, title, original_title, overview, release_year, rating,
     runtime_seconds, genres, external_ids, poster_key, backdrop_key, accent_color, search_vector
 ) VALUES (
@@ -12,16 +12,16 @@ INSERT INTO media_items (
 RETURNING *;
 
 -- name: GetMediaItem :one
-SELECT * FROM media_items WHERE id = $1;
+SELECT * FROM /* TEMPLATE: schema */media_items WHERE id = $1;
 
 -- name: FindMediaItemByTitleAndKind :one
-SELECT * FROM media_items
+SELECT * FROM /* TEMPLATE: schema */media_items
 WHERE kind = $1 AND lower(title) = lower($2)
   AND (sqlc.narg('release_year')::int IS NULL OR release_year = sqlc.narg('release_year')::int)
 LIMIT 1;
 
 -- name: UpdateMediaItemMetadata :one
-UPDATE media_items
+UPDATE /* TEMPLATE: schema */media_items
 SET title = $2,
     original_title = COALESCE($3, original_title),
     overview = COALESCE($4, overview),
@@ -35,7 +35,7 @@ WHERE id = $1
 RETURNING *;
 
 -- name: UpdateMediaItemArtwork :one
-UPDATE media_items
+UPDATE /* TEMPLATE: schema */media_items
 SET poster_key = COALESCE($2, poster_key),
     backdrop_key = COALESCE($3, backdrop_key),
     accent_color = COALESCE($4, accent_color),
@@ -44,7 +44,7 @@ WHERE id = $1
 RETURNING *;
 
 -- name: RefreshMediaItemSearchVector :exec
-UPDATE media_items
+UPDATE /* TEMPLATE: schema */media_items
 SET search_vector =
     setweight(to_tsvector('english', coalesce(title, '')), 'A') ||
     setweight(to_tsvector('english', coalesce(original_title, '')), 'B') ||
@@ -55,14 +55,14 @@ WHERE id = $1;
 
 -- name: ListMediaItems :many
 SELECT m.*
-FROM media_items m
+FROM /* TEMPLATE: schema */media_items m
 WHERE (sqlc.narg('kind')::text IS NULL OR m.kind = sqlc.narg('kind')::text)
   AND m.content_rating_rank <= sqlc.arg('max_rating_rank')::smallint
   AND (sqlc.narg('genre')::text IS NULL OR sqlc.narg('genre')::text = ANY(m.genres))
   AND (
       sqlc.narg('library_id')::uuid IS NULL
       OR EXISTS (
-          SELECT 1 FROM media_files mf
+          SELECT 1 FROM /* TEMPLATE: schema */media_files mf
           WHERE mf.media_item_id = m.id
             AND mf.library_id = sqlc.narg('library_id')::uuid
             AND mf.missing_since IS NULL
@@ -77,14 +77,14 @@ LIMIT $1 OFFSET $2;
 
 -- name: CountMediaItems :one
 SELECT COUNT(*)
-FROM media_items m
+FROM /* TEMPLATE: schema */media_items m
 WHERE (sqlc.narg('kind')::text IS NULL OR m.kind = sqlc.narg('kind')::text)
   AND m.content_rating_rank <= sqlc.arg('max_rating_rank')::smallint
   AND (sqlc.narg('genre')::text IS NULL OR sqlc.narg('genre')::text = ANY(m.genres))
   AND (
       sqlc.narg('library_id')::uuid IS NULL
       OR EXISTS (
-          SELECT 1 FROM media_files mf
+          SELECT 1 FROM /* TEMPLATE: schema */media_files mf
           WHERE mf.media_item_id = m.id
             AND mf.library_id = sqlc.narg('library_id')::uuid
             AND mf.missing_since IS NULL
@@ -93,7 +93,7 @@ WHERE (sqlc.narg('kind')::text IS NULL OR m.kind = sqlc.narg('kind')::text)
 
 -- name: SearchMediaItems :many
 SELECT m.*
-FROM media_items m
+FROM /* TEMPLATE: schema */media_items m
 WHERE (sqlc.narg('kind')::text IS NULL OR m.kind = sqlc.narg('kind')::text)
   AND m.content_rating_rank <= sqlc.arg('max_rating_rank')::smallint
   AND (
@@ -110,7 +110,7 @@ ORDER BY
 LIMIT $1;
 
 -- name: UpsertSeason :one
-INSERT INTO seasons (id, media_item_id, season_number, title, overview, poster_key)
+INSERT INTO /* TEMPLATE: schema */seasons (id, media_item_id, season_number, title, overview, poster_key)
 VALUES ($1, $2, $3, $4, $5, $6)
 ON CONFLICT (media_item_id, season_number) DO UPDATE
 SET title = EXCLUDED.title,
@@ -120,12 +120,12 @@ SET title = EXCLUDED.title,
 RETURNING *;
 
 -- name: ListSeasonsByMediaItem :many
-SELECT * FROM seasons
+SELECT * FROM /* TEMPLATE: schema */seasons
 WHERE media_item_id = $1
 ORDER BY season_number ASC;
 
 -- name: UpsertEpisode :one
-INSERT INTO episodes (
+INSERT INTO /* TEMPLATE: schema */episodes (
     id, season_id, media_item_id, season_number, episode_number,
     absolute_number, title, overview, runtime_seconds, still_key
 ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
@@ -139,52 +139,52 @@ SET title = EXCLUDED.title,
 RETURNING *;
 
 -- name: ListEpisodesByMediaItem :many
-SELECT * FROM episodes
+SELECT * FROM /* TEMPLATE: schema */episodes
 WHERE media_item_id = $1
 ORDER BY season_number ASC, episode_number ASC;
 
 -- name: GetEpisode :one
-SELECT * FROM episodes WHERE id = $1;
+SELECT * FROM /* TEMPLATE: schema */episodes WHERE id = $1;
 
 -- name: CreateMediaFile :one
-INSERT INTO media_files (
+INSERT INTO /* TEMPLATE: schema */media_files (
     id, library_id, media_item_id, episode_id, file_path, file_size, file_mtime,
     file_hash, container, edition
 ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 RETURNING *;
 
 -- name: GetMediaFile :one
-SELECT * FROM media_files WHERE id = $1;
+SELECT * FROM /* TEMPLATE: schema */media_files WHERE id = $1;
 
 -- name: GetMediaFileByPath :one
-SELECT * FROM media_files WHERE file_path = $1;
+SELECT * FROM /* TEMPLATE: schema */media_files WHERE file_path = $1;
 
 -- name: FindMissingMediaFileByHashAndSize :one
-SELECT * FROM media_files
+SELECT * FROM /* TEMPLATE: schema */media_files
 WHERE library_id = $1 AND file_hash = $2 AND file_size = $3
 LIMIT 1;
 
 -- name: ListMediaFilesByLibrary :many
-SELECT * FROM media_files WHERE library_id = $1;
+SELECT * FROM /* TEMPLATE: schema */media_files WHERE library_id = $1;
 
 -- name: ListMediaFilesByMediaItem :many
-SELECT * FROM media_files
+SELECT * FROM /* TEMPLATE: schema */media_files
 WHERE media_item_id = $1 AND missing_since IS NULL
 ORDER BY bitrate DESC, file_size DESC;
 
 -- name: ListMediaFilesByEpisode :many
-SELECT * FROM media_files
+SELECT * FROM /* TEMPLATE: schema */media_files
 WHERE episode_id = $1 AND missing_since IS NULL
 ORDER BY bitrate DESC, file_size DESC;
 
 -- name: RelocateMediaFile :one
-UPDATE media_files
+UPDATE /* TEMPLATE: schema */media_files
 SET file_path = $2, file_mtime = $3, missing_since = NULL, updated_at = NOW()
 WHERE id = $1
 RETURNING *;
 
 -- name: UpdateMediaFileProbe :one
-UPDATE media_files
+UPDATE /* TEMPLATE: schema */media_files
 SET media_item_id = COALESCE($2, media_item_id),
     episode_id = COALESCE($3, episode_id),
     container = $4,
@@ -203,7 +203,7 @@ WHERE id = $1
 RETURNING *;
 
 -- name: UpdateMediaFileThumbnails :one
-UPDATE media_files
+UPDATE /* TEMPLATE: schema */media_files
 SET thumbnail_key = COALESCE($2, thumbnail_key),
     sprite_key = COALESCE($3, sprite_key),
     vtt_key = COALESCE($4, vtt_key),
@@ -212,51 +212,51 @@ WHERE id = $1
 RETURNING *;
 
 -- name: UpdateMediaFileSubtitles :exec
-UPDATE media_files
+UPDATE /* TEMPLATE: schema */media_files
 SET subtitle_tracks = $2, updated_at = NOW()
 WHERE id = $1;
 
 -- name: MarkMediaFileMissing :exec
-UPDATE media_files
+UPDATE /* TEMPLATE: schema */media_files
 SET missing_since = COALESCE(missing_since, NOW()), updated_at = NOW()
 WHERE id = $1;
 
 -- name: DeleteExpiredMissingMediaFiles :execrows
-DELETE FROM media_files
+DELETE FROM /* TEMPLATE: schema */media_files
 WHERE missing_since IS NOT NULL AND missing_since < $1;
 
 -- name: ListReferencedCacheKeys :many
 SELECT key FROM (
-    SELECT poster_key AS key FROM media_items WHERE poster_key IS NOT NULL
+    SELECT poster_key AS key FROM /* TEMPLATE: schema */media_items WHERE poster_key IS NOT NULL
     UNION
-    SELECT backdrop_key AS key FROM media_items WHERE backdrop_key IS NOT NULL
+    SELECT backdrop_key AS key FROM /* TEMPLATE: schema */media_items WHERE backdrop_key IS NOT NULL
     UNION
-    SELECT poster_key AS key FROM seasons WHERE poster_key IS NOT NULL
+    SELECT poster_key AS key FROM /* TEMPLATE: schema */seasons WHERE poster_key IS NOT NULL
     UNION
-    SELECT still_key AS key FROM episodes WHERE still_key IS NOT NULL
+    SELECT still_key AS key FROM /* TEMPLATE: schema */episodes WHERE still_key IS NOT NULL
     UNION
-    SELECT thumbnail_key AS key FROM media_files WHERE thumbnail_key IS NOT NULL
+    SELECT thumbnail_key AS key FROM /* TEMPLATE: schema */media_files WHERE thumbnail_key IS NOT NULL
     UNION
-    SELECT sprite_key AS key FROM media_files WHERE sprite_key IS NOT NULL
+    SELECT sprite_key AS key FROM /* TEMPLATE: schema */media_files WHERE sprite_key IS NOT NULL
     UNION
-    SELECT vtt_key AS key FROM media_files WHERE vtt_key IS NOT NULL
+    SELECT vtt_key AS key FROM /* TEMPLATE: schema */media_files WHERE vtt_key IS NOT NULL
     UNION
-    SELECT profile_key AS key FROM people WHERE profile_key IS NOT NULL
+    SELECT profile_key AS key FROM /* TEMPLATE: schema */people WHERE profile_key IS NOT NULL
     UNION
-    SELECT elem->>'cache_key' AS key FROM media_files, LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(subtitle_tracks) = 'array' THEN subtitle_tracks ELSE '[]'::jsonb END) AS elem WHERE elem->>'cache_key' IS NOT NULL AND elem->>'cache_key' <> ''
+    SELECT elem->>'cache_key' AS key FROM /* TEMPLATE: schema */media_files, LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(subtitle_tracks) = 'array' THEN subtitle_tracks ELSE '[]'::jsonb END) AS elem WHERE elem->>'cache_key' IS NOT NULL AND elem->>'cache_key' <> ''
 ) AS keys;
 
 -- name: DeleteMediaItem :execrows
-DELETE FROM media_items WHERE id = $1;
+DELETE FROM /* TEMPLATE: schema */media_items WHERE id = $1;
 
 -- name: UpdateEpisodeStill :exec
-UPDATE episodes
+UPDATE /* TEMPLATE: schema */episodes
 SET still_key = COALESCE(still_key, $2),
     updated_at = NOW()
 WHERE id = $1;
 
 -- name: FindMediaItemByExternalID :one
-SELECT * FROM media_items
+SELECT * FROM /* TEMPLATE: schema */media_items
 WHERE (sqlc.narg('imdb')::text IS NOT NULL AND external_ids->>'imdb' = sqlc.narg('imdb')::text)
    OR (sqlc.narg('tmdb')::text IS NOT NULL AND external_ids->>'tmdb' = sqlc.narg('tmdb')::text)
    OR (sqlc.narg('anilist')::text IS NOT NULL AND external_ids->>'anilist' = sqlc.narg('anilist')::text)
@@ -267,8 +267,8 @@ SELECT
     m.id,
     m.external_ids,
     EXISTS (
-        SELECT 1 FROM media_files mf
+        SELECT 1 FROM /* TEMPLATE: schema */media_files mf
         WHERE mf.media_item_id = m.id AND mf.missing_since IS NULL
     ) AS has_local_file
-FROM media_items m
+FROM /* TEMPLATE: schema */media_items m
 WHERE m.external_ids <> '{}'::jsonb;

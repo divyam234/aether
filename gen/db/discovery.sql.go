@@ -13,7 +13,7 @@ import (
 )
 
 const deleteMediaSegments = `-- name: DeleteMediaSegments :exec
-DELETE FROM media_segments
+DELETE FROM /* TEMPLATE: schema */media_segments
 WHERE media_item_id = $1
   AND (
       ($2::uuid IS NULL AND episode_id IS NULL)
@@ -33,7 +33,7 @@ func (q *Queries) DeleteMediaSegments(ctx context.Context, arg DeleteMediaSegmen
 
 const evaluateSmartCollection = `-- name: EvaluateSmartCollection :many
 SELECT m.id, m.kind, m.title, m.original_title, m.overview, m.release_year, m.rating, m.runtime_seconds, m.genres, m.external_ids, m.poster_key, m.backdrop_key, m.accent_color, m.search_vector, m.created_at, m.updated_at, m.content_rating, m.content_rating_rank, m.tagline, m.studios, m.metadata_locked
-FROM media_items m
+FROM /* TEMPLATE: schema */media_items m
 WHERE m.content_rating_rank <= $2::smallint
   AND ($3::text IS NULL OR m.kind = $3::text)
   AND ($4::text[] IS NULL OR m.genres && $4::text[])
@@ -43,14 +43,14 @@ WHERE m.content_rating_rank <= $2::smallint
   AND (
       NOT $8::boolean
       OR EXISTS (
-          SELECT 1 FROM media_files mf
+          SELECT 1 FROM /* TEMPLATE: schema */media_files mf
           WHERE mf.media_item_id = m.id AND mf.hdr_format IS NOT NULL AND mf.hdr_format <> '' AND mf.missing_since IS NULL
       )
   )
   AND (
       NOT $9::boolean
       OR NOT EXISTS (
-          SELECT 1 FROM playback_progress pp
+          SELECT 1 FROM /* TEMPLATE: schema */playback_progress pp
           WHERE pp.profile_id = $10::uuid AND pp.media_item_id = m.id AND pp.completed = TRUE
       )
   )
@@ -132,14 +132,14 @@ func (q *Queries) EvaluateSmartCollection(ctx context.Context, arg EvaluateSmart
 
 const getNextEpisodeAfter = `-- name: GetNextEpisodeAfter :one
 SELECT e.id, e.season_id, e.media_item_id, e.season_number, e.episode_number, e.absolute_number, e.title, e.overview, e.runtime_seconds, e.still_key, e.created_at, e.updated_at
-FROM episodes e
+FROM /* TEMPLATE: schema */episodes e
 WHERE e.media_item_id = $1
   AND (
       e.season_number > $2
       OR (e.season_number = $2 AND e.episode_number > $3)
   )
   AND NOT EXISTS (
-      SELECT 1 FROM playback_progress pp
+      SELECT 1 FROM /* TEMPLATE: schema */playback_progress pp
       WHERE pp.profile_id = $4
         AND pp.episode_id = e.id
         AND pp.completed = TRUE
@@ -181,7 +181,7 @@ func (q *Queries) GetNextEpisodeAfter(ctx context.Context, arg GetNextEpisodeAft
 }
 
 const getPerson = `-- name: GetPerson :one
-SELECT id, name, bio, profile_key, external_ids, created_at, updated_at FROM people WHERE id = $1
+SELECT id, name, bio, profile_key, external_ids, created_at, updated_at FROM /* TEMPLATE: schema */people WHERE id = $1
 `
 
 func (q *Queries) GetPerson(ctx context.Context, id uuid.UUID) (Person, error) {
@@ -200,7 +200,7 @@ func (q *Queries) GetPerson(ctx context.Context, id uuid.UUID) (Person, error) {
 }
 
 const insertMediaSegment = `-- name: InsertMediaSegment :one
-INSERT INTO media_segments (id, media_item_id, episode_id, kind, title, start_seconds, end_seconds, source)
+INSERT INTO /* TEMPLATE: schema */media_segments (id, media_item_id, episode_id, kind, title, start_seconds, end_seconds, source)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 RETURNING id, media_item_id, episode_id, kind, title, start_seconds, end_seconds, source, created_at
 `
@@ -248,9 +248,9 @@ SELECT DISTINCT ON (pp.media_item_id)
     e.season_number,
     e.episode_number,
     pp.updated_at AS last_watched_at
-FROM playback_progress pp
-JOIN episodes e ON e.id = pp.episode_id
-JOIN media_items m ON m.id = pp.media_item_id
+FROM /* TEMPLATE: schema */playback_progress pp
+JOIN /* TEMPLATE: schema */episodes e ON e.id = pp.episode_id
+JOIN /* TEMPLATE: schema */media_items m ON m.id = pp.media_item_id
 WHERE pp.profile_id = $1
   AND pp.completed = TRUE
   AND m.content_rating_rank <= $2::smallint
@@ -296,8 +296,8 @@ func (q *Queries) ListCompletedSeriesProgress(ctx context.Context, arg ListCompl
 
 const listCreditsByMediaItem = `-- name: ListCreditsByMediaItem :many
 SELECT p.id, p.name, p.bio, p.profile_key, mc.role, mc.character_name, mc.credit_order
-FROM media_credits mc
-JOIN people p ON p.id = mc.person_id
+FROM /* TEMPLATE: schema */media_credits mc
+JOIN /* TEMPLATE: schema */people p ON p.id = mc.person_id
 WHERE mc.media_item_id = $1
 ORDER BY mc.credit_order ASC, p.name ASC
 `
@@ -344,7 +344,7 @@ const listGenresWithCounts = `-- name: ListGenresWithCounts :many
 SELECT g AS name,
        COUNT(*)::bigint AS item_count,
        COALESCE(MAX(m.backdrop_key), '')::text AS backdrop_key
-FROM media_items m, UNNEST(m.genres) AS g
+FROM /* TEMPLATE: schema */media_items m, UNNEST(m.genres) AS g
 WHERE m.content_rating_rank <= $1::smallint
 GROUP BY g
 ORDER BY item_count DESC, g ASC
@@ -378,8 +378,8 @@ func (q *Queries) ListGenresWithCounts(ctx context.Context, maxRatingRank int16)
 
 const listMediaItemsByPerson = `-- name: ListMediaItemsByPerson :many
 SELECT DISTINCT m.id, m.kind, m.title, m.original_title, m.overview, m.release_year, m.rating, m.runtime_seconds, m.genres, m.external_ids, m.poster_key, m.backdrop_key, m.accent_color, m.search_vector, m.created_at, m.updated_at, m.content_rating, m.content_rating_rank, m.tagline, m.studios, m.metadata_locked
-FROM media_items m
-JOIN media_credits mc ON mc.media_item_id = m.id
+FROM /* TEMPLATE: schema */media_items m
+JOIN /* TEMPLATE: schema */media_credits mc ON mc.media_item_id = m.id
 WHERE mc.person_id = $1
   AND m.content_rating_rank <= $2::smallint
 ORDER BY m.release_year DESC NULLS LAST, m.title ASC
@@ -433,7 +433,7 @@ func (q *Queries) ListMediaItemsByPerson(ctx context.Context, arg ListMediaItems
 }
 
 const listMediaSegments = `-- name: ListMediaSegments :many
-SELECT id, media_item_id, episode_id, kind, title, start_seconds, end_seconds, source, created_at FROM media_segments
+SELECT id, media_item_id, episode_id, kind, title, start_seconds, end_seconds, source, created_at FROM /* TEMPLATE: schema */media_segments
 WHERE media_item_id = $1
   AND ($2::uuid IS NULL OR episode_id = $2::uuid)
 ORDER BY start_seconds ASC
@@ -475,7 +475,7 @@ func (q *Queries) ListMediaSegments(ctx context.Context, arg ListMediaSegmentsPa
 }
 
 const listRecentlyAddedMedia = `-- name: ListRecentlyAddedMedia :many
-SELECT id, kind, title, original_title, overview, release_year, rating, runtime_seconds, genres, external_ids, poster_key, backdrop_key, accent_color, search_vector, created_at, updated_at, content_rating, content_rating_rank, tagline, studios, metadata_locked FROM media_items
+SELECT id, kind, title, original_title, overview, release_year, rating, runtime_seconds, genres, external_ids, poster_key, backdrop_key, accent_color, search_vector, created_at, updated_at, content_rating, content_rating_rank, tagline, studios, metadata_locked FROM /* TEMPLATE: schema */media_items
 WHERE kind = $1
   AND content_rating_rank <= $3::smallint
 ORDER BY created_at DESC
@@ -532,7 +532,7 @@ func (q *Queries) ListRecentlyAddedMedia(ctx context.Context, arg ListRecentlyAd
 
 const listSimilarMediaItems = `-- name: ListSimilarMediaItems :many
 SELECT m.id, m.kind, m.title, m.original_title, m.overview, m.release_year, m.rating, m.runtime_seconds, m.genres, m.external_ids, m.poster_key, m.backdrop_key, m.accent_color, m.search_vector, m.created_at, m.updated_at, m.content_rating, m.content_rating_rank, m.tagline, m.studios, m.metadata_locked
-FROM media_items m
+FROM /* TEMPLATE: schema */media_items m
 WHERE m.id <> $1
   AND m.kind = $2
   AND m.content_rating_rank <= $4::smallint
@@ -540,8 +540,8 @@ WHERE m.id <> $1
       m.genres && $5::text[]
       OR EXISTS (
           SELECT 1
-          FROM media_credits mc1
-          JOIN media_credits mc2 ON mc1.person_id = mc2.person_id
+          FROM /* TEMPLATE: schema */media_credits mc1
+          JOIN /* TEMPLATE: schema */media_credits mc2 ON mc1.person_id = mc2.person_id
           WHERE mc1.media_item_id = $1 AND mc2.media_item_id = m.id
       )
   )
@@ -609,7 +609,7 @@ func (q *Queries) ListSimilarMediaItems(ctx context.Context, arg ListSimilarMedi
 }
 
 const listTopRatedMedia = `-- name: ListTopRatedMedia :many
-SELECT id, kind, title, original_title, overview, release_year, rating, runtime_seconds, genres, external_ids, poster_key, backdrop_key, accent_color, search_vector, created_at, updated_at, content_rating, content_rating_rank, tagline, studios, metadata_locked FROM media_items
+SELECT id, kind, title, original_title, overview, release_year, rating, runtime_seconds, genres, external_ids, poster_key, backdrop_key, accent_color, search_vector, created_at, updated_at, content_rating, content_rating_rank, tagline, studios, metadata_locked FROM /* TEMPLATE: schema */media_items
 WHERE content_rating_rank <= $2::smallint
 ORDER BY rating DESC NULLS LAST, created_at DESC
 LIMIT $1
@@ -663,7 +663,7 @@ func (q *Queries) ListTopRatedMedia(ctx context.Context, arg ListTopRatedMediaPa
 }
 
 const markEpisodePlayed = `-- name: MarkEpisodePlayed :one
-INSERT INTO playback_progress (id, profile_id, media_item_id, episode_id, position_seconds, duration_seconds, completed, play_count, last_played_at, updated_at)
+INSERT INTO /* TEMPLATE: schema */playback_progress (id, profile_id, media_item_id, episode_id, position_seconds, duration_seconds, completed, play_count, last_played_at, updated_at)
 VALUES ($1, $2, $3, $4, 0, 0, $5, CASE WHEN $5 THEN 1 ELSE 0 END, CASE WHEN $5 THEN NOW() ELSE NULL END, NOW())
 ON CONFLICT (profile_id, media_item_id, episode_id) WHERE episode_id IS NOT NULL
 DO UPDATE SET
@@ -708,7 +708,7 @@ func (q *Queries) MarkEpisodePlayed(ctx context.Context, arg MarkEpisodePlayedPa
 }
 
 const markMoviePlayed = `-- name: MarkMoviePlayed :one
-INSERT INTO playback_progress (id, profile_id, media_item_id, episode_id, position_seconds, duration_seconds, completed, play_count, last_played_at, updated_at)
+INSERT INTO /* TEMPLATE: schema */playback_progress (id, profile_id, media_item_id, episode_id, position_seconds, duration_seconds, completed, play_count, last_played_at, updated_at)
 VALUES ($1, $2, $3, NULL, 0, 0, $4, CASE WHEN $4 THEN 1 ELSE 0 END, CASE WHEN $4 THEN NOW() ELSE NULL END, NOW())
 ON CONFLICT (profile_id, media_item_id) WHERE episode_id IS NULL
 DO UPDATE SET
@@ -751,7 +751,7 @@ func (q *Queries) MarkMoviePlayed(ctx context.Context, arg MarkMoviePlayedParams
 }
 
 const patchMediaItem = `-- name: PatchMediaItem :one
-UPDATE media_items
+UPDATE /* TEMPLATE: schema */media_items
 SET title = COALESCE($2::text, title),
     original_title = COALESCE($3::text, original_title),
     overview = COALESCE($4::text, overview),
@@ -832,7 +832,7 @@ func (q *Queries) PatchMediaItem(ctx context.Context, arg PatchMediaItemParams) 
 }
 
 const updateMediaItemRichMetadata = `-- name: UpdateMediaItemRichMetadata :one
-UPDATE media_items
+UPDATE /* TEMPLATE: schema */media_items
 SET title = $2,
     original_title = COALESCE($3, original_title),
     overview = COALESCE($4, overview),
@@ -910,7 +910,7 @@ func (q *Queries) UpdateMediaItemRichMetadata(ctx context.Context, arg UpdateMed
 }
 
 const updateProfile = `-- name: UpdateProfile :one
-UPDATE profiles
+UPDATE /* TEMPLATE: schema */profiles
 SET name = COALESCE($3::text, name),
     avatar_url = COALESCE($4::text, avatar_url),
     accent_color = COALESCE($5::text, accent_color),
@@ -967,7 +967,7 @@ func (q *Queries) UpdateProfile(ctx context.Context, arg UpdateProfileParams) (P
 }
 
 const upsertMediaCredit = `-- name: UpsertMediaCredit :exec
-INSERT INTO media_credits (media_item_id, person_id, role, character_name, credit_order)
+INSERT INTO /* TEMPLATE: schema */media_credits (media_item_id, person_id, role, character_name, credit_order)
 VALUES ($1, $2, $3, $4, $5)
 ON CONFLICT (media_item_id, person_id, role) DO UPDATE
 SET character_name = COALESCE(EXCLUDED.character_name, media_credits.character_name),
@@ -994,7 +994,7 @@ func (q *Queries) UpsertMediaCredit(ctx context.Context, arg UpsertMediaCreditPa
 }
 
 const upsertPerson = `-- name: UpsertPerson :one
-INSERT INTO people (id, name, bio, profile_key, external_ids)
+INSERT INTO /* TEMPLATE: schema */people (id, name, bio, profile_key, external_ids)
 VALUES ($1, $2, $3, $4, $5)
 ON CONFLICT (name) DO UPDATE
 SET bio = COALESCE(EXCLUDED.bio, people.bio),

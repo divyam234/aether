@@ -13,7 +13,7 @@ import (
 )
 
 const createLibrary = `-- name: CreateLibrary :one
-INSERT INTO libraries (id, name, kind, paths, scanner_config, auto_scan)
+INSERT INTO /* TEMPLATE: schema */libraries (id, name, kind, paths, scanner_config, auto_scan)
 VALUES ($1, $2, $3, $4, $5, $6)
 RETURNING id, name, kind, paths, scanner_config, auto_scan, last_scanned_at, created_at, updated_at
 `
@@ -52,7 +52,7 @@ func (q *Queries) CreateLibrary(ctx context.Context, arg CreateLibraryParams) (L
 }
 
 const deleteLibrary = `-- name: DeleteLibrary :execrows
-DELETE FROM libraries WHERE id = $1
+DELETE FROM /* TEMPLATE: schema */libraries WHERE id = $1
 `
 
 func (q *Queries) DeleteLibrary(ctx context.Context, id uuid.UUID) (int64, error) {
@@ -64,7 +64,7 @@ func (q *Queries) DeleteLibrary(ctx context.Context, id uuid.UUID) (int64, error
 }
 
 const getLibrary = `-- name: GetLibrary :one
-SELECT id, name, kind, paths, scanner_config, auto_scan, last_scanned_at, created_at, updated_at FROM libraries WHERE id = $1
+SELECT id, name, kind, paths, scanner_config, auto_scan, last_scanned_at, created_at, updated_at FROM /* TEMPLATE: schema */libraries WHERE id = $1
 `
 
 func (q *Queries) GetLibrary(ctx context.Context, id uuid.UUID) (Library, error) {
@@ -85,7 +85,7 @@ func (q *Queries) GetLibrary(ctx context.Context, id uuid.UUID) (Library, error)
 }
 
 const listLibraries = `-- name: ListLibraries :many
-SELECT id, name, kind, paths, scanner_config, auto_scan, last_scanned_at, created_at, updated_at FROM libraries ORDER BY created_at ASC
+SELECT id, name, kind, paths, scanner_config, auto_scan, last_scanned_at, created_at, updated_at FROM /* TEMPLATE: schema */libraries ORDER BY created_at ASC
 `
 
 func (q *Queries) ListLibraries(ctx context.Context) ([]Library, error) {
@@ -119,7 +119,7 @@ func (q *Queries) ListLibraries(ctx context.Context) ([]Library, error) {
 }
 
 const updateLibrary = `-- name: UpdateLibrary :one
-UPDATE libraries
+UPDATE /* TEMPLATE: schema */libraries
 SET name = COALESCE($2::text, name),
     paths = COALESCE($3::text[], paths),
     auto_scan = COALESCE($4::boolean, auto_scan),
@@ -158,7 +158,7 @@ func (q *Queries) UpdateLibrary(ctx context.Context, arg UpdateLibraryParams) (L
 }
 
 const updateLibraryLastScanned = `-- name: UpdateLibraryLastScanned :exec
-UPDATE libraries SET last_scanned_at = NOW(), updated_at = NOW() WHERE id = $1
+UPDATE /* TEMPLATE: schema */libraries SET last_scanned_at = NOW(), updated_at = NOW() WHERE id = $1
 `
 
 func (q *Queries) UpdateLibraryLastScanned(ctx context.Context, id uuid.UUID) error {

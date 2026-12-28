@@ -1,5 +1,5 @@
 -- name: CreateDebridAccount :one
-INSERT INTO debrid_accounts (
+INSERT INTO /* TEMPLATE: schema */debrid_accounts (
     id, provider, label, api_key_encrypted, key_preview, priority, enabled
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7
@@ -7,16 +7,16 @@ INSERT INTO debrid_accounts (
 RETURNING *;
 
 -- name: ListDebridAccounts :many
-SELECT * FROM debrid_accounts ORDER BY priority ASC, created_at ASC;
+SELECT * FROM /* TEMPLATE: schema */debrid_accounts ORDER BY priority ASC, created_at ASC;
 
 -- name: ListEnabledDebridAccounts :many
-SELECT * FROM debrid_accounts WHERE enabled = TRUE ORDER BY priority ASC, created_at ASC;
+SELECT * FROM /* TEMPLATE: schema */debrid_accounts WHERE enabled = TRUE ORDER BY priority ASC, created_at ASC;
 
 -- name: GetDebridAccount :one
-SELECT * FROM debrid_accounts WHERE id = $1;
+SELECT * FROM /* TEMPLATE: schema */debrid_accounts WHERE id = $1;
 
 -- name: UpdateDebridAccount :one
-UPDATE debrid_accounts
+UPDATE /* TEMPLATE: schema */debrid_accounts
 SET label = COALESCE(sqlc.narg('label')::text, label),
     api_key_encrypted = COALESCE(sqlc.narg('api_key_encrypted')::bytea, api_key_encrypted),
     key_preview = COALESCE(sqlc.narg('key_preview')::text, key_preview),
@@ -27,7 +27,7 @@ WHERE id = $1
 RETURNING *;
 
 -- name: UpdateDebridAccountStatus :one
-UPDATE debrid_accounts
+UPDATE /* TEMPLATE: schema */debrid_accounts
 SET account_status = sqlc.narg('account_status')::text,
     account_username = sqlc.narg('account_username')::text,
     expires_at = sqlc.narg('expires_at')::timestamptz,
@@ -37,4 +37,4 @@ WHERE id = $1
 RETURNING *;
 
 -- name: DeleteDebridAccount :execrows
-DELETE FROM debrid_accounts WHERE id = $1;
+DELETE FROM /* TEMPLATE: schema */debrid_accounts WHERE id = $1;

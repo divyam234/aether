@@ -23,6 +23,7 @@ gen-oas: gen-openapi
 gen-sqlc:
     mkdir -p gen/db
     sqlc generate -f db/sqlc.yaml
+    go run ./internal/tools/patchsqlc
 
 # Generate TypeScript OpenAPI types for frontend client
 gen-ts: gen-openapi

@@ -13,7 +13,7 @@ import (
 )
 
 const authorizeDeviceCode = `-- name: AuthorizeDeviceCode :one
-UPDATE device_codes
+UPDATE /* TEMPLATE: schema */device_codes
 SET status = 'authorized', user_id = $2, profile_id = $3
 WHERE user_code = $1 AND status = 'pending' AND expires_at > NOW()
 RETURNING device_code, user_code, device_name, status, user_id, profile_id, expires_at, created_at
@@ -42,7 +42,7 @@ func (q *Queries) AuthorizeDeviceCode(ctx context.Context, arg AuthorizeDeviceCo
 }
 
 const consumeDeviceCode = `-- name: ConsumeDeviceCode :exec
-DELETE FROM device_codes WHERE device_code = $1
+DELETE FROM /* TEMPLATE: schema */device_codes WHERE device_code = $1
 `
 
 func (q *Queries) ConsumeDeviceCode(ctx context.Context, deviceCode string) error {
@@ -51,7 +51,7 @@ func (q *Queries) ConsumeDeviceCode(ctx context.Context, deviceCode string) erro
 }
 
 const countUsers = `-- name: CountUsers :one
-SELECT COUNT(*) FROM users
+SELECT COUNT(*) FROM /* TEMPLATE: schema */users
 `
 
 func (q *Queries) CountUsers(ctx context.Context) (int64, error) {
@@ -62,7 +62,7 @@ func (q *Queries) CountUsers(ctx context.Context) (int64, error) {
 }
 
 const createDeviceCode = `-- name: CreateDeviceCode :one
-INSERT INTO device_codes (device_code, user_code, device_name, status, expires_at)
+INSERT INTO /* TEMPLATE: schema */device_codes (device_code, user_code, device_name, status, expires_at)
 VALUES ($1, $2, $3, 'pending', $4)
 RETURNING device_code, user_code, device_name, status, user_id, profile_id, expires_at, created_at
 `
@@ -96,7 +96,7 @@ func (q *Queries) CreateDeviceCode(ctx context.Context, arg CreateDeviceCodePara
 }
 
 const createProfile = `-- name: CreateProfile :one
-INSERT INTO profiles (id, user_id, name, avatar_url, accent_color, pin_hash, is_kids)
+INSERT INTO /* TEMPLATE: schema */profiles (id, user_id, name, avatar_url, accent_color, pin_hash, is_kids)
 VALUES ($1, $2, $3, $4, $5, $6, $7)
 RETURNING id, user_id, name, avatar_url, accent_color, pin_hash, is_kids, created_at, updated_at, max_content_rating, preferences_json
 `
@@ -139,7 +139,7 @@ func (q *Queries) CreateProfile(ctx context.Context, arg CreateProfileParams) (P
 }
 
 const createRefreshToken = `-- name: CreateRefreshToken :one
-INSERT INTO refresh_tokens (id, user_id, profile_id, token_hash, expires_at)
+INSERT INTO /* TEMPLATE: schema */refresh_tokens (id, user_id, profile_id, token_hash, expires_at)
 VALUES ($1, $2, $3, $4, $5)
 RETURNING id, user_id, profile_id, token_hash, expires_at, revoked_at, created_at
 `
@@ -174,7 +174,7 @@ func (q *Queries) CreateRefreshToken(ctx context.Context, arg CreateRefreshToken
 }
 
 const createUser = `-- name: CreateUser :one
-INSERT INTO users (id, username, email, password_hash, role)
+INSERT INTO /* TEMPLATE: schema */users (id, username, email, password_hash, role)
 VALUES ($1, $2, $3, $4, $5)
 RETURNING id, username, email, password_hash, role, created_at, updated_at
 `
@@ -209,7 +209,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 }
 
 const deleteProfile = `-- name: DeleteProfile :execrows
-DELETE FROM profiles WHERE id = $1 AND user_id = $2
+DELETE FROM /* TEMPLATE: schema */profiles WHERE id = $1 AND user_id = $2
 `
 
 type DeleteProfileParams struct {
@@ -226,7 +226,7 @@ func (q *Queries) DeleteProfile(ctx context.Context, arg DeleteProfileParams) (i
 }
 
 const deleteUser = `-- name: DeleteUser :execrows
-DELETE FROM users WHERE id = $1
+DELETE FROM /* TEMPLATE: schema */users WHERE id = $1
 `
 
 func (q *Queries) DeleteUser(ctx context.Context, id uuid.UUID) (int64, error) {
@@ -238,7 +238,7 @@ func (q *Queries) DeleteUser(ctx context.Context, id uuid.UUID) (int64, error) {
 }
 
 const expireStaleDeviceCodes = `-- name: ExpireStaleDeviceCodes :exec
-UPDATE device_codes
+UPDATE /* TEMPLATE: schema */device_codes
 SET status = 'expired'
 WHERE status = 'pending' AND expires_at <= NOW()
 `
@@ -249,7 +249,7 @@ func (q *Queries) ExpireStaleDeviceCodes(ctx context.Context) error {
 }
 
 const getDeviceCode = `-- name: GetDeviceCode :one
-SELECT device_code, user_code, device_name, status, user_id, profile_id, expires_at, created_at FROM device_codes WHERE device_code = $1
+SELECT device_code, user_code, device_name, status, user_id, profile_id, expires_at, created_at FROM /* TEMPLATE: schema */device_codes WHERE device_code = $1
 `
 
 func (q *Queries) GetDeviceCode(ctx context.Context, deviceCode string) (DeviceCode, error) {
@@ -269,7 +269,7 @@ func (q *Queries) GetDeviceCode(ctx context.Context, deviceCode string) (DeviceC
 }
 
 const getDeviceCodeByUserCode = `-- name: GetDeviceCodeByUserCode :one
-SELECT device_code, user_code, device_name, status, user_id, profile_id, expires_at, created_at FROM device_codes WHERE user_code = $1
+SELECT device_code, user_code, device_name, status, user_id, profile_id, expires_at, created_at FROM /* TEMPLATE: schema */device_codes WHERE user_code = $1
 `
 
 func (q *Queries) GetDeviceCodeByUserCode(ctx context.Context, userCode string) (DeviceCode, error) {
@@ -289,7 +289,7 @@ func (q *Queries) GetDeviceCodeByUserCode(ctx context.Context, userCode string) 
 }
 
 const getProfileByID = `-- name: GetProfileByID :one
-SELECT id, user_id, name, avatar_url, accent_color, pin_hash, is_kids, created_at, updated_at, max_content_rating, preferences_json FROM profiles WHERE id = $1
+SELECT id, user_id, name, avatar_url, accent_color, pin_hash, is_kids, created_at, updated_at, max_content_rating, preferences_json FROM /* TEMPLATE: schema */profiles WHERE id = $1
 `
 
 func (q *Queries) GetProfileByID(ctx context.Context, id uuid.UUID) (Profile, error) {
@@ -312,7 +312,7 @@ func (q *Queries) GetProfileByID(ctx context.Context, id uuid.UUID) (Profile, er
 }
 
 const getRefreshTokenByHash = `-- name: GetRefreshTokenByHash :one
-SELECT id, user_id, profile_id, token_hash, expires_at, revoked_at, created_at FROM refresh_tokens
+SELECT id, user_id, profile_id, token_hash, expires_at, revoked_at, created_at FROM /* TEMPLATE: schema */refresh_tokens
 WHERE token_hash = $1 AND revoked_at IS NULL AND expires_at > NOW()
 `
 
@@ -332,7 +332,7 @@ func (q *Queries) GetRefreshTokenByHash(ctx context.Context, tokenHash string) (
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, username, email, password_hash, role, created_at, updated_at FROM users WHERE email = $1
+SELECT id, username, email, password_hash, role, created_at, updated_at FROM /* TEMPLATE: schema */users WHERE email = $1
 `
 
 func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error) {
@@ -351,7 +351,7 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 }
 
 const getUserByID = `-- name: GetUserByID :one
-SELECT id, username, email, password_hash, role, created_at, updated_at FROM users WHERE id = $1
+SELECT id, username, email, password_hash, role, created_at, updated_at FROM /* TEMPLATE: schema */users WHERE id = $1
 `
 
 func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
@@ -370,7 +370,7 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
 }
 
 const getUserByUsername = `-- name: GetUserByUsername :one
-SELECT id, username, email, password_hash, role, created_at, updated_at FROM users WHERE username = $1
+SELECT id, username, email, password_hash, role, created_at, updated_at FROM /* TEMPLATE: schema */users WHERE username = $1
 `
 
 func (q *Queries) GetUserByUsername(ctx context.Context, username string) (User, error) {
@@ -389,7 +389,7 @@ func (q *Queries) GetUserByUsername(ctx context.Context, username string) (User,
 }
 
 const listProfilesByUser = `-- name: ListProfilesByUser :many
-SELECT id, user_id, name, avatar_url, accent_color, pin_hash, is_kids, created_at, updated_at, max_content_rating, preferences_json FROM profiles
+SELECT id, user_id, name, avatar_url, accent_color, pin_hash, is_kids, created_at, updated_at, max_content_rating, preferences_json FROM /* TEMPLATE: schema */profiles
 WHERE user_id = $1
 ORDER BY created_at ASC
 `
@@ -427,7 +427,7 @@ func (q *Queries) ListProfilesByUser(ctx context.Context, userID uuid.UUID) ([]P
 }
 
 const listUsers = `-- name: ListUsers :many
-SELECT id, username, email, password_hash, role, created_at, updated_at FROM users ORDER BY created_at ASC
+SELECT id, username, email, password_hash, role, created_at, updated_at FROM /* TEMPLATE: schema */users ORDER BY created_at ASC
 `
 
 func (q *Queries) ListUsers(ctx context.Context) ([]User, error) {
@@ -459,7 +459,7 @@ func (q *Queries) ListUsers(ctx context.Context) ([]User, error) {
 }
 
 const revokeAllUserRefreshTokens = `-- name: RevokeAllUserRefreshTokens :exec
-UPDATE refresh_tokens SET revoked_at = NOW() WHERE user_id = $1 AND revoked_at IS NULL
+UPDATE /* TEMPLATE: schema */refresh_tokens SET revoked_at = NOW() WHERE user_id = $1 AND revoked_at IS NULL
 `
 
 func (q *Queries) RevokeAllUserRefreshTokens(ctx context.Context, userID uuid.UUID) error {
@@ -468,7 +468,7 @@ func (q *Queries) RevokeAllUserRefreshTokens(ctx context.Context, userID uuid.UU
 }
 
 const revokeRefreshToken = `-- name: RevokeRefreshToken :exec
-UPDATE refresh_tokens SET revoked_at = NOW() WHERE id = $1
+UPDATE /* TEMPLATE: schema */refresh_tokens SET revoked_at = NOW() WHERE id = $1
 `
 
 func (q *Queries) RevokeRefreshToken(ctx context.Context, id uuid.UUID) error {
@@ -477,7 +477,7 @@ func (q *Queries) RevokeRefreshToken(ctx context.Context, id uuid.UUID) error {
 }
 
 const revokeRefreshTokenByHash = `-- name: RevokeRefreshTokenByHash :exec
-UPDATE refresh_tokens SET revoked_at = NOW() WHERE token_hash = $1 AND revoked_at IS NULL
+UPDATE /* TEMPLATE: schema */refresh_tokens SET revoked_at = NOW() WHERE token_hash = $1 AND revoked_at IS NULL
 `
 
 func (q *Queries) RevokeRefreshTokenByHash(ctx context.Context, tokenHash string) error {
@@ -486,7 +486,7 @@ func (q *Queries) RevokeRefreshTokenByHash(ctx context.Context, tokenHash string
 }
 
 const updateUserPassword = `-- name: UpdateUserPassword :exec
-UPDATE users SET password_hash = $2, updated_at = NOW() WHERE id = $1
+UPDATE /* TEMPLATE: schema */users SET password_hash = $2, updated_at = NOW() WHERE id = $1
 `
 
 type UpdateUserPasswordParams struct {
@@ -500,7 +500,7 @@ func (q *Queries) UpdateUserPassword(ctx context.Context, arg UpdateUserPassword
 }
 
 const updateUserRole = `-- name: UpdateUserRole :one
-UPDATE users SET role = $2, updated_at = NOW() WHERE id = $1 RETURNING id, username, email, password_hash, role, created_at, updated_at
+UPDATE /* TEMPLATE: schema */users SET role = $2, updated_at = NOW() WHERE id = $1 RETURNING id, username, email, password_hash, role, created_at, updated_at
 `
 
 type UpdateUserRoleParams struct {

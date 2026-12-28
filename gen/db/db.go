@@ -18,7 +18,7 @@ type DBTX interface {
 }
 
 func New(db DBTX) *Queries {
-	return &Queries{db: db}
+	return &Queries{db: wrapDBTX(db)}
 }
 
 type Queries struct {
@@ -27,6 +27,6 @@ type Queries struct {
 
 func (q *Queries) WithTx(tx pgx.Tx) *Queries {
 	return &Queries{
-		db: tx,
+		db: wrapDBTX(tx),
 	}
 }

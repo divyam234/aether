@@ -13,7 +13,7 @@ import (
 )
 
 const createDebridAccount = `-- name: CreateDebridAccount :one
-INSERT INTO debrid_accounts (
+INSERT INTO /* TEMPLATE: schema */debrid_accounts (
     id, provider, label, api_key_encrypted, key_preview, priority, enabled
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7
@@ -61,7 +61,7 @@ func (q *Queries) CreateDebridAccount(ctx context.Context, arg CreateDebridAccou
 }
 
 const deleteDebridAccount = `-- name: DeleteDebridAccount :execrows
-DELETE FROM debrid_accounts WHERE id = $1
+DELETE FROM /* TEMPLATE: schema */debrid_accounts WHERE id = $1
 `
 
 func (q *Queries) DeleteDebridAccount(ctx context.Context, id uuid.UUID) (int64, error) {
@@ -73,7 +73,7 @@ func (q *Queries) DeleteDebridAccount(ctx context.Context, id uuid.UUID) (int64,
 }
 
 const getDebridAccount = `-- name: GetDebridAccount :one
-SELECT id, provider, label, api_key_encrypted, key_preview, priority, enabled, account_status, account_username, expires_at, last_checked_at, created_at, updated_at FROM debrid_accounts WHERE id = $1
+SELECT id, provider, label, api_key_encrypted, key_preview, priority, enabled, account_status, account_username, expires_at, last_checked_at, created_at, updated_at FROM /* TEMPLATE: schema */debrid_accounts WHERE id = $1
 `
 
 func (q *Queries) GetDebridAccount(ctx context.Context, id uuid.UUID) (DebridAccount, error) {
@@ -98,7 +98,7 @@ func (q *Queries) GetDebridAccount(ctx context.Context, id uuid.UUID) (DebridAcc
 }
 
 const listDebridAccounts = `-- name: ListDebridAccounts :many
-SELECT id, provider, label, api_key_encrypted, key_preview, priority, enabled, account_status, account_username, expires_at, last_checked_at, created_at, updated_at FROM debrid_accounts ORDER BY priority ASC, created_at ASC
+SELECT id, provider, label, api_key_encrypted, key_preview, priority, enabled, account_status, account_username, expires_at, last_checked_at, created_at, updated_at FROM /* TEMPLATE: schema */debrid_accounts ORDER BY priority ASC, created_at ASC
 `
 
 func (q *Queries) ListDebridAccounts(ctx context.Context) ([]DebridAccount, error) {
@@ -136,7 +136,7 @@ func (q *Queries) ListDebridAccounts(ctx context.Context) ([]DebridAccount, erro
 }
 
 const listEnabledDebridAccounts = `-- name: ListEnabledDebridAccounts :many
-SELECT id, provider, label, api_key_encrypted, key_preview, priority, enabled, account_status, account_username, expires_at, last_checked_at, created_at, updated_at FROM debrid_accounts WHERE enabled = TRUE ORDER BY priority ASC, created_at ASC
+SELECT id, provider, label, api_key_encrypted, key_preview, priority, enabled, account_status, account_username, expires_at, last_checked_at, created_at, updated_at FROM /* TEMPLATE: schema */debrid_accounts WHERE enabled = TRUE ORDER BY priority ASC, created_at ASC
 `
 
 func (q *Queries) ListEnabledDebridAccounts(ctx context.Context) ([]DebridAccount, error) {
@@ -174,7 +174,7 @@ func (q *Queries) ListEnabledDebridAccounts(ctx context.Context) ([]DebridAccoun
 }
 
 const updateDebridAccount = `-- name: UpdateDebridAccount :one
-UPDATE debrid_accounts
+UPDATE /* TEMPLATE: schema */debrid_accounts
 SET label = COALESCE($2::text, label),
     api_key_encrypted = COALESCE($3::bytea, api_key_encrypted),
     key_preview = COALESCE($4::text, key_preview),
@@ -223,7 +223,7 @@ func (q *Queries) UpdateDebridAccount(ctx context.Context, arg UpdateDebridAccou
 }
 
 const updateDebridAccountStatus = `-- name: UpdateDebridAccountStatus :one
-UPDATE debrid_accounts
+UPDATE /* TEMPLATE: schema */debrid_accounts
 SET account_status = $2::text,
     account_username = $3::text,
     expires_at = $4::timestamptz,

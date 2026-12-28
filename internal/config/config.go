@@ -13,6 +13,7 @@ import (
 type Config struct {
 	Addr              string
 	DatabaseURL       string
+	DBSchema          string
 	JWTSecret         string
 	AccessTokenTTL    time.Duration
 	RefreshTokenTTL   time.Duration
@@ -37,6 +38,7 @@ func Load() Config {
 	return Config{
 		Addr:              getEnv("AETHER_ADDR", ":8096"),
 		DatabaseURL:       getEnv("AETHER_DATABASE_URL", getEnv("DATABASE_URL", "postgres://aether:aether@127.0.0.1:5432/aether?sslmode=disable")),
+		DBSchema:          getEnv("AETHER_DB_SCHEMA", "aether"),
 		JWTSecret:         loadOrCreateJWTSecret(dataDir),
 		AccessTokenTTL:    time.Duration(getEnvInt("AETHER_ACCESS_TTL_MIN", 60)) * time.Minute,
 		RefreshTokenTTL:   time.Duration(getEnvInt("AETHER_REFRESH_TTL_HOURS", 24*30)) * time.Hour,
