@@ -8,7 +8,6 @@ enum StreamOrigin {
 
 enum PlaybackMode {
   directPlay: "direct_play",
-  remux: "remux",
   hls: "hls",
   external: "external",
 }
@@ -29,7 +28,6 @@ model StreamSource {
   providerName: string;
   title: string;
   url: string;
-  remuxUrl?: string;
   cached?: boolean;
   infoHash?: string;
   playbackMode: PlaybackMode;

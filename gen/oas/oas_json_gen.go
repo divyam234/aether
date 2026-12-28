@@ -18914,8 +18914,6 @@ func (s *PlaybackMode) Decode(d *jx.Decoder) error {
 	switch PlaybackMode(v) {
 	case PlaybackModeDirectPlay:
 		*s = PlaybackModeDirectPlay
-	case PlaybackModeRemux:
-		*s = PlaybackModeRemux
 	case PlaybackModeHls:
 		*s = PlaybackModeHls
 	case PlaybackModeExternal:
@@ -23860,12 +23858,6 @@ func (s *StreamSource) encodeFields(e *jx.Encoder) {
 		e.Str(s.URL)
 	}
 	{
-		if s.RemuxUrl.Set {
-			e.FieldStart("remuxUrl")
-			s.RemuxUrl.Encode(e)
-		}
-	}
-	{
 		if s.Cached.Set {
 			e.FieldStart("cached")
 			s.Cached.Encode(e)
@@ -23935,25 +23927,24 @@ func (s *StreamSource) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfStreamSource = [18]string{
+var jsonFieldsNameOfStreamSource = [17]string{
 	0:  "id",
 	1:  "origin",
 	2:  "providerName",
 	3:  "title",
 	4:  "url",
-	5:  "remuxUrl",
-	6:  "cached",
-	7:  "infoHash",
-	8:  "playbackMode",
-	9:  "container",
-	10: "resolution",
-	11: "hdrFormat",
-	12: "videoCodec",
-	13: "audioCodec",
-	14: "bitrate",
-	15: "fileSize",
-	16: "edition",
-	17: "score",
+	5:  "cached",
+	6:  "infoHash",
+	7:  "playbackMode",
+	8:  "container",
+	9:  "resolution",
+	10: "hdrFormat",
+	11: "videoCodec",
+	12: "audioCodec",
+	13: "bitrate",
+	14: "fileSize",
+	15: "edition",
+	16: "score",
 }
 
 // Decode decodes StreamSource from json.
@@ -24023,16 +24014,6 @@ func (s *StreamSource) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"url\"")
 			}
-		case "remuxUrl":
-			if err := func() error {
-				s.RemuxUrl.Reset()
-				if err := s.RemuxUrl.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"remuxUrl\"")
-			}
 		case "cached":
 			if err := func() error {
 				s.Cached.Reset()
@@ -24054,7 +24035,7 @@ func (s *StreamSource) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"infoHash\"")
 			}
 		case "playbackMode":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				if err := s.PlaybackMode.Decode(d); err != nil {
 					return err
@@ -24144,7 +24125,7 @@ func (s *StreamSource) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"edition\"")
 			}
 		case "score":
-			requiredBitSet[2] |= 1 << 1
+			requiredBitSet[2] |= 1 << 0
 			if err := func() error {
 				v, err := d.Int32()
 				s.Score = int32(v)
@@ -24165,9 +24146,9 @@ func (s *StreamSource) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [3]uint8{
-		0b00011111,
+		0b10011111,
+		0b00000000,
 		0b00000001,
-		0b00000010,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

@@ -1681,7 +1681,7 @@ export interface components {
       segments: components["schemas"]["MediaSegment"][];
     };
     /** @enum {string} */
-    PlaybackMode: "direct_play" | "remux" | "hls" | "external";
+    PlaybackMode: "direct_play" | "hls" | "external";
     PlaybackOption: {
       mediaFileId: components["schemas"]["Uuid"];
       decision: components["schemas"]["PlaybackMode"];
@@ -1849,7 +1849,6 @@ export interface components {
       providerName: string;
       title: string;
       url: string;
-      remuxUrl?: string;
       cached?: boolean;
       infoHash?: string;
       playbackMode: components["schemas"]["PlaybackMode"];

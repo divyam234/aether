@@ -4,12 +4,9 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"math"
 	"net/http"
 	"net/url"
-	"os/exec"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"time"
 
@@ -17,14 +14,21 @@ import (
 )
 
 var hopByHopHeaders = map[string]struct{}{
-	"Connection":          {},
-	"Keep-Alive":          {},
-	"Proxy-Authenticate":  {},
-	"Proxy-Authorization": {},
-	"Te":                  {},
-	"Trailers":            {},
-	"Transfer-Encoding":   {},
-	"Upgrade":             {},
+	"Connection":                       {},
+	"Keep-Alive":                       {},
+	"Proxy-Authenticate":               {},
+	"Proxy-Authorization":              {},
+	"Te":                               {},
+	"Trailers":                         {},
+	"Transfer-Encoding":                {},
+	"Upgrade":                          {},
+	"Access-Control-Allow-Origin":      {},
+	"Access-Control-Allow-Headers":     {},
+	"Access-Control-Allow-Methods":     {},
+	"Access-Control-Expose-Headers":    {},
+	"Access-Control-Allow-Credentials": {},
+	"Access-Control-Max-Age":           {},
+	"Content-Disposition":              {},
 }
 
 func (h *Handler) handleProxyStream(w http.ResponseWriter, r *http.Request) {
@@ -76,11 +80,6 @@ func (h *Handler) handleDebridStream(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) serveProxiedStream(w http.ResponseWriter, r *http.Request, targetURL string, extraHeaders map[string]string, title, mode string) {
-	if r.URL.Query().Get("remux") == "1" && r.Method == http.MethodGet {
-		h.serveRemuxedStream(w, r, targetURL, true, extraHeaders, title, mode+"_remux")
-		return
-	}
-
 	streamCtx, cancel := context.WithCancel(r.Context())
 	defer cancel()
 
@@ -89,6 +88,7 @@ func (h *Handler) serveProxiedStream(w http.ResponseWriter, r *http.Request, tar
 		http.Error(w, "invalid upstream url", http.StatusBadRequest)
 		return
 	}
+	req.Header.Set("User-Agent", "AETHER/1.0")
 	for k, v := range extraHeaders {
 		if strings.TrimSpace(k) != "" {
 			req.Header.Set(k, v)
@@ -144,87 +144,6 @@ func (h *Handler) serveProxiedStream(w http.ResponseWriter, r *http.Request, tar
 	_, _ = io.Copy(cw, resp.Body)
 }
 
-func buildRemuxArgs(input string, isRemote bool, extraHeaders map[string]string, startSec float64, audioIdx int) []string {
-	if audioIdx < 0 {
-		audioIdx = 0
-	} else if audioIdx > 32 {
-		audioIdx = 32
-	}
-	args := []string{
-		"-hide_banner", "-loglevel", "error",
-	}
-	if isRemote {
-		args = append(args, "-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5")
-		if len(extraHeaders) > 0 {
-			var hdrBuf strings.Builder
-			for k, v := range extraHeaders {
-				fmt.Fprintf(&hdrBuf, "%s: %s\r\n", k, v)
-			}
-			args = append(args, "-headers", hdrBuf.String())
-		}
-	}
-	if startSec > 0 && !math.IsNaN(startSec) && !math.IsInf(startSec, 0) {
-		args = append(args, "-ss", fmt.Sprintf("%.3f", startSec))
-	}
-	args = append(args,
-		"-i", input,
-		"-map", "0:v:0", "-map", fmt.Sprintf("0:a:%d?", audioIdx),
-		"-c:v", "copy",
-		"-c:a", "aac", "-b:a", "192k", "-ac", "2",
-		"-movflags", "frag_keyframe+empty_moov+default_base_moof",
-		"-f", "mp4", "pipe:1",
-	)
-	return args
-}
-
-func (h *Handler) serveRemuxedStream(w http.ResponseWriter, r *http.Request, targetURL string, isRemote bool, extraHeaders map[string]string, title, mode string) {
-	if _, err := exec.LookPath("ffmpeg"); err != nil {
-		http.Error(w, "ffmpeg not available for remux", http.StatusNotImplemented)
-		return
-	}
-	streamCtx, cancel := context.WithCancel(r.Context())
-	defer cancel()
-
-	var startSec float64
-	if rawStart := strings.TrimSpace(r.URL.Query().Get("start")); rawStart != "" {
-		if parsed, err := strconv.ParseFloat(rawStart, 64); err == nil && parsed > 0 && !math.IsNaN(parsed) && !math.IsInf(parsed, 0) {
-			startSec = parsed
-		}
-	}
-	audioIdx := 0
-	if rawAudio := strings.TrimSpace(r.URL.Query().Get("audio")); rawAudio != "" {
-		if parsed, err := strconv.Atoi(rawAudio); err == nil {
-			audioIdx = parsed
-		}
-	}
-
-	args := buildRemuxArgs(targetURL, isRemote, extraHeaders, startSec, audioIdx)
-
-	cmd := exec.CommandContext(streamCtx, "ffmpeg", args...)
-	stdout, err := cmd.StdoutPipe()
-	if err != nil {
-		http.Error(w, "remux pipe failed", http.StatusInternalServerError)
-		return
-	}
-	if err := cmd.Start(); err != nil {
-		http.Error(w, "remux start failed", http.StatusBadGateway)
-		return
-	}
-	defer func() { _ = cmd.Wait() }()
-
-	w.Header().Set("Content-Type", "video/mp4")
-	w.Header().Set("Cache-Control", "no-store")
-
-	streamID := uuid.NewString()
-	var onBytes func(int64)
-	if h.hub != nil {
-		onBytes = h.hub.RegisterStreamWithCancel(streamID, uuid.Nil, title, r.RemoteAddr, mode, cancel)
-		defer h.hub.UnregisterStream(streamID)
-	}
-	cw := &countingWriter{ResponseWriter: w, ctx: streamCtx, onWrite: onBytes}
-	_, _ = io.Copy(cw, stdout)
-}
-
 func (h *Handler) handleSubtitleProxy(w http.ResponseWriter, r *http.Request) {
 	if _, ok := h.authenticate(w, r); !ok {
 		return
@@ -247,6 +166,7 @@ func (h *Handler) handleSubtitleProxy(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid subtitle url", http.StatusBadRequest)
 		return
 	}
+	req.Header.Set("User-Agent", "AETHER/1.0")
 	for k, v := range payload.Headers {
 		if strings.TrimSpace(k) != "" {
 			req.Header.Set(k, v)

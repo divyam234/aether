@@ -20,7 +20,6 @@ export function usePlaybackLauncher() {
         preferredStream?: StreamSource;
         startPositionSeconds?: number;
         watchPartyCode?: string;
-        forceRemux?: boolean;
       },
     ) => {
       if (launchingRef.current) return;
@@ -49,15 +48,11 @@ export function usePlaybackLauncher() {
           toast(`Opened external stream from ${chosen.providerName}`);
           return;
         }
-        const effectiveStream: StreamSource =
-          opts?.forceRemux && chosen.remuxUrl
-            ? { ...chosen, playbackMode: "remux" }
-            : chosen;
         openPlayer({
           media,
           episode: opts?.episode,
-          stream: effectiveStream,
-          allStreams: streams.length > 0 ? streams : [effectiveStream],
+          stream: chosen,
+          allStreams: streams.length > 0 ? streams : [chosen],
           startPositionSeconds: opts?.startPositionSeconds,
           watchPartyCode: opts?.watchPartyCode,
         });

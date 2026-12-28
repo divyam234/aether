@@ -27,10 +27,9 @@ type StreamSource struct {
 	ProviderName string
 	Title        string
 	URL          string
-	RemuxURL     string
 	Cached       *bool
 	InfoHash     string
-	PlaybackMode string // "direct_play" | "remux" | "hls" | "external"
+	PlaybackMode string // "direct_play" | "hls" | "external"
 	Container    string
 	Resolution   string
 	HDRFormat    string
@@ -198,11 +197,27 @@ func (r *Resolver) InvalidateCache() {
 	r.mu.Unlock()
 }
 
-// NormalizeManifestURL turns stremio:// URLs into https:// URLs cleanly.
+const defaultUserAgent = "AETHER/1.0"
+
+func newAddonRequest(ctx context.Context, endpoint string) (*http.Request, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", defaultUserAgent)
+	req.Header.Set("Accept", "application/json")
+	return req, nil
+}
+
+// NormalizeManifestURL turns stremio:// URLs into https:// URLs and rewrites trailing /configure to /manifest.json.
 func NormalizeManifestURL(raw string) string {
 	trimmed := strings.TrimSpace(raw)
 	if strings.HasPrefix(strings.ToLower(trimmed), "stremio://") {
-		return "https://" + trimmed[len("stremio://"):]
+		trimmed = "https://" + trimmed[len("stremio://"):]
+	}
+	trimmedNoSlash := strings.TrimRight(trimmed, "/")
+	if strings.HasSuffix(strings.ToLower(trimmedNoSlash), "/configure") {
+		trimmed = trimmedNoSlash[:len(trimmedNoSlash)-len("/configure")] + "/manifest.json"
 	}
 	return trimmed
 }
@@ -312,7 +327,7 @@ func (r *Resolver) FetchManifest(ctx context.Context, manifestURL string) (*Stre
 	defer cancel()
 
 	normalized := NormalizeManifestURL(manifestURL)
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, normalized, nil)
+	req, err := newAddonRequest(ctx, normalized)
 	if err != nil {
 		return nil, err
 	}
@@ -391,7 +406,6 @@ func (r *Resolver) Resolve(ctx context.Context, item gendb.MediaItem, episode *g
 			ProviderName: "Local NAS",
 			Title:        strings.Join(titleParts, " · "),
 			URL:          fmt.Sprintf("/stream/direct/%s", f.ID.String()),
-			RemuxURL:     fmt.Sprintf("/stream/direct/%s?remux=1", f.ID.String()),
 			PlaybackMode: "direct_play",
 			Container:    f.Container,
 			Resolution:   res,
@@ -496,7 +510,7 @@ func (r *Resolver) QueryAddonsParallel(ctx context.Context, addons []gendb.Addon
 
 func (r *Resolver) fetchAddonStreams(ctx context.Context, addon gendb.Addon, stremioType, stremioID string, hasDebrid bool) []StreamSource {
 	endpoint := fmt.Sprintf("%s/stream/%s/%s.json", addonBaseURL(addon.ManifestUrl), stremioType, stremioID)
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+	req, err := newAddonRequest(ctx, endpoint)
 	if err != nil {
 		return nil
 	}
@@ -542,7 +556,6 @@ func (r *Resolver) fetchAddonStreams(ctx context.Context, addon gendb.Addon, str
 
 		if s.URL != "" {
 			streamURL := s.URL
-			remuxURL := ""
 			if r.signer != nil {
 				if tok, signErr := r.signer.Sign(stream.ProxyTokenPayload{
 					Kind:    "url",
@@ -551,12 +564,7 @@ func (r *Resolver) fetchAddonStreams(ctx context.Context, addon gendb.Addon, str
 					Title:   title,
 				}, 6*time.Hour); signErr == nil {
 					streamURL = "/stream/proxy/" + tok
-					remuxURL = streamURL + "?remux=1"
 				}
-			}
-			mode := "direct_play"
-			if s.BehaviorHints.NotWebReady || container == "mkv" {
-				mode = "remux"
 			}
 			out = append(out, StreamSource{
 				ID:           fmt.Sprintf("addon:%s:%d", addon.ID.String(), i),
@@ -564,8 +572,7 @@ func (r *Resolver) fetchAddonStreams(ctx context.Context, addon gendb.Addon, str
 				ProviderName: addon.Name,
 				Title:        title,
 				URL:          streamURL,
-				RemuxURL:     remuxURL,
-				PlaybackMode: mode,
+				PlaybackMode: "direct_play",
 				Container:    container,
 				Resolution:   res,
 				HDRFormat:    hdr,
@@ -597,7 +604,6 @@ func (r *Resolver) fetchAddonStreams(ctx context.Context, addon gendb.Addon, str
 				ProviderName: addon.Name,
 				Title:        title,
 				URL:          debridURL,
-				RemuxURL:     debridURL + "?remux=1",
 				InfoHash:     strings.ToLower(strings.TrimSpace(s.InfoHash)),
 				PlaybackMode: "direct_play",
 				Container:    container,
@@ -790,7 +796,7 @@ func (r *Resolver) fetchCatalogItems(ctx context.Context, addon gendb.Addon, cat
 	reqCtx, cancel := context.WithTimeout(ctx, r.addonTimeout)
 	defer cancel()
 
-	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, endpoint, nil)
+	req, err := newAddonRequest(reqCtx, endpoint)
 	if err != nil {
 		return nil
 	}
@@ -888,7 +894,7 @@ func (r *Resolver) FetchMetaFromAddons(ctx context.Context, addons []gendb.Addon
 		}
 		endpoint := fmt.Sprintf("%s/meta/%s/%s.json", addonBaseURL(a.ManifestUrl), kind, url.PathEscape(externalID))
 		reqCtx, cancel := context.WithTimeout(ctx, r.addonTimeout)
-		req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, endpoint, nil)
+		req, err := newAddonRequest(reqCtx, endpoint)
 		if err != nil {
 			cancel()
 			continue
@@ -1022,7 +1028,7 @@ func (r *Resolver) ResolveSubtitlesFromAddons(ctx context.Context, addons []gend
 			reqCtx, cancel := context.WithTimeout(ctx, r.addonTimeout)
 			defer cancel()
 
-			req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, endpoint, nil)
+			req, err := newAddonRequest(reqCtx, endpoint)
 			if err != nil {
 				return
 			}

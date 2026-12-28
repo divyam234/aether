@@ -1003,14 +1003,14 @@ func TestAetherBackendE2E(t *testing.T) {
 			t.Fatalf("playback-info direct_play failed: %d %s", resp.StatusCode, string(raw))
 		}
 
-		// Remux when container is unsupported
+		// Direct Play when container is unsupported (handled client-side)
 		resp, raw = doJSON(http.MethodPost, "/api/v1/media/"+movieID+"/playback-info", accessToken, map[string]any{
 			"supportedVideoCodecs": []string{"h264"},
 			"supportedAudioCodecs": []string{"aac"},
 			"supportedContainers":  []string{"webm"},
 		})
-		if resp.StatusCode != http.StatusOK || !strings.Contains(string(raw), `"remux"`) {
-			t.Fatalf("playback-info remux failed: %d %s", resp.StatusCode, string(raw))
+		if resp.StatusCode != http.StatusOK || !strings.Contains(string(raw), `"direct_play"`) {
+			t.Fatalf("playback-info client-side direct_play failed: %d %s", resp.StatusCode, string(raw))
 		}
 
 		// HLS fallback when maxBitrate is tiny

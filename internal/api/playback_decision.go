@@ -311,22 +311,15 @@ func evaluatePlaybackDecision(container, videoCodec, audioCodec string, bitrate 
 	if vOK && aOK && cOK {
 		return oas.PlaybackModeDirectPlay, fmt.Sprintf("Direct Play: container (%s), video (%s), and audio (%s) natively supported", container, videoCodec, audioCodec)
 	}
-	if vOK && !cOK {
-		return oas.PlaybackModeRemux, fmt.Sprintf("Remux: video codec (%s) supported, but container (%s) requires lightweight repackaging", videoCodec, container)
-	}
-	if vOK && !aOK {
-		return oas.PlaybackModeRemux, fmt.Sprintf("Remux: video codec (%s) supported, audio codec (%s) requires audio remux", videoCodec, audioCodec)
+	if vOK {
+		return oas.PlaybackModeDirectPlay, fmt.Sprintf("Direct Play: video codec (%s) supported; container (%s) / audio (%s) handled client-side in browser", videoCodec, container, audioCodec)
 	}
 	return oas.PlaybackModeHls, fmt.Sprintf("HLS fallback: video codec (%s) not listed in client capabilities", videoCodec)
 }
 
 func decisionRank(m oas.PlaybackMode) int {
-	switch m {
-	case oas.PlaybackModeDirectPlay:
+	if m == oas.PlaybackModeDirectPlay {
 		return 0
-	case oas.PlaybackModeRemux:
-		return 1
-	default:
-		return 2
 	}
+	return 1
 }

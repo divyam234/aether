@@ -16,14 +16,21 @@ type resolvedCacheEntry struct {
 	expiresAt time.Time
 }
 
+type inflightResolve struct {
+	done chan struct{}
+	file *ResolvedFile
+	err  error
+}
+
 type Manager struct {
 	queries   *gendb.Queries
 	cipher    *KeyCipher
 	providers map[string]Provider
 	cacheTTL  time.Duration
 
-	mu    sync.RWMutex
-	cache map[string]resolvedCacheEntry
+	mu       sync.RWMutex
+	cache    map[string]resolvedCacheEntry
+	inflight map[string]*inflightResolve
 }
 
 func NewManager(queries *gendb.Queries, secret string) (*Manager, error) {
@@ -37,6 +44,7 @@ func NewManager(queries *gendb.Queries, secret string) (*Manager, error) {
 		providers: DefaultProviders(),
 		cacheTTL:  30 * time.Minute,
 		cache:     make(map[string]resolvedCacheEntry),
+		inflight:  make(map[string]*inflightResolve),
 	}, nil
 }
 
@@ -148,22 +156,59 @@ func (m *Manager) Resolve(ctx context.Context, infoHash string, fileIdx int, fil
 	}
 	cacheKey := fmt.Sprintf("%s:%d:%s", hash, fileIdx, strings.ToLower(strings.TrimSpace(filename)))
 
-	m.mu.RLock()
+	m.mu.Lock()
 	if entry, ok := m.cache[cacheKey]; ok && time.Now().Before(entry.expiresAt) {
 		cp := entry.file
-		m.mu.RUnlock()
+		m.mu.Unlock()
 		return &cp, nil
 	}
-	m.mu.RUnlock()
-
 	if m.queries == nil {
+		m.mu.Unlock()
 		return nil, errors.New("debrid store not configured")
 	}
-	accounts, err := m.queries.ListEnabledDebridAccounts(ctx)
+	if call, ok := m.inflight[cacheKey]; ok {
+		m.mu.Unlock()
+		select {
+		case <-call.done:
+			if call.err != nil {
+				return nil, call.err
+			}
+			cp := *call.file
+			return &cp, nil
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
+	call := &inflightResolve{done: make(chan struct{})}
+	m.inflight[cacheKey] = call
+	m.mu.Unlock()
+
+	resolveCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 20*time.Second)
+	defer cancel()
+
+	var (
+		resolved *ResolvedFile
+		err      error
+	)
+	accounts, accErr := m.queries.ListEnabledDebridAccounts(resolveCtx)
+	if accErr != nil {
+		err = accErr
+	} else {
+		resolved, err = m.ResolveWithAccounts(resolveCtx, accounts, hash, fileIdx, filename, cacheKey)
+	}
+
+	m.mu.Lock()
+	call.file = resolved
+	call.err = err
+	delete(m.inflight, cacheKey)
+	close(call.done)
+	m.mu.Unlock()
+
 	if err != nil {
 		return nil, err
 	}
-	return m.ResolveWithAccounts(ctx, accounts, hash, fileIdx, filename, cacheKey)
+	cp := *resolved
+	return &cp, nil
 }
 
 // ResolveWithAccounts resolves using an explicit ordered slice of accounts (also used in tests).

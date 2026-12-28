@@ -2,14 +2,10 @@ import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  ArrowUpRightFromSquare,
-  Cloud,
-  HardDrive,
   ThumbsDown,
   ThumbsDownFill,
   ThumbsUp,
   ThumbsUpFill,
-  Thunderbolt,
 } from "@gravity-ui/icons";
 import { toast } from "sonner";
 import {
@@ -17,19 +13,14 @@ import {
   extractErrorMessage,
   type MediaFeedbackKind,
   type MediaItem,
-  type StreamSource,
 } from "@/api/client";
-import { cn } from "@/lib/cn";
 import { useOpenMedia } from "@/hooks/useOpenMedia";
 import { PosterCard } from "@/components/media/PosterCard";
 import {
-  Badge,
-  BaseButton,
   Button,
   Dialog,
   FormField,
   Input,
-  Surface,
   Textarea,
 } from "@/components/ui/primitives";
 
@@ -411,120 +402,5 @@ export function DeleteMediaDialog({
         </Button>
       </div>
     </Dialog>
-  );
-}
-
-export function StreamSourceGrid({
-  streams,
-  onSelect,
-  columns = 2,
-}: {
-  streams: StreamSource[];
-  onSelect: (stream: StreamSource, forceRemux?: boolean) => void;
-  columns?: 1 | 2;
-}) {
-  return (
-    <div
-      className={cn(
-        "grid gap-3",
-        columns === 2 ? "grid-cols-1 md:grid-cols-2" : "grid-cols-1",
-      )}
-    >
-      {streams.map((st) => (
-        <Surface
-          key={st.id}
-          variant="card"
-          radius="2xl"
-          padding="none"
-          interactive
-          className="relative p-4 flex items-center justify-between gap-4"
-        >
-          <BaseButton
-            type="button"
-            aria-label={`Play ${st.title}`}
-            onClick={() => onSelect(st)}
-            className="absolute inset-0 z-10 rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-focus cursor-pointer"
-          />
-          <div className="flex items-center gap-3 min-w-0 pointer-events-none">
-            <div
-              className={cn(
-                "w-9 h-9 rounded-xl flex items-center justify-center shrink-0",
-                st.origin === "local"
-                  ? "bg-success-soft text-success"
-                  : st.origin === "debrid"
-                    ? "bg-warning-soft text-warning"
-                    : st.playbackMode === "external"
-                      ? "bg-surface-hover text-ink-secondary"
-                      : "bg-info-soft text-info",
-              )}
-            >
-              {st.origin === "local" ? (
-                <HardDrive className="w-4 h-4" />
-              ) : st.origin === "debrid" ? (
-                <Thunderbolt className="w-4 h-4" />
-              ) : st.playbackMode === "external" ? (
-                <ArrowUpRightFromSquare className="w-4 h-4" />
-              ) : (
-                <Cloud className="w-4 h-4" />
-              )}
-            </div>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                <span className="text-xs font-semibold truncate">
-                  {st.title}
-                </span>
-                {st.origin === "debrid" && st.cached === true && (
-                  <Badge tone="success" shape="tag" mono>
-                    Cached
-                  </Badge>
-                )}
-                {st.origin === "debrid" && st.cached === false && (
-                  <Badge tone="warning" shape="tag" mono>
-                    Uncached
-                  </Badge>
-                )}
-                {st.origin === "debrid" && st.cached === undefined && (
-                  <Badge tone="warning" shape="tag" mono>
-                    Debrid
-                  </Badge>
-                )}
-                {st.playbackMode === "remux" && (
-                  <Badge tone="info" shape="tag" mono>
-                    Remux
-                  </Badge>
-                )}
-              </div>
-              <div className="font-mono tabular-nums text-[10px] text-ink-subtle truncate">
-                {st.providerName} · {st.resolution || "Auto"} ·{" "}
-                {st.videoCodec || st.container || "Stream"} · {st.playbackMode}{" "}
-                · {formatBytes(st.fileSize)}
-              </div>
-            </div>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            {st.remuxUrl &&
-              st.playbackMode !== "remux" &&
-              st.playbackMode !== "external" && (
-                <Button
-                  variant="ghost"
-                  size="xs"
-                  className="relative z-20 shrink-0"
-                  onClick={() => onSelect(st, true)}
-                >
-                  Remux
-                </Button>
-              )}
-            <Badge
-              tone="glass"
-              shape="pill"
-              mono
-              className="shrink-0 pointer-events-none"
-            >
-              {st.playbackMode === "external" ? "Open" : "Play"}
-            </Badge>
-          </div>
-        </Surface>
-      ))}
-    </div>
   );
 }

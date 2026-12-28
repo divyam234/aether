@@ -35,6 +35,8 @@ func (c httpClient) doJSON(ctx context.Context, method, targetURL string, header
 	if err != nil {
 		return err
 	}
+	req.Header.Set("User-Agent", "AETHER/1.0")
+	req.Header.Set("Accept", "application/json")
 	if contentType != "" {
 		req.Header.Set("Content-Type", contentType)
 	}

@@ -43,20 +43,64 @@ import {
   Tooltip,
   TooltipProvider,
 } from "@/components/ui/primitives";
-import { PlayerPopovers, type PlayerPopoverKind } from "./PlayerPopovers";
+import type { EmbeddedTracks, TracksSnapshot } from "./embedded-tracks";
+import { getActiveCue } from "./embedded-tracks/subtitle-text";
+import {
+  PlayerPopovers,
+  type PlayerPopoverKind,
+  type SubtitleSelection,
+} from "./PlayerPopovers";
 import { PlayerStatsOverlay } from "./PlayerStatsOverlay";
 import { PlayerTimeline } from "./PlayerTimeline";
+
+type LoadStage = "tracks" | "preparing" | null;
+
+async function probeStreamHttpError(url: string): Promise<string | null> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 4000);
+  try {
+    const resp = await fetch(url, {
+      headers: { Range: "bytes=0-0" },
+      signal: controller.signal,
+    });
+    if (resp.status >= 400) {
+      const text = (await resp.text().catch(() => "")).trim().slice(0, 220);
+      return text || `Stream unavailable (HTTP ${resp.status})`;
+    }
+    return null;
+  } catch {
+    return null;
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
 
 function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
   const subtitleSettings = useStore(appStore, (s) => s.subtitleSettings);
   const activeProfile = useStore(appStore, (s) => s.activeProfile);
   const queryClient = useQueryClient();
 
+  const streamUrl = withStreamAuth(player.stream.url);
+  const isHLS =
+    player.stream.playbackMode === "hls" ||
+    player.stream.url.toLowerCase().includes(".m3u8");
+
   const containerRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const hideHudTimer = useRef<number | null>(null);
   const autoSkippedRef = useRef<Set<string>>(new Set());
-  const remuxRetriedRef = useRef<Set<string>>(new Set());
+  const tracksRef = useRef<EmbeddedTracks | null>(null);
+  const preferredAudioLangRef = useRef<string | undefined>(
+    activeProfile?.preferences?.preferredAudioLang || undefined,
+  );
+  const startPositionRef = useRef<number | null>(
+    player.startPositionSeconds && player.startPositionSeconds > 0
+      ? player.startPositionSeconds
+      : null,
+  );
+  const fallbackResumeRef = useRef<number | null>(null);
+  const fallbackTriedRef = useRef(false);
+  const activeStreamUrlRef = useRef(streamUrl);
 
   const [paused, setPaused] = useState(false);
   const [muted, setMuted] = useState(false);
@@ -67,17 +111,23 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
   const [popover, setPopover] = useState<PlayerPopoverKind>(null);
   const [showStats, setShowStats] = useState(false);
   const [selectedSubUrl, setSelectedSubUrl] = useState("");
-  const [selectedAudioIndex, setSelectedAudioIndex] = useState(0);
-  const [remuxSeekOffset, setRemuxSeekOffset] = useState(() =>
-    player.stream.playbackMode === "remux" &&
-    player.stream.remuxUrl &&
-    player.startPositionSeconds &&
-    player.startPositionSeconds > 1
-      ? Math.floor(player.startPositionSeconds)
-      : 0,
+  const [resolvedSrc, setResolvedSrc] = useState<string | null>(() =>
+    isHLS ? streamUrl : null,
   );
+  const [isBrowserMse, setIsBrowserMse] = useState(false);
+  const [loadStage, setLoadStage] = useState<LoadStage>(() =>
+    isHLS ? null : "tracks",
+  );
+  const [playbackError, setPlaybackError] = useState<string | null>(null);
+  const [embeddedSnapshot, setEmbeddedSnapshot] =
+    useState<TracksSnapshot | null>(null);
   const [partyState, setPartyState] = useState<WatchPartyState | null>(null);
   const [joinCode, setJoinCode] = useState("");
+
+  useEffect(() => {
+    preferredAudioLangRef.current =
+      activeProfile?.preferences?.preferredAudioLang || undefined;
+  }, [activeProfile?.preferences?.preferredAudioLang]);
 
   useEffect(() => {
     return () => {
@@ -86,6 +136,102 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
       }
     };
   }, []);
+
+  // Inspect Matroska/WebM container tracks directly in-browser over HTTP Range requests.
+  useEffect(() => {
+    activeStreamUrlRef.current = streamUrl;
+    if (isHLS) {
+      tracksRef.current = null;
+      setEmbeddedSnapshot(null);
+      setIsBrowserMse(false);
+      setLoadStage(null);
+      setPlaybackError(null);
+      setResolvedSrc(streamUrl);
+      return undefined;
+    }
+
+    const abort = new AbortController();
+    let disposed = false;
+    let instance: EmbeddedTracks | null = null;
+    let unsubSnapshot: (() => void) | null = null;
+    let unsubFallback: (() => void) | null = null;
+
+    fallbackTriedRef.current = false;
+    setEmbeddedSnapshot(null);
+    setSelectedSubUrl("");
+    setIsBrowserMse(false);
+    setPlaybackError(null);
+    setLoadStage("tracks");
+    setResolvedSrc(null);
+
+    void import("./embedded-tracks")
+      .then(async ({ createEmbeddedTracks }) => {
+        if (disposed || abort.signal.aborted) return;
+        const tracks = createEmbeddedTracks({
+          url: streamUrl,
+          locale: navigator.language || "en",
+          trackName: (number) => `Track ${number}`,
+          preferredAudioLanguage: preferredAudioLangRef.current,
+          onStage: (stage) => {
+            if (!disposed && !abort.signal.aborted) setLoadStage(stage);
+          },
+        });
+        instance = tracks;
+        tracksRef.current = tracks;
+        unsubSnapshot = tracks.subscribe(() => {
+          if (!disposed && !abort.signal.aborted) {
+            setEmbeddedSnapshot(tracks.getSnapshot());
+          }
+        });
+        unsubFallback = tracks.onFallback((fallbackSource) => {
+          if (disposed || abort.signal.aborted) return;
+          fallbackResumeRef.current = tracks.takeResumeTime() ?? null;
+          setIsBrowserMse(false);
+          setResolvedSrc(fallbackSource.src);
+          toast("Switched to direct stream playback");
+        });
+
+        const source = await tracks.load(abort.signal);
+        if (disposed || abort.signal.aborted) return;
+        if (source.error) {
+          setLoadStage(null);
+          setPlaybackError(source.error);
+          toast.error(source.error);
+          return;
+        }
+        setEmbeddedSnapshot(tracks.getSnapshot());
+        // Bind video listeners BEFORE assigning video.src so MSE sourceopen sees the element.
+        tracks.attachVideo(videoRef.current);
+        setIsBrowserMse(source.src !== streamUrl);
+        setResolvedSrc(source.src);
+      })
+      .catch(() => {
+        if (disposed || abort.signal.aborted) return;
+        setIsBrowserMse(false);
+        setLoadStage(null);
+        setResolvedSrc(streamUrl);
+      });
+
+    return () => {
+      disposed = true;
+      abort.abort();
+      unsubSnapshot?.();
+      unsubFallback?.();
+      instance?.dispose();
+      if (tracksRef.current === instance) {
+        tracksRef.current = null;
+      }
+    };
+  }, [streamUrl, isHLS]);
+
+  // Ensure the video element stays attached and starts playback once resolvedSrc is ready.
+  useEffect(() => {
+    if (!resolvedSrc) return;
+    const videoEl = videoRef.current;
+    if (!videoEl) return;
+    tracksRef.current?.attachVideo(videoEl);
+    void videoEl.play().catch(() => undefined);
+  }, [resolvedSrc]);
 
   const { data: segmentsRes } = useQuery({
     queryKey: ["segments", player.media.id, player.episode?.id],
@@ -133,7 +279,6 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
     () => segmentsRes ?? playbackInfo?.segments ?? [],
     [segmentsRes, playbackInfo?.segments],
   );
-  const audioTracks = playbackInfo?.recommended?.audioTracks ?? [];
   const subtitleTracks = useMemo(() => {
     const merged = [
       ...(playbackInfo?.recommended?.subtitleTracks ?? []),
@@ -148,13 +293,39 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
     });
   }, [playbackInfo?.recommended?.subtitleTracks, mediaSubtitles]);
 
+  const embeddedAudio = embeddedSnapshot?.audio ?? [];
+  const embeddedSubtitles = embeddedSnapshot?.subtitles ?? [];
+  const activeEmbeddedSub = embeddedSnapshot?.activeSubtitle;
+  const embeddedSubtitleStatus = embeddedSnapshot?.subtitleStatus ?? "idle";
+
+  const activeEmbeddedCue = useMemo(() => {
+    if (!embeddedSnapshot || embeddedSnapshot.activeSubtitle === undefined) {
+      return null;
+    }
+    return getActiveCue(embeddedSnapshot.cues, currentTime);
+  }, [embeddedSnapshot, currentTime]);
+
+  const browserAudioLabel = useMemo(() => {
+    const activeTrack = embeddedSnapshot?.audio.find(
+      (track) => track.id === embeddedSnapshot.activeAudio,
+    );
+    if (activeTrack) {
+      return activeTrack.mode === "transcode"
+        ? `${activeTrack.label} · ${activeTrack.detail} (Browser Opus)`
+        : `${activeTrack.label} · ${activeTrack.detail} (Browser MSE)`;
+    }
+    if (isBrowserMse) return "Direct Play · Browser Audio";
+    return undefined;
+  }, [embeddedSnapshot?.audio, embeddedSnapshot?.activeAudio, isBrowserMse]);
+
   const selectedSubTrack = subtitleTracks.find((t) => t.url === selectedSubUrl);
   const isAssSub =
+    activeEmbeddedSub === undefined &&
     !!selectedSubUrl &&
     (/ass|ssa/i.test(selectedSubTrack?.codec ?? "") ||
       /\.(ass|ssa)(\?|$)/i.test(selectedSubUrl));
 
-  // Dynamically mount JASSUB for ASS/SSA anime subtitle rendering
+  // Dynamically mount JASSUB for external ASS/SSA subtitle rendering
   useEffect(() => {
     if (!isAssSub || !selectedSubUrl) return undefined;
     const videoEl = videoRef.current;
@@ -245,63 +416,26 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
     [player.media.id, player.episode?.id, queryClient],
   );
 
-  const isRemux =
-    Boolean(player.stream.remuxUrl) &&
-    (player.stream.playbackMode === "remux" || selectedAudioIndex > 0);
-
-  const activePlaybackUrl = useMemo(() => {
-    if (isRemux && player.stream.remuxUrl) {
-      const params: string[] = [];
-      if (selectedAudioIndex > 0) {
-        params.push(`audio=${selectedAudioIndex}`);
-      }
-      if (remuxSeekOffset > 0) {
-        params.push(`start=${Math.floor(remuxSeekOffset)}`);
-      }
-      if (params.length === 0) return player.stream.remuxUrl;
-      const sep = player.stream.remuxUrl.includes("?") ? "&" : "?";
-      return `${player.stream.remuxUrl}${sep}${params.join("&")}`;
-    }
-    return player.stream.url;
-  }, [
-    isRemux,
-    player.stream.remuxUrl,
-    player.stream.url,
-    selectedAudioIndex,
-    remuxSeekOffset,
-  ]);
-
   const knownRuntime =
     player.episode?.runtimeSeconds || player.media.runtimeSeconds || 0;
   const effectiveDuration =
-    duration > 0 && Number.isFinite(duration)
-      ? isRemux
-        ? Math.max(knownRuntime, remuxSeekOffset + duration)
-        : duration
-      : knownRuntime;
-  const effectiveCurrentTime = (isRemux ? remuxSeekOffset : 0) + currentTime;
-
-  const streamUrl = withStreamAuth(activePlaybackUrl);
-  const isHLS =
-    !isRemux &&
-    (player.stream.playbackMode === "hls" ||
-      activePlaybackUrl.toLowerCase().includes(".m3u8"));
+    duration > 0 && Number.isFinite(duration) ? duration : knownRuntime;
+  const effectiveCurrentTime = currentTime;
 
   // Heartbeat progress every 10s
   useEffect(() => {
     const id = window.setInterval(() => {
       const v = videoRef.current;
       if (v && !v.paused && effectiveDuration > 0) {
-        const cur = (isRemux ? remuxSeekOffset : 0) + v.currentTime;
         void syncProgress(
-          cur,
+          v.currentTime,
           effectiveDuration,
-          cur / effectiveDuration > 0.92,
+          v.currentTime / effectiveDuration > 0.92,
         );
       }
     }, 10_000);
     return () => window.clearInterval(id);
-  }, [syncProgress, effectiveDuration, isRemux, remuxSeekOffset]);
+  }, [syncProgress, effectiveDuration]);
 
   // Escape & keyboard shortcuts (respect inputs & open popovers)
   useEffect(() => {
@@ -368,18 +502,12 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
     const v = videoRef.current;
     if (!v) return;
     autoSkippedRef.current.add(seg.id);
-    if (isRemux) {
-      setRemuxSeekOffset(Math.floor(seg.endSeconds));
-      setCurrentTime(0);
-    } else {
-      v.currentTime = seg.endSeconds;
-      setCurrentTime(seg.endSeconds);
-    }
+    v.currentTime = seg.endSeconds;
+    setCurrentTime(seg.endSeconds);
     toast(seg.kind === "intro" ? "Auto-skipped intro" : "Auto-skipped credits");
   }, [
     segments,
     effectiveCurrentTime,
-    isRemux,
     activeProfile?.preferences?.autoSkipIntro,
     activeProfile?.preferences?.autoSkipCredits,
   ]);
@@ -431,21 +559,16 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
       0,
       effectiveDuration > 0 ? Math.min(effectiveDuration, nextSec) : nextSec,
     );
-    if (isRemux) {
-      setRemuxSeekOffset(Math.floor(clamped));
-      setCurrentTime(0);
-    } else {
-      const v = videoRef.current;
-      if (!v) return;
-      v.currentTime = clamped;
-      setCurrentTime(clamped);
-    }
+    const v = videoRef.current;
+    if (!v) return;
+    v.currentTime = clamped;
+    setCurrentTime(clamped);
+    tracksRef.current?.setPlayhead(clamped);
     if (partyState) {
-      const v = videoRef.current;
       void api.POST("/watch-party/{code}/state", {
         params: { path: { code: partyState.code } },
         body: {
-          isPlaying: v ? !v.paused : !paused,
+          isPlaying: !v.paused,
           positionSeconds: clamped,
           playbackRate: speed,
         },
@@ -453,19 +576,24 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
     }
   };
 
-  const handleSelectAudio = (nextIdx: number) => {
-    const curPos = Math.floor(effectiveCurrentTime);
-    setSelectedAudioIndex(nextIdx);
-    if (player.stream.remuxUrl && curPos > 1) {
-      setRemuxSeekOffset(curPos);
-      setCurrentTime(0);
-    }
-    if (
-      nextIdx > 0 &&
-      player.stream.playbackMode !== "remux" &&
-      player.stream.remuxUrl
-    ) {
-      toast("Switching audio track via server remux");
+  const handleSelectEmbeddedAudio = (id: number) => {
+    void tracksRef.current?.selectAudio(id).then((ok) => {
+      if (!ok) {
+        toast.error("Could not switch to that audio track");
+      }
+    });
+  };
+
+  const handleSelectSubtitle = (selection: SubtitleSelection) => {
+    if (selection.kind === "off") {
+      setSelectedSubUrl("");
+      tracksRef.current?.selectSubtitle(undefined);
+    } else if (selection.kind === "external") {
+      tracksRef.current?.selectSubtitle(undefined);
+      setSelectedSubUrl(selection.url);
+    } else {
+      setSelectedSubUrl("");
+      tracksRef.current?.selectSubtitle(selection.number);
     }
   };
 
@@ -515,7 +643,7 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
 
   const mediaProps = {
     ref: videoRef,
-    src: streamUrl,
+    src: resolvedSrc ?? undefined,
     autoPlay: true,
     playsInline: true,
     crossOrigin: "anonymous" as const,
@@ -523,32 +651,65 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
     onLoadedMetadata: (e: React.SyntheticEvent<HTMLVideoElement>) => {
       const el = e.currentTarget;
       setDuration(el.duration || 0);
-      if (
-        !isRemux &&
-        player.startPositionSeconds &&
-        player.startPositionSeconds > 0
+      if (fallbackResumeRef.current !== null && fallbackResumeRef.current > 0) {
+        el.currentTime = fallbackResumeRef.current;
+        fallbackResumeRef.current = null;
+        startPositionRef.current = null;
+      } else if (
+        startPositionRef.current !== null &&
+        startPositionRef.current > 0
       ) {
-        el.currentTime = player.startPositionSeconds;
+        el.currentTime = startPositionRef.current;
+        startPositionRef.current = null;
       }
     },
     onTimeUpdate: (e: React.SyntheticEvent<HTMLVideoElement>) => {
-      setCurrentTime(e.currentTarget.currentTime);
+      const nextTime = e.currentTarget.currentTime;
+      setCurrentTime(nextTime);
+      tracksRef.current?.setPlayhead(nextTime);
+    },
+    onCanPlay: () => {
+      setLoadStage(null);
+      setPlaybackError(null);
+    },
+    onPlaying: () => {
+      setLoadStage(null);
+      setPlaybackError(null);
     },
     onPlay: () => setPaused(false),
     onPause: () => setPaused(true),
-    onError: () => {
-      if (
-        player.stream.remuxUrl &&
-        player.stream.playbackMode !== "remux" &&
-        !remuxRetriedRef.current.has(player.stream.id)
-      ) {
-        remuxRetriedRef.current.add(player.stream.id);
-        toast("Switching to server remux for browser compatibility");
-        switchPlayerStream({
-          ...player.stream,
-          playbackMode: "remux",
-        });
+    onError: (e: React.SyntheticEvent<HTMLVideoElement>) => {
+      if (!resolvedSrc) return;
+      if (isBrowserMse && !fallbackTriedRef.current) {
+        fallbackTriedRef.current = true;
+        const cur = videoRef.current?.currentTime ?? 0;
+        fallbackResumeRef.current = cur > 0 ? cur : null;
+        setIsBrowserMse(false);
+        setResolvedSrc(streamUrl);
+        toast("Switched to direct stream playback");
+        return;
       }
+      setLoadStage(null);
+      const code = e.currentTarget.error?.code;
+      const fallbackMessage =
+        code === MediaError.MEDIA_ERR_NETWORK
+          ? "Network error while loading stream"
+          : code === MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED ||
+              code === MediaError.MEDIA_ERR_DECODE
+            ? "Browser could not decode this stream format directly"
+            : "Playback failed";
+      const failedUrl = streamUrl;
+      if (failedUrl.startsWith("/stream/")) {
+        void probeStreamHttpError(failedUrl).then((httpDetail) => {
+          if (activeStreamUrlRef.current !== failedUrl) return;
+          const message = httpDetail ?? fallbackMessage;
+          setPlaybackError(message);
+          toast.error(message);
+        });
+        return;
+      }
+      setPlaybackError(fallbackMessage);
+      toast.error(fallbackMessage);
     },
   };
 
@@ -574,29 +735,96 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
           <VideoPlayer>
             {isHLS ? (
               <HlsJsVideo {...mediaProps}>
-                {selectedSubUrl && !isAssSub && (
-                  <track
-                    kind="subtitles"
-                    src={withStreamAuth(selectedSubUrl)}
-                    default
-                    label="Subtitle"
-                  />
-                )}
+                {selectedSubUrl &&
+                  !isAssSub &&
+                  activeEmbeddedSub === undefined && (
+                    <track
+                      kind="subtitles"
+                      src={withStreamAuth(selectedSubUrl)}
+                      default
+                      label="Subtitle"
+                    />
+                  )}
               </HlsJsVideo>
             ) : (
               <Video {...mediaProps}>
-                {selectedSubUrl && !isAssSub && (
-                  <track
-                    kind="subtitles"
-                    src={withStreamAuth(selectedSubUrl)}
-                    default
-                    label="Subtitle"
-                  />
-                )}
+                {selectedSubUrl &&
+                  !isAssSub &&
+                  activeEmbeddedSub === undefined && (
+                    <track
+                      kind="subtitles"
+                      src={withStreamAuth(selectedSubUrl)}
+                      default
+                      label="Subtitle"
+                    />
+                  )}
               </Video>
             )}
           </VideoPlayer>
         </div>
+
+        {/* Loading stage indicator before first frame */}
+        {loadStage && !playbackError && (
+          <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
+            <Badge tone="glass" shape="pill" mono className="px-4 py-2">
+              {loadStage === "preparing"
+                ? "Preparing browser audio…"
+                : "Inspecting tracks…"}
+            </Badge>
+          </div>
+        )}
+
+        {/* Playback / backend error overlay */}
+        {playbackError && (
+          <div className="absolute inset-0 z-20 flex items-center justify-center p-6 pointer-events-none">
+            <Surface
+              variant="elevated"
+              radius="3xl"
+              padding="lg"
+              className="max-w-md w-full space-y-4 text-center pointer-events-auto shadow-modal"
+            >
+              <div className="text-sm font-semibold text-danger">
+                Unable to play stream
+              </div>
+              <p className="text-xs text-ink-muted break-words font-mono">
+                {playbackError}
+              </p>
+              <div className="flex items-center justify-center gap-2">
+                <Button
+                  variant="accent"
+                  size="sm"
+                  onClick={() => setPopover("stream")}
+                >
+                  Switch Stream
+                </Button>
+                <Button variant="ghost" size="sm" onClick={handleClose}>
+                  Close
+                </Button>
+              </div>
+            </Surface>
+          </div>
+        )}
+
+        {/* Embedded Container Subtitle Overlay */}
+        {activeEmbeddedCue && (
+          <div
+            aria-hidden="true"
+            className={cn(
+              "pointer-events-none absolute inset-x-6 z-20 flex justify-center text-center",
+              hudVisible ? "bottom-32" : "bottom-10",
+            )}
+          >
+            <span
+              className="whitespace-pre-line rounded-lg px-3 py-1.5 text-ink leading-snug max-w-4xl"
+              style={{
+                fontSize: "var(--cue-font-size)",
+                backgroundColor: "var(--cue-bg)",
+              }}
+            >
+              {activeEmbeddedCue.text}
+            </span>
+          </div>
+        )}
 
         {/* Live Stats for Nerds Overlay */}
         {showStats && (
@@ -605,6 +833,7 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
             currentTime={effectiveCurrentTime}
             duration={effectiveDuration}
             speed={speed}
+            browserAudioLabel={browserAudioLabel}
           />
         )}
 
@@ -802,25 +1031,23 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
                       );
                       return;
                     }
-                    if (nextStream.id === player.stream.id) {
-                      if (nextStream.playbackMode === "remux") {
-                        setRemuxSeekOffset(Math.floor(effectiveCurrentTime));
-                        setCurrentTime(0);
-                      } else {
-                        setRemuxSeekOffset(0);
-                      }
-                    } else {
-                      setSelectedAudioIndex(0);
-                      setRemuxSeekOffset(0);
+                    if (nextStream.id !== player.stream.id) {
+                      fallbackResumeRef.current = null;
+                      startPositionRef.current =
+                        effectiveCurrentTime > 1 ? effectiveCurrentTime : null;
+                      switchPlayerStream(nextStream);
                     }
-                    switchPlayerStream(nextStream);
                   }}
-                  audioTracks={audioTracks}
-                  selectedAudioIndex={selectedAudioIndex}
-                  onSelectAudio={handleSelectAudio}
+                  embeddedAudio={embeddedAudio}
+                  activeAudioId={embeddedSnapshot?.activeAudio}
+                  audioBusy={embeddedSnapshot?.audioBusy ?? false}
+                  onSelectEmbeddedAudio={handleSelectEmbeddedAudio}
+                  embeddedSubtitles={embeddedSubtitles}
+                  activeEmbeddedSub={activeEmbeddedSub}
+                  embeddedSubtitleStatus={embeddedSubtitleStatus}
                   subtitleTracks={subtitleTracks}
                   selectedSubUrl={selectedSubUrl}
-                  onSelectSubtitle={setSelectedSubUrl}
+                  onSelectSubtitle={handleSelectSubtitle}
                   subtitleSettings={subtitleSettings}
                 />
 

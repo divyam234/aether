@@ -1,10 +1,11 @@
 import type React from "react";
 import { Popover } from "@base-ui/react/popover";
 import { FileText, Persons, Sliders } from "@gravity-ui/icons";
-import type { AudioTrack, StreamSource, WatchPartyState } from "@/api/client";
+import type { StreamSource, WatchPartyState } from "@/api/client";
 import { cn } from "@/lib/cn";
 import type { SubtitleSettings } from "@/state/store";
 import {
+  Badge,
   BaseButton,
   Button,
   Divider,
@@ -12,9 +13,15 @@ import {
   Tooltip,
 } from "@/components/ui/primitives";
 import { buttonVariants, popoverVariants } from "@/components/ui/variants";
+import type { AudioChoice, SubtitleChoice } from "./embedded-tracks";
 import { formatBitrate } from "./PlayerStatsOverlay";
 
 export type PlayerPopoverKind = "audio" | "stream" | "speed" | "party" | null;
+
+export type SubtitleSelection =
+  | { kind: "off" }
+  | { kind: "external"; url: string }
+  | { kind: "embedded"; number: number };
 
 export interface SubtitleTrackOption {
   index: number;
@@ -41,9 +48,13 @@ export function PlayerPopovers({
   activeStream,
   allStreams,
   onSwitchStream,
-  audioTracks,
-  selectedAudioIndex,
-  onSelectAudio,
+  embeddedAudio,
+  activeAudioId,
+  audioBusy,
+  onSelectEmbeddedAudio,
+  embeddedSubtitles,
+  activeEmbeddedSub,
+  embeddedSubtitleStatus,
   subtitleTracks,
   selectedSubUrl,
   onSelectSubtitle,
@@ -63,12 +74,16 @@ export function PlayerPopovers({
   activeStream: StreamSource;
   allStreams: StreamSource[];
   onSwitchStream: (stream: StreamSource) => void;
-  audioTracks: AudioTrack[];
-  selectedAudioIndex: number;
-  onSelectAudio: (idx: number) => void;
+  embeddedAudio: AudioChoice[];
+  activeAudioId?: number;
+  audioBusy: boolean;
+  onSelectEmbeddedAudio: (id: number) => void;
+  embeddedSubtitles: SubtitleChoice[];
+  activeEmbeddedSub?: number;
+  embeddedSubtitleStatus: "idle" | "loading" | "ready" | "error";
   subtitleTracks: SubtitleTrackOption[];
   selectedSubUrl: string;
-  onSelectSubtitle: (url: string) => void;
+  onSelectSubtitle: (selection: SubtitleSelection) => void;
   subtitleSettings: SubtitleSettings;
 }) {
   const pop = popoverVariants();
@@ -227,28 +242,6 @@ export function PlayerPopovers({
               className={cn(pop.popup(), "w-72 max-h-72 overflow-y-auto")}
             >
               <div className={pop.title()}>Switch Stream Source</div>
-              {activeStream.remuxUrl && (
-                <BaseButton
-                  type="button"
-                  onClick={() => {
-                    onSwitchStream({
-                      ...activeStream,
-                      playbackMode:
-                        activeStream.playbackMode === "remux"
-                          ? "direct_play"
-                          : "remux",
-                    });
-                    setPopover(null);
-                  }}
-                  className={popoverVariants({
-                    active: activeStream.playbackMode === "remux",
-                  }).item()}
-                >
-                  {activeStream.playbackMode === "remux"
-                    ? "FFmpeg Remux: On (Switch to Direct)"
-                    : "Try FFmpeg Remux (MKV / Audio fix)"}
-                </BaseButton>
-              )}
               {allStreams.map((st) => {
                 const originLabel =
                   st.origin === "local"
@@ -312,43 +305,43 @@ export function PlayerPopovers({
             <Popover.Popup
               className={cn(pop.popup(), "w-68 max-h-80 overflow-y-auto")}
             >
-              {(audioTracks.length > 0 || Boolean(activeStream.remuxUrl)) && (
+              {embeddedAudio.length > 0 && (
                 <>
                   <div className={pop.title()}>Audio Track</div>
-                  {audioTracks.length > 0
-                    ? audioTracks.map((track, idx) => (
-                        <BaseButton
-                          key={`${track.index}-${track.codec}`}
-                          type="button"
-                          onClick={() => {
-                            onSelectAudio(idx);
-                            setPopover(null);
-                          }}
-                          className={popoverVariants({
-                            active: selectedAudioIndex === idx,
-                          }).item()}
-                        >
-                          {track.title ||
-                            track.language?.toUpperCase() ||
-                            `Track ${idx + 1}`}{" "}
-                          · {track.codec.toUpperCase()} {track.channels}ch
-                        </BaseButton>
-                      ))
-                    : ([0, 1, 2] as const).map((idx) => (
-                        <BaseButton
-                          key={`remote-audio-${idx}`}
-                          type="button"
-                          onClick={() => {
-                            onSelectAudio(idx);
-                            setPopover(null);
-                          }}
-                          className={popoverVariants({
-                            active: selectedAudioIndex === idx,
-                          }).item()}
-                        >
-                          {idx === 0 ? "Track 1 (Default)" : `Track ${idx + 1}`}
-                        </BaseButton>
-                      ))}
+                  {embeddedAudio.map((track) => {
+                    const unsupported = track.mode === "unsupported";
+                    return (
+                      <BaseButton
+                        key={`audio-${track.id}`}
+                        type="button"
+                        disabled={unsupported || audioBusy}
+                        onClick={() => {
+                          onSelectEmbeddedAudio(track.id);
+                          setPopover(null);
+                        }}
+                        className={cn(
+                          popoverVariants({
+                            active: activeAudioId === track.id,
+                          }).item(),
+                          "flex items-center justify-between gap-2 disabled:opacity-45 disabled:cursor-not-allowed",
+                        )}
+                      >
+                        <span className="truncate">
+                          {track.label} · {track.detail}
+                        </span>
+                        {track.mode === "transcode" && (
+                          <Badge tone="info" shape="tag" mono>
+                            Opus
+                          </Badge>
+                        )}
+                        {unsupported && (
+                          <span className="font-mono text-[10px] text-ink-faint shrink-0">
+                            Unsupported
+                          </span>
+                        )}
+                      </BaseButton>
+                    );
+                  })}
                   <Divider className="my-1" />
                 </>
               )}
@@ -356,23 +349,66 @@ export function PlayerPopovers({
               <BaseButton
                 type="button"
                 onClick={() => {
-                  onSelectSubtitle("");
+                  onSelectSubtitle({ kind: "off" });
                   setPopover(null);
                 }}
-                className={popoverVariants({ active: !selectedSubUrl }).item()}
+                className={popoverVariants({
+                  active: !selectedSubUrl && activeEmbeddedSub === undefined,
+                }).item()}
               >
                 Off
               </BaseButton>
+              {embeddedSubtitles.map((sub) => {
+                const isActive = activeEmbeddedSub === sub.number;
+                return (
+                  <BaseButton
+                    key={sub.id}
+                    type="button"
+                    disabled={!sub.supported}
+                    onClick={() => {
+                      onSelectSubtitle({
+                        kind: "embedded",
+                        number: sub.number,
+                      });
+                      setPopover(null);
+                    }}
+                    className={cn(
+                      popoverVariants({ active: isActive }).item(),
+                      "flex items-center justify-between gap-2 disabled:opacity-45 disabled:cursor-not-allowed",
+                    )}
+                  >
+                    <span className="truncate">{sub.label}</span>
+                    <span className="font-mono text-[10px] text-ink-faint shrink-0">
+                      {!sub.supported
+                        ? "Unsupported"
+                        : isActive && embeddedSubtitleStatus === "loading"
+                          ? "Loading…"
+                          : isActive && embeddedSubtitleStatus === "error"
+                            ? "Error"
+                            : "Embedded"}
+                    </span>
+                  </BaseButton>
+                );
+              })}
+              {embeddedSubtitles.length > 0 && subtitleTracks.length > 0 && (
+                <Divider className="my-1" />
+              )}
               {subtitleTracks.map((sub) => (
                 <BaseButton
                   key={`${sub.index}-${sub.url ?? "inline"}`}
                   type="button"
                   onClick={() => {
-                    onSelectSubtitle(sub.url || "");
+                    onSelectSubtitle(
+                      sub.url
+                        ? { kind: "external", url: sub.url }
+                        : { kind: "off" },
+                    );
                     setPopover(null);
                   }}
                   className={popoverVariants({
-                    active: selectedSubUrl === sub.url,
+                    active:
+                      activeEmbeddedSub === undefined &&
+                      selectedSubUrl === sub.url,
                   }).item()}
                 >
                   {sub.title || sub.language || `Track ${sub.index}`} (

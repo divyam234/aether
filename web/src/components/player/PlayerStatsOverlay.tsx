@@ -19,11 +19,13 @@ export function PlayerStatsOverlay({
   currentTime,
   duration,
   speed,
+  browserAudioLabel,
 }: {
   stream: StreamSource;
   currentTime: number;
   duration: number;
   speed: number;
+  browserAudioLabel?: string;
 }) {
   return (
     <Surface
@@ -48,7 +50,8 @@ export function PlayerStatsOverlay({
         </dd>
         <dt className="text-ink-subtle">Audio</dt>
         <dd>
-          {stream.audioCodec || "—"} · {stream.playbackMode}
+          {browserAudioLabel ||
+            `${stream.audioCodec || "—"} · ${stream.playbackMode}`}
         </dd>
         <dt className="text-ink-subtle">Bitrate</dt>
         <dd>

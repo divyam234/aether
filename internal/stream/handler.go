@@ -175,12 +175,6 @@ func (h *Handler) handleDirectPlay(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if r.Method == http.MethodGet && (r.URL.Query().Get("remux") == "1" || r.URL.Query().Get("audio") != "") {
-		_ = f.Close()
-		h.serveRemuxedStream(w, r, mf.FilePath, false, nil, filepath.Base(mf.FilePath), "local_remux")
-		return
-	}
-
 	if ct := contentTypeForExt(filepath.Ext(mf.FilePath)); ct != "" {
 		w.Header().Set("Content-Type", ct)
 	}

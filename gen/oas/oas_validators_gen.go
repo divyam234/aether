@@ -2086,8 +2086,6 @@ func (s PlaybackMode) Validate() error {
 	switch s {
 	case "direct_play":
 		return nil
-	case "remux":
-		return nil
 	case "hls":
 		return nil
 	case "external":

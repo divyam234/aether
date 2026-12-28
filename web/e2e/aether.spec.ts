@@ -163,7 +163,7 @@ test.describe.serial("AETHER Silky Rail E2E", () => {
     await page.getByTestId("new-profile-btn").click();
     await page.getByTestId("profile-name-input").fill("Living Room");
     await page.getByTestId("profile-save-btn").click();
-    await expect(page.getByText("Living Room")).toBeVisible();
+    await expect(page.getByText("Living Room", { exact: true })).toBeVisible();
 
     // 8b. Unified ⌘K -> Vibe AI Search jump check
     await page.getByTestId("rail-search-btn").click();

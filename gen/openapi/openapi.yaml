@@ -4944,7 +4944,6 @@ components:
       type: string
       enum:
         - direct_play
-        - remux
         - hls
         - external
     PlaybackOption:
@@ -5354,8 +5353,6 @@ components:
         title:
           type: string
         url:
-          type: string
-        remuxUrl:
           type: string
         cached:
           type: boolean

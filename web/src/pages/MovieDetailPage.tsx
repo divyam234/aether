@@ -14,16 +14,10 @@ import {
   TrashBin,
 } from "@gravity-ui/icons";
 import { toast } from "sonner";
-import {
-  api,
-  extractErrorMessage,
-  type MediaItem,
-  type StreamSource,
-} from "@/api/client";
+import { api, extractErrorMessage, type MediaItem } from "@/api/client";
 import { cn } from "@/lib/cn";
 import { appStore } from "@/state/store";
 import { useOpenMedia } from "@/hooks/useOpenMedia";
-import { usePlaybackLauncher } from "@/hooks/usePlaybackLauncher";
 import { useWatchlist } from "@/hooks/useWatchlist";
 import { MediaArt } from "@/components/media/MediaArt";
 import {
@@ -33,14 +27,13 @@ import {
   IdentifyMediaDialog,
   MediaFeedbackButtons,
   PersonFilmographyDialog,
-  StreamSourceGrid,
 } from "@/components/media/MediaDetailShared";
+import { StreamPickerDialog } from "@/components/media/StreamPickerDialog";
 import { PosterCard } from "@/components/media/PosterCard";
 import {
   Badge,
   BaseButton,
   Button,
-  Surface,
   SwapLabel,
   Tooltip,
   TooltipProvider,
@@ -52,6 +45,7 @@ type ActiveMovieDialog =
   | { kind: "identify" }
   | { kind: "person"; personId: string }
   | { kind: "delete" }
+  | { kind: "streams" }
   | null;
 
 export function MovieDetailPage({ mediaId }: { mediaId: string }) {
@@ -59,7 +53,6 @@ export function MovieDetailPage({ mediaId }: { mediaId: string }) {
   const openMedia = useOpenMedia();
   const queryClient = useQueryClient();
   const user = useStore(appStore, (s) => s.user);
-  const { launchMedia } = usePlaybackLauncher();
   const { watchlistIds, toggleWatchlist } = useWatchlist();
   const [activeDialog, setActiveDialog] = useState<ActiveMovieDialog>(null);
 
@@ -71,16 +64,6 @@ export function MovieDetailPage({ mediaId }: { mediaId: string }) {
       });
       if (error) throw error;
       return data;
-    },
-  });
-
-  const { data: streamsData, isLoading: loadingStreams } = useQuery({
-    queryKey: ["media", mediaId, "streams"],
-    queryFn: async () => {
-      const { data } = await api.GET("/media/{mediaId}/streams", {
-        params: { path: { mediaId } },
-      });
-      return data?.streams ?? [];
     },
   });
 
@@ -130,9 +113,11 @@ export function MovieDetailPage({ mediaId }: { mediaId: string }) {
         <div className="aether-skeleton min-h-[420px] sm:min-h-[480px] w-full" />
         <div className="px-6 sm:px-10 lg:px-12 space-y-6 mt-6">
           <div className="h-5 w-36 rounded aether-skeleton" />
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <div className="h-[66px] rounded-2xl aether-skeleton" />
-            <div className="h-[66px] rounded-2xl aether-skeleton" />
+          <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-3">
+            <div className="h-[60px] rounded-2xl aether-skeleton" />
+            <div className="h-[60px] rounded-2xl aether-skeleton" />
+            <div className="h-[60px] rounded-2xl aether-skeleton" />
+            <div className="h-[60px] rounded-2xl aether-skeleton" />
           </div>
         </div>
       </div>
@@ -140,7 +125,6 @@ export function MovieDetailPage({ mediaId }: { mediaId: string }) {
   }
 
   const { item, credits, progress } = detail;
-  const streams: StreamSource[] = streamsData ?? [];
   const similar: MediaItem[] = similarData ?? [];
   const inWatchlist = watchlistIds.has(mediaId);
 
@@ -236,14 +220,8 @@ export function MovieDetailPage({ mediaId }: { mediaId: string }) {
                   <Button
                     variant="accent"
                     size="lg"
-                    onClick={() =>
-                      void launchMedia(item, {
-                        startPositionSeconds:
-                          progress && !progress.completed
-                            ? progress.positionSeconds
-                            : 0,
-                      })
-                    }
+                    data-testid="movie-play-btn"
+                    onClick={() => setActiveDialog({ kind: "streams" })}
                   >
                     <PlayFill className="w-4 h-4" />
                     {progress &&
@@ -321,43 +299,8 @@ export function MovieDetailPage({ mediaId }: { mediaId: string }) {
           </div>
         </div>
 
-        {/* STREAMS + CAST + SIMILAR */}
+        {/* CAST + SIMILAR */}
         <div className="px-6 sm:px-10 lg:px-12 space-y-10 mt-6">
-          {/* STREAM SOURCES */}
-          <section className="space-y-3">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold">Available Streams</h2>
-              <span className="font-mono tabular-nums text-[11px] text-ink-subtle">
-                {streams.length} sources
-              </span>
-            </div>
-            {loadingStreams ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <div className="h-[66px] rounded-2xl aether-skeleton" />
-                <div className="h-[66px] rounded-2xl aether-skeleton" />
-              </div>
-            ) : streams.length === 0 ? (
-              <Surface
-                variant="card"
-                radius="2xl"
-                padding="md"
-                className="text-xs text-ink-subtle"
-              >
-                No local files or add-on streams resolved for this title.
-              </Surface>
-            ) : (
-              <StreamSourceGrid
-                streams={streams}
-                onSelect={(st, forceRemux) =>
-                  void launchMedia(item, {
-                    preferredStream: st,
-                    forceRemux,
-                  })
-                }
-              />
-            )}
-          </section>
-
           {/* CAST & CREW */}
           {credits.length > 0 && (
             <section className="space-y-3">
@@ -422,6 +365,16 @@ export function MovieDetailPage({ mediaId }: { mediaId: string }) {
           <DeleteMediaDialog
             item={item}
             backTo="/movies"
+            onClose={() => setActiveDialog(null)}
+          />
+        )}
+
+        {activeDialog?.kind === "streams" && (
+          <StreamPickerDialog
+            item={item}
+            startPositionSeconds={
+              progress && !progress.completed ? progress.positionSeconds : 0
+            }
             onClose={() => setActiveDialog(null)}
           />
         )}

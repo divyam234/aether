@@ -6291,7 +6291,6 @@ type PlaybackMode string
 
 const (
 	PlaybackModeDirectPlay PlaybackMode = "direct_play"
-	PlaybackModeRemux      PlaybackMode = "remux"
 	PlaybackModeHls        PlaybackMode = "hls"
 	PlaybackModeExternal   PlaybackMode = "external"
 )
@@ -6300,7 +6299,6 @@ const (
 func (PlaybackMode) AllValues() []PlaybackMode {
 	return []PlaybackMode{
 		PlaybackModeDirectPlay,
-		PlaybackModeRemux,
 		PlaybackModeHls,
 		PlaybackModeExternal,
 	}
@@ -6310,8 +6308,6 @@ func (PlaybackMode) AllValues() []PlaybackMode {
 func (s PlaybackMode) MarshalText() ([]byte, error) {
 	switch s {
 	case PlaybackModeDirectPlay:
-		return []byte(s), nil
-	case PlaybackModeRemux:
 		return []byte(s), nil
 	case PlaybackModeHls:
 		return []byte(s), nil
@@ -6327,9 +6323,6 @@ func (s *PlaybackMode) UnmarshalText(data []byte) error {
 	switch PlaybackMode(data) {
 	case PlaybackModeDirectPlay:
 		*s = PlaybackModeDirectPlay
-		return nil
-	case PlaybackModeRemux:
-		*s = PlaybackModeRemux
 		return nil
 	case PlaybackModeHls:
 		*s = PlaybackModeHls
@@ -7764,7 +7757,6 @@ type StreamSource struct {
 	ProviderName string       `json:"providerName"`
 	Title        string       `json:"title"`
 	URL          string       `json:"url"`
-	RemuxUrl     OptString    `json:"remuxUrl"`
 	Cached       OptBool      `json:"cached"`
 	InfoHash     OptString    `json:"infoHash"`
 	PlaybackMode PlaybackMode `json:"playbackMode"`
@@ -7802,11 +7794,6 @@ func (s *StreamSource) GetTitle() string {
 // GetURL returns the value of URL.
 func (s *StreamSource) GetURL() string {
 	return s.URL
-}
-
-// GetRemuxUrl returns the value of RemuxUrl.
-func (s *StreamSource) GetRemuxUrl() OptString {
-	return s.RemuxUrl
 }
 
 // GetCached returns the value of Cached.
@@ -7892,11 +7879,6 @@ func (s *StreamSource) SetTitle(val string) {
 // SetURL sets the value of URL.
 func (s *StreamSource) SetURL(val string) {
 	s.URL = val
-}
-
-// SetRemuxUrl sets the value of RemuxUrl.
-func (s *StreamSource) SetRemuxUrl(val OptString) {
-	s.RemuxUrl = val
 }
 
 // SetCached sets the value of Cached.

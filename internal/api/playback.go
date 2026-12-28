@@ -57,9 +57,6 @@ func (h *Handler) ResolveMediaStreams(ctx context.Context, params oas.ResolveMed
 			PlaybackMode: oas.PlaybackMode(s.PlaybackMode),
 			Score:        s.Score,
 		}
-		if s.RemuxURL != "" {
-			os.RemuxUrl = oas.NewOptString(s.RemuxURL)
-		}
 		if s.Cached != nil {
 			os.Cached = oas.NewOptBool(*s.Cached)
 		}

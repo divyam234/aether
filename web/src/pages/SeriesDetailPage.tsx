@@ -11,7 +11,6 @@ import {
   Magnifier,
   Pencil,
   PlayFill,
-  Sliders,
   TrashBin,
 } from "@gravity-ui/icons";
 import { toast } from "sonner";
@@ -24,7 +23,6 @@ import {
 import { cn } from "@/lib/cn";
 import { appStore } from "@/state/store";
 import { useOpenMedia } from "@/hooks/useOpenMedia";
-import { usePlaybackLauncher } from "@/hooks/usePlaybackLauncher";
 import { useWatchlist } from "@/hooks/useWatchlist";
 import { MediaArt } from "@/components/media/MediaArt";
 import {
@@ -33,14 +31,13 @@ import {
   IdentifyMediaDialog,
   MediaFeedbackButtons,
   PersonFilmographyDialog,
-  StreamSourceGrid,
 } from "@/components/media/MediaDetailShared";
+import { StreamPickerDialog } from "@/components/media/StreamPickerDialog";
 import { PosterCard } from "@/components/media/PosterCard";
 import {
   Badge,
   BaseButton,
   Button,
-  Dialog,
   EmptyState,
   FilterPill,
   Surface,
@@ -58,76 +55,11 @@ type ActiveSeriesDialog =
   | { kind: "streams"; episode: Episode }
   | null;
 
-function EpisodeStreamsDialog({
-  item,
-  episode,
-  onClose,
-}: {
-  item: MediaItem;
-  episode: Episode;
-  onClose: () => void;
-}) {
-  const { launchMedia } = usePlaybackLauncher();
-  const { data: streams = [], isLoading } = useQuery({
-    queryKey: ["media", item.id, "streams", episode.id],
-    queryFn: async () => {
-      const { data } = await api.GET("/media/{mediaId}/streams", {
-        params: {
-          path: { mediaId: item.id },
-          query: { episodeId: episode.id },
-        },
-      });
-      return data?.streams ?? [];
-    },
-  });
-
-  const code = `S${String(episode.seasonNumber).padStart(2, "0")}E${String(episode.episodeNumber).padStart(2, "0")}`;
-
-  return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
-      title={`${code} · ${episode.title}`}
-      description="Choose a local file, cached debrid stream, or add-on source."
-      maxWidth="max-w-2xl"
-    >
-      {isLoading ? (
-        <div className="space-y-3 min-h-[160px]">
-          <div className="h-[66px] rounded-2xl aether-skeleton" />
-          <div className="h-[66px] rounded-2xl aether-skeleton" />
-        </div>
-      ) : streams.length === 0 ? (
-        <div className="py-6 text-xs text-ink-subtle text-center">
-          No local files or add-on streams resolved for this episode yet.
-        </div>
-      ) : (
-        <div className="max-h-96 overflow-y-auto pr-0.5">
-          <StreamSourceGrid
-            columns={1}
-            streams={streams}
-            onSelect={(st, forceRemux) => {
-              onClose();
-              void launchMedia(item, {
-                episode,
-                preferredStream: st,
-                forceRemux,
-              });
-            }}
-          />
-        </div>
-      )}
-    </Dialog>
-  );
-}
-
 export function SeriesDetailPage({ mediaId }: { mediaId: string }) {
   const navigate = useNavigate();
   const openMedia = useOpenMedia();
   const queryClient = useQueryClient();
   const user = useStore(appStore, (s) => s.user);
-  const { launchMedia } = usePlaybackLauncher();
   const { watchlistIds, toggleWatchlist } = useWatchlist();
   const [selectedSeasonNum, setSelectedSeasonNum] = useState<number | null>(
     null,
@@ -304,8 +236,12 @@ export function SeriesDetailPage({ mediaId }: { mediaId: string }) {
                     <Button
                       variant="accent"
                       size="lg"
+                      data-testid="series-play-btn"
                       onClick={() =>
-                        void launchMedia(item, { episode: episodes[0] })
+                        setActiveDialog({
+                          kind: "streams",
+                          episode: episodes[0],
+                        })
                       }
                     >
                       <PlayFill className="w-4 h-4" /> Play S
@@ -457,19 +393,12 @@ export function SeriesDetailPage({ mediaId }: { mediaId: string }) {
                       <BaseButton
                         type="button"
                         aria-label={`Play episode ${ep.episodeNumber}: ${ep.title}`}
-                        onClick={() => void launchMedia(item, { episode: ep })}
+                        onClick={() =>
+                          setActiveDialog({ kind: "streams", episode: ep })
+                        }
                         className="absolute inset-0 z-10 rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-focus cursor-pointer"
                       />
                       <div className="relative z-20 flex items-center gap-2 shrink-0">
-                        <Button
-                          variant="surface"
-                          size="xs"
-                          onClick={() =>
-                            setActiveDialog({ kind: "streams", episode: ep })
-                          }
-                        >
-                          <Sliders className="w-3.5 h-3.5" /> Sources
-                        </Button>
                         <Button
                           variant="ghost"
                           size="xs"
@@ -555,7 +484,7 @@ export function SeriesDetailPage({ mediaId }: { mediaId: string }) {
           />
         )}
         {activeDialog?.kind === "streams" && (
-          <EpisodeStreamsDialog
+          <StreamPickerDialog
             item={item}
             episode={activeDialog.episode}
             onClose={() => setActiveDialog(null)}
