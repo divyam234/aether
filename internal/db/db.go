@@ -119,7 +119,7 @@ func MigrateDown(ctx context.Context, pool *pgxpool.Pool, schema ...string) erro
 	defer sqlDB.Close()
 
 	var exists bool
-	if err := sqlDB.QueryRowContext(ctx, "SELECT to_regclass($1) IS NOT NULL", pgx.Identifier{targetSchema, "goose_db_version"}.Sanitize()).Scan(&exists); err != nil {
+	if err := sqlDB.QueryRowContext(ctx, "SELECT to_regclass($1) IS NOT NULL", pgx.Identifier{targetSchema, "migrations"}.Sanitize()).Scan(&exists); err != nil {
 		return fmt.Errorf("inspect migration table: %w", err)
 	}
 	if !exists {
@@ -159,7 +159,7 @@ func newGooseProvider(sqlDB *sql.DB, schema string) (*goose.Provider, error) {
 		goose.DialectPostgres,
 		sqlDB,
 		rendered,
-		goose.WithTableName(schema+".goose_db_version"),
+		goose.WithTableName(schema+".migrations"),
 	)
 }
 

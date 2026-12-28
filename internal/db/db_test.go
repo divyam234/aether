@@ -62,10 +62,13 @@ func TestMultiSchemaIsolationIntegration(t *testing.T) {
 		t.Fatalf("MigrateUp(%s): %v", customSchema, err)
 	}
 
-	// Verify users and river_job exist inside aether_isolated, NOT in public.
-	var isolatedUsers, isolatedRiver, publicUsers bool
+	// Verify users, migrations, and river_job exist inside aether_isolated, NOT in public.
+	var isolatedUsers, isolatedMigrations, isolatedRiver, publicUsers bool
 	if err := store.Pool.QueryRow(ctx, `SELECT to_regclass('"aether_isolated".users') IS NOT NULL`).Scan(&isolatedUsers); err != nil {
 		t.Fatalf("check isolated users: %v", err)
+	}
+	if err := store.Pool.QueryRow(ctx, `SELECT to_regclass('"aether_isolated".migrations') IS NOT NULL`).Scan(&isolatedMigrations); err != nil {
+		t.Fatalf("check isolated migrations: %v", err)
 	}
 	if err := store.Pool.QueryRow(ctx, `SELECT to_regclass('"aether_isolated".river_job') IS NOT NULL`).Scan(&isolatedRiver); err != nil {
 		t.Fatalf("check isolated river_job: %v", err)
@@ -73,8 +76,8 @@ func TestMultiSchemaIsolationIntegration(t *testing.T) {
 	if err := store.Pool.QueryRow(ctx, `SELECT to_regclass('public.users') IS NOT NULL`).Scan(&publicUsers); err != nil {
 		t.Fatalf("check public users: %v", err)
 	}
-	if !isolatedUsers || !isolatedRiver {
-		t.Fatalf("expected tables in %s: users=%v river_job=%v", customSchema, isolatedUsers, isolatedRiver)
+	if !isolatedUsers || !isolatedMigrations || !isolatedRiver {
+		t.Fatalf("expected tables in %s: users=%v migrations=%v river_job=%v", customSchema, isolatedUsers, isolatedMigrations, isolatedRiver)
 	}
 	if publicUsers {
 		t.Fatalf("expected public.users to NOT exist when migrating into %s", customSchema)
