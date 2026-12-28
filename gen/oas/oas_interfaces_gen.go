@@ -85,6 +85,10 @@ type ExploreDiscoveryRes interface {
 	exploreDiscoveryRes()
 }
 
+type GetCatalogSyncStatusRes interface {
+	getCatalogSyncStatusRes()
+}
+
 type GetCollectionRes interface {
 	getCollectionRes()
 }
@@ -287,6 +291,10 @@ type TestDiscoveryProviderRes interface {
 
 type TestEmbeddingProviderRes interface {
 	testEmbeddingProviderRes()
+}
+
+type TriggerCatalogSyncRes interface {
+	triggerCatalogSyncRes()
 }
 
 type TriggerLibraryScanRes interface {

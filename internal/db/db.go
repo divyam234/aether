@@ -22,8 +22,9 @@ import (
 )
 
 const (
-	DefaultSchema        = gen.DefaultSchema
-	schemaTemplateMarker = "/* TEMPLATE: schema */"
+	DefaultSchema             = gen.DefaultSchema
+	schemaTemplateMarker      = "/* TEMPLATE: schema */"
+	migrateAdvisoryLockKey int64 = 0x6165746865724d47
 )
 
 type Store struct {
@@ -66,6 +67,19 @@ func MigrateUp(ctx context.Context, pool *pgxpool.Pool, schema ...string) error 
 	if err != nil {
 		return err
 	}
+
+	lockConn, err := pool.Acquire(ctx)
+	if err != nil {
+		return fmt.Errorf("acquire migration lock connection: %w", err)
+	}
+	defer lockConn.Release()
+
+	if _, err := lockConn.Exec(ctx, "SELECT pg_advisory_lock($1)", migrateAdvisoryLockKey); err != nil {
+		return fmt.Errorf("acquire migration advisory lock: %w", err)
+	}
+	defer func() {
+		_, _ = lockConn.Exec(context.Background(), "SELECT pg_advisory_unlock($1)", migrateAdvisoryLockKey)
+	}()
 
 	if _, err := pool.Exec(ctx, "CREATE SCHEMA IF NOT EXISTS "+pgx.Identifier{targetSchema}.Sanitize()); err != nil {
 		return fmt.Errorf("create database schema %q: %w", targetSchema, err)

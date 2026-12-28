@@ -6,6 +6,7 @@ import {
   ArrowUpRightFromSquare,
   Cloud,
   Cpu,
+  Database,
   Globe,
   Key,
   ListUl,
@@ -676,6 +677,15 @@ export function SourcesPage() {
     },
   });
 
+  const { data: catalogSyncStatus, isLoading: catalogSyncLoading } = useQuery({
+    queryKey: ["catalog-sync-status"],
+    queryFn: async () => {
+      const { data } = await api.GET("/catalog/sync/status");
+      return data ?? null;
+    },
+    refetchInterval: (query) => (query.state.data?.syncing ? 2000 : false),
+  });
+
   const { data: embeddingStatus, isLoading: embeddingsLoading } = useQuery({
     queryKey: ["embedding-status"],
     queryFn: async () => {
@@ -879,11 +889,27 @@ export function SourcesPage() {
     onError: (err) => toast.error(extractErrorMessage(err)),
   });
 
+  const triggerCatalogSync = useMutation({
+    mutationFn: async () => {
+      const { data, error } = await api.POST("/catalog/sync");
+      if (error || !data) throw new Error(extractErrorMessage(error));
+      return data;
+    },
+    onSuccess: () => {
+      toast.success("Local catalog sync queued");
+      void queryClient.invalidateQueries({ queryKey: ["catalog-sync-status"] });
+      void queryClient.invalidateQueries({ queryKey: ["discover-explore"] });
+      void queryClient.invalidateQueries({ queryKey: ["release-calendar"] });
+    },
+    onError: (err) => toast.error(extractErrorMessage(err)),
+  });
+
   const pageLoading =
     isLoading ||
     debridLoading ||
     providersLoading ||
     listsLoading ||
+    catalogSyncLoading ||
     embeddingsLoading;
 
   return (
@@ -949,6 +975,99 @@ export function SourcesPage() {
         </div>
       ) : (
         <>
+          {/* Local Catalog Sync */}
+          <section className="space-y-3" data-testid="local-catalog-section">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold">
+                Local Catalog (aether-catalog)
+              </h2>
+              <span className="font-mono tabular-nums text-[11px] text-ink-subtle">
+                Synced metadata, 10 shelves, release calendar &amp; 768-D
+                vectors
+              </span>
+            </div>
+
+            {catalogSyncStatus &&
+              (() => {
+                const catTone = catalogSyncStatus.syncing
+                  ? "info"
+                  : catalogSyncStatus.itemCount > 0
+                    ? "success"
+                    : "warning";
+                const catLabel = catalogSyncStatus.syncing
+                  ? "Syncing…"
+                  : catalogSyncStatus.itemCount > 0
+                    ? "Synced"
+                    : "Pending Sync";
+                return (
+                  <Surface
+                    variant="card"
+                    radius="2xl"
+                    padding="md"
+                    className="space-y-4"
+                  >
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-9 h-9 rounded-xl bg-success-soft text-success flex items-center justify-center shrink-0">
+                          <Database className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-sm font-semibold">
+                              Rolling Catalog Snapshot
+                            </span>
+                            <Badge tone={catTone} shape="tag" mono>
+                              {catLabel}
+                            </Badge>
+                            {catalogSyncStatus.epoch && (
+                              <Badge tone="neutral" shape="tag" mono>
+                                {catalogSyncStatus.epoch}
+                              </Badge>
+                            )}
+                            {catalogSyncStatus.dimensions > 0 && (
+                              <Badge tone="neutral" shape="tag" mono>
+                                {catalogSyncStatus.dimensions}d
+                              </Badge>
+                            )}
+                          </div>
+                          <div className="font-mono tabular-nums text-[10px] text-ink-faint truncate mt-1">
+                            {catalogSyncStatus.itemCount.toLocaleString()} items
+                            · {catalogSyncStatus.shelfCount} shelves ·{" "}
+                            {catalogSyncStatus.calendarCount} calendar slots
+                            {catalogSyncStatus.lastSyncedAt
+                              ? ` · Last synced ${new Date(catalogSyncStatus.lastSyncedAt).toLocaleString()}`
+                              : ""}
+                          </div>
+                        </div>
+                      </div>
+                      {isAdmin && (
+                        <Button
+                          variant="surface"
+                          size="xs"
+                          data-testid="catalog-sync-btn"
+                          disabled={
+                            catalogSyncStatus.syncing ||
+                            triggerCatalogSync.isPending
+                          }
+                          onClick={() => triggerCatalogSync.mutate()}
+                        >
+                          <ArrowsRotateRight className="w-3.5 h-3.5" />
+                          <SwapLabel
+                            active={
+                              catalogSyncStatus.syncing
+                                ? "Syncing…"
+                                : "Sync Now"
+                            }
+                            options={["Sync Now", "Syncing…"]}
+                          />
+                        </Button>
+                      )}
+                    </div>
+                  </Surface>
+                );
+              })()}
+          </section>
+
           {/* Stremio Add-ons */}
           <section className="space-y-3">
             <div className="flex items-center justify-between">
@@ -1508,7 +1627,7 @@ export function SourcesPage() {
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-line-subtle">
                       <span className="font-mono text-[10px] text-ink-subtle">
                         OpenAI-compatible /v1/embeddings (llama-server, Ollama)
-                        · Stored in Postgres BYTEA
+                        · Stored in Postgres pgvector halfvec + VectorChord
                       </span>
                       {isAdmin && (
                         <div className="flex flex-wrap items-center gap-2">

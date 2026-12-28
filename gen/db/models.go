@@ -51,6 +51,7 @@ type CatalogItem struct {
 	Rating        float64            `json:"rating"`
 	Votes         int32              `json:"votes"`
 	ContentRating string             `json:"content_rating"`
+	Metadata      []byte             `json:"metadata"`
 	Dimensions    int32              `json:"dimensions"`
 	Embedding     any                `json:"embedding"`
 	UpdatedAt     pgtype.Timestamptz `json:"updated_at"`

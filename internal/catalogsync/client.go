@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"strings"
 	"time"
@@ -37,7 +38,21 @@ type Client struct {
 
 func NewClient(baseURL string, httpClient *http.Client) *Client {
 	if httpClient == nil {
-		httpClient = &http.Client{Timeout: 5 * time.Minute}
+		var transport *http.Transport
+		if def, ok := http.DefaultTransport.(*http.Transport); ok {
+			transport = def.Clone()
+		} else {
+			transport = &http.Transport{}
+		}
+		transport.DialContext = (&net.Dialer{
+			Timeout:   15 * time.Second,
+			KeepAlive: 30 * time.Second,
+		}).DialContext
+		transport.TLSHandshakeTimeout = 15 * time.Second
+		transport.ResponseHeaderTimeout = 30 * time.Second
+		// Rely on request context deadlines instead of a fixed total-body Timeout so
+		// large multi-frame Zstd downloads plus Postgres batch upserts never abort at 5m.
+		httpClient = &http.Client{Transport: transport}
 	}
 	return &Client{
 		BaseURL:    strings.TrimRight(strings.TrimSpace(baseURL), "/"),
@@ -151,7 +166,10 @@ func (c *Client) Sync(ctx context.Context, state SyncState, apply func(Record) e
 
 	// Always check shelves.json conditionally (cheap ETag check; may update independently).
 	shelves, shelvesETag, shelvesNotMod, err := c.FetchShelves(ctx, state.ShelvesETag)
-	if err == nil && !shelvesNotMod && shelves != nil {
+	if err != nil {
+		return nil, err
+	}
+	if !shelvesNotMod && shelves != nil {
 		res.Shelves = shelves
 		nextState.ShelvesETag = shelvesETag
 	}

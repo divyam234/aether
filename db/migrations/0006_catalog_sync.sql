@@ -48,6 +48,12 @@ CREATE INDEX IF NOT EXISTS idx_catalog_items_kind_year
 CREATE INDEX IF NOT EXISTS idx_catalog_items_genres_gin
     ON /* TEMPLATE: schema */catalog_items USING gin(genres);
 
+CREATE INDEX IF NOT EXISTS idx_catalog_items_title_trgm
+    ON /* TEMPLATE: schema */catalog_items USING gin(title gin_trgm_ops);
+
+CREATE INDEX IF NOT EXISTS idx_catalog_items_original_title_trgm
+    ON /* TEMPLATE: schema */catalog_items USING gin(original_title gin_trgm_ops);
+
 CREATE INDEX IF NOT EXISTS idx_catalog_items_vchordrq_768
     ON /* TEMPLATE: schema */catalog_items
     USING vchordrq ((embedding::halfvec(768)) halfvec_cosine_ops)

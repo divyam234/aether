@@ -13,7 +13,11 @@ import (
 
 	gendb "github.com/divyam234/aether/gen/db"
 	"github.com/divyam234/aether/gen/oas"
+	"github.com/divyam234/aether/internal/auth"
+	"github.com/divyam234/aether/internal/discovery"
+	"github.com/divyam234/aether/internal/embeddings"
 	"github.com/divyam234/aether/internal/resolver"
+	"github.com/divyam234/aether/internal/scanner"
 )
 
 func (h *Handler) BrowseCatalogs(ctx context.Context, params oas.BrowseCatalogsParams) (oas.BrowseCatalogsRes, error) {
@@ -61,7 +65,106 @@ func (h *Handler) BrowseCatalogs(ctx context.Context, params oas.BrowseCatalogsP
 	}
 
 	items := make([]oas.CatalogItem, 0, len(res.Items))
+	seenKeys := make(map[string]bool, len(res.Items))
+	canonicalCatalogKey := func(kind string, ext map[string]string, fallback string) string {
+		if v := strings.ToLower(strings.TrimSpace(ext["imdb"])); v != "" {
+			return "imdb:" + v
+		}
+		if v := strings.ToLower(strings.TrimSpace(ext["tmdb"])); v != "" {
+			return "tmdb:" + strings.ToLower(kind) + ":" + v
+		}
+		return strings.ToLower(fallback)
+	}
+
+	if strings.TrimSpace(opts.Search) != "" && opts.AddonID == nil && h.catalogSync != nil {
+		if localHits, sErr := h.catalogSync.SearchItems(ctx, opts.Kind, opts.Search, 0, 24); sErr == nil && len(localHits) > 0 {
+			type presEntry struct {
+				id       uuid.UUID
+				hasLocal bool
+			}
+			localByExt := make(map[string]presEntry)
+			if rows, rErr := h.queries.ListMediaExternalIDPresence(ctx); rErr == nil {
+				for _, row := range rows {
+					var ext map[string]string
+					_ = json.Unmarshal(row.ExternalIds, &ext)
+					ent := presEntry{id: row.ID, hasLocal: row.HasLocalFile}
+					if v := strings.ToLower(strings.TrimSpace(ext["imdb"])); v != "" {
+						localByExt["imdb:"+v] = ent
+					}
+					if v := strings.ToLower(strings.TrimSpace(ext["tmdb"])); v != "" {
+						localByExt["tmdb:"+strings.ToLower(row.Kind)+":"+v] = ent
+					}
+				}
+			}
+			for _, ci := range localHits {
+				extMap := ci.ExternalIDsMap()
+				k := canonicalCatalogKey(ci.Kind, extMap, ci.ID)
+				if seenKeys[k] {
+					continue
+				}
+				seenKeys[k] = true
+				ext := oas.ExternalIds{}
+				if v := extMap["imdb"]; v != "" {
+					ext.Imdb = oas.NewOptString(v)
+				}
+				if v := extMap["tmdb"]; v != "" {
+					ext.Tmdb = oas.NewOptString(v)
+				}
+				if v := extMap["tvdb"]; v != "" {
+					ext.Tvdb = oas.NewOptString(v)
+				}
+				genres := ci.GenreNames()
+				if genres == nil {
+					genres = []string{}
+				}
+				oi := oas.CatalogItem{
+					ID:              ci.ID,
+					Kind:            oas.MediaKind(ci.Kind),
+					Title:           ci.Title,
+					Genres:          genres,
+					ExternalIds:     ext,
+					SourceAddonName: "Local Catalog",
+				}
+				if ci.Overview != "" {
+					oi.Overview = oas.NewOptString(ci.Overview)
+				}
+				if yr := ci.ReleaseYear(); yr > 0 {
+					oi.ReleaseYear = oas.NewOptInt32(yr)
+				}
+				if ci.VoteAverage > 0 {
+					oi.Rating = oas.NewOptFloat64(ci.VoteAverage)
+				}
+				if poster := ci.PosterURL(); poster != "" {
+					oi.PosterUrl = oas.NewOptString(poster)
+				}
+				if backdrop := ci.BackdropURL(); backdrop != "" {
+					oi.BackdropUrl = oas.NewOptString(backdrop)
+				}
+				if v := strings.ToLower(strings.TrimSpace(extMap["imdb"])); v != "" {
+					if hit, ok := localByExt["imdb:"+v]; ok {
+						oi.LocalMediaId = oas.NewOptUUID(toOasUUID(hit.id))
+						oi.HasLocalFile = hit.hasLocal
+					}
+				}
+				if !oi.LocalMediaId.Set {
+					if v := strings.ToLower(strings.TrimSpace(extMap["tmdb"])); v != "" {
+						if hit, ok := localByExt["tmdb:"+strings.ToLower(ci.Kind)+":"+v]; ok {
+							oi.LocalMediaId = oas.NewOptUUID(toOasUUID(hit.id))
+							oi.HasLocalFile = hit.hasLocal
+						}
+					}
+				}
+				items = append(items, oi)
+			}
+		}
+	}
+
 	for _, it := range res.Items {
+		k := canonicalCatalogKey(it.Kind, it.ExternalIDs, it.ID)
+		if seenKeys[k] {
+			continue
+		}
+		seenKeys[k] = true
 		genres := it.Genres
 		if genres == nil {
 			genres = []string{}
@@ -156,8 +259,10 @@ func (h *Handler) MaterializeCatalogItem(ctx context.Context, req *oas.Materiali
 		anilistParam = pgtype.Text{String: v, Valid: true}
 	}
 
+	kind := string(req.Kind)
 	if imdbParam.Valid || tmdbParam.Valid || anilistParam.Valid {
 		existing, err := h.queries.FindMediaItemByExternalID(ctx, gendb.FindMediaItemByExternalIDParams{
+			Kind:    pgtype.Text{String: kind, Valid: kind != ""},
 			Imdb:    imdbParam,
 			Tmdb:    tmdbParam,
 			Anilist: anilistParam,
@@ -172,7 +277,6 @@ func (h *Handler) MaterializeCatalogItem(ctx context.Context, req *oas.Materiali
 		}
 	}
 
-	kind := string(req.Kind)
 	var preferredAddon *uuid.UUID
 	if req.AddonId.Set {
 		id := fromOasUUID(req.AddonId.Value)
@@ -182,13 +286,19 @@ func (h *Handler) MaterializeCatalogItem(ctx context.Context, req *oas.Materiali
 	meta, _ := h.resolver.FetchMeta(ctx, preferredAddon, kind, extID)
 
 	title := ""
+	originalTitle := ""
 	overview := ""
+	tagline := ""
+	contentRating := ""
 	var releaseYear int32
 	var rating float64
 	var runtimeSecs int32
 	genres := []string{}
+	studios := []string{}
 	posterURL := ""
 	backdropURL := ""
+	var extraCredits []discovery.ResolvedCredit
+	var extraSeasons []discovery.ResolvedSeason
 	var extraVideos []resolver.MetaVideo
 
 	if meta != nil {
@@ -208,31 +318,62 @@ func (h *Handler) MaterializeCatalogItem(ctx context.Context, req *oas.Materiali
 			}
 		}
 		extraVideos = meta.Videos
-	} else if h.discovery != nil {
+	}
+	if h.discovery != nil {
 		if dMeta, dErr := h.discovery.ResolveMetadata(ctx, kind, extMap); dErr == nil && dMeta != nil {
-			title = dMeta.Title
-			overview = dMeta.Overview
-			releaseYear = dMeta.ReleaseYear
-			rating = dMeta.Rating
-			runtimeSecs = dMeta.RuntimeSecs
-			if len(dMeta.Genres) > 0 {
+			if title == "" {
+				title = dMeta.Title
+			}
+			if originalTitle == "" {
+				originalTitle = dMeta.OriginalTitle
+			}
+			if overview == "" {
+				overview = dMeta.Overview
+			}
+			if tagline == "" {
+				tagline = dMeta.Tagline
+			}
+			if contentRating == "" {
+				contentRating = dMeta.ContentRating
+			}
+			if releaseYear == 0 {
+				releaseYear = dMeta.ReleaseYear
+			}
+			if rating == 0 {
+				rating = dMeta.Rating
+			}
+			if runtimeSecs == 0 {
+				runtimeSecs = dMeta.RuntimeSecs
+			}
+			if len(genres) == 0 && len(dMeta.Genres) > 0 {
 				genres = dMeta.Genres
 			}
-			posterURL = dMeta.PosterURL
-			backdropURL = dMeta.BackdropURL
+			if len(studios) == 0 && len(dMeta.Studios) > 0 {
+				studios = dMeta.Studios
+			}
+			if posterURL == "" {
+				posterURL = dMeta.PosterURL
+			}
+			if backdropURL == "" {
+				backdropURL = dMeta.BackdropURL
+			}
 			for k, v := range dMeta.ExternalIDs {
 				if v != "" {
 					extMap[k] = v
 				}
 			}
-			for _, ep := range dMeta.Episodes {
-				extraVideos = append(extraVideos, resolver.MetaVideo{
-					Season:   ep.Season,
-					Episode:  ep.Episode,
-					Title:    ep.Title,
-					Overview: ep.Overview,
-					StillURL: ep.StillURL,
-				})
+			extraCredits = dMeta.Credits
+			extraSeasons = dMeta.Seasons
+			if len(extraVideos) == 0 {
+				for _, ep := range dMeta.Episodes {
+					extraVideos = append(extraVideos, resolver.MetaVideo{
+						Season:   ep.Season,
+						Episode:  ep.Episode,
+						Title:    ep.Title,
+						Overview: ep.Overview,
+						StillURL: ep.StillURL,
+					})
+				}
 			}
 		}
 	}
@@ -273,6 +414,7 @@ func (h *Handler) MaterializeCatalogItem(ctx context.Context, req *oas.Materiali
 		ID:             mediaID,
 		Kind:           kind,
 		Title:          title,
+		OriginalTitle:  pgtype.Text{String: originalTitle, Valid: originalTitle != ""},
 		Overview:       pgtype.Text{String: overview, Valid: overview != ""},
 		ReleaseYear:    pgtype.Int4{Int32: releaseYear, Valid: releaseYear > 0},
 		Rating:         pgtype.Float8{Float64: rating, Valid: rating > 0},
@@ -287,14 +429,118 @@ func (h *Handler) MaterializeCatalogItem(ctx context.Context, req *oas.Materiali
 		e := errEnv("internal_error", err.Error())
 		return (*oas.MaterializeCatalogItemInternalServerError)(&e), nil
 	}
+	if tagline != "" || contentRating != "" || len(studios) > 0 {
+		patchArg := gendb.PatchMediaItemParams{ID: item.ID}
+		if tagline != "" {
+			patchArg.Tagline = pgtype.Text{String: tagline, Valid: true}
+		}
+		if contentRating != "" {
+			patchArg.ContentRating = pgtype.Text{String: contentRating, Valid: true}
+			patchArg.ContentRatingRank = pgtype.Int2{Int16: scanner.ContentRatingRank(contentRating), Valid: true}
+		}
+		if len(studios) > 0 {
+			patchArg.Studios = studios
+		}
+		if patched, pErr := h.queries.PatchMediaItem(ctx, patchArg); pErr == nil {
+			item = patched
+		}
+	}
+	var directors, castNames []string
+	for _, c := range extraCredits {
+		if strings.TrimSpace(c.Name) == "" {
+			continue
+		}
+		switch c.Role {
+		case "director":
+			if len(directors) < 3 {
+				directors = append(directors, c.Name)
+			}
+		case "actor":
+			if len(castNames) < 6 {
+				castNames = append(castNames, c.Name)
+			}
+		}
+		personID, pErr := uuid.NewV7()
+		if pErr != nil {
+			continue
+		}
+		person, uErr := h.queries.UpsertPerson(ctx, gendb.UpsertPersonParams{
+			ID:          personID,
+			Name:        c.Name,
+			ExternalIds: []byte(`{}`),
+		})
+		if uErr != nil {
+			continue
+		}
+		_ = h.queries.UpsertMediaCredit(ctx, gendb.UpsertMediaCreditParams{
+			MediaItemID:   item.ID,
+			PersonID:      person.ID,
+			Role:          c.Role,
+			CharacterName: pgtype.Text{String: c.CharacterName, Valid: c.CharacterName != ""},
+			CreditOrder:   c.Order,
+		})
+	}
 	_ = h.queries.RefreshMediaItemSearchVector(ctx, item.ID)
+
+	copiedEmbedding := false
+	catModel := ""
+	if h.catalogSync != nil && extMap["tmdb"] != "" {
+		if mName, dims, vec, ok, eErr := h.catalogSync.LookupEmbeddingByTMDBID(ctx, kind, extMap["tmdb"]); eErr == nil && ok {
+			catModel = mName
+			doc := embeddings.BuildMediaDocument(embeddings.MediaDoc{
+				Kind:          item.Kind,
+				Title:         item.Title,
+				OriginalTitle: item.OriginalTitle.String,
+				Overview:      item.Overview.String,
+				Tagline:       item.Tagline.String,
+				ReleaseYear:   item.ReleaseYear.Int32,
+				Rating:        item.Rating.Float64,
+				Genres:        item.Genres,
+				Studios:       item.Studios,
+				Directors:     directors,
+				Cast:          castNames,
+			})
+			hash := embeddings.DocumentHash(mName + ":" + doc)
+			if uErr := h.queries.UpsertMediaEmbedding(ctx, gendb.UpsertMediaEmbeddingParams{
+				MediaItemID: item.ID,
+				Model:       mName,
+				Dimensions:  dims,
+				TextHash:    hash,
+				Embedding:   vec,
+			}); uErr == nil {
+				copiedEmbedding = true
+			}
+		}
+	}
 	if h.embeddings != nil {
-		h.embeddings.IndexMediaItemAsync(item)
+		if !copiedEmbedding {
+			h.embeddings.IndexMediaItemAsync(item)
+		} else if st := h.embeddings.GetStatus(ctx); st.Enabled && st.Configured && st.Model != catModel {
+			h.embeddings.IndexMediaItemAsync(item)
+		}
 	}
 
-	// Populate seasons & episodes when materializing a series with remote meta videos.
-	if kind == "series" && len(extraVideos) > 0 {
+	// Populate seasons & episodes when materializing a series with local catalog or remote meta data.
+	if kind == "series" && (len(extraSeasons) > 0 || len(extraVideos) > 0) {
 		seasonIDs := make(map[int32]uuid.UUID)
+		for _, s := range extraSeasons {
+			newSID, err := uuid.NewV7()
+			if err != nil {
+				continue
+			}
+			sRow, sErr := h.queries.UpsertSeason(ctx, gendb.UpsertSeasonParams{
+				ID:           newSID,
+				MediaItemID:  item.ID,
+				SeasonNumber: s.SeasonNumber,
+				Title:        s.Title,
+				Overview:     pgtype.Text{String: s.Overview, Valid: s.Overview != ""},
+				PosterKey:    pgtype.Text{String: s.PosterURL, Valid: s.PosterURL != ""},
+			})
+			if sErr != nil {
+				continue
+			}
+			seasonIDs[s.SeasonNumber] = sRow.ID
+		}
 		for _, v := range extraVideos {
 			sid, exists := seasonIDs[v.Season]
 			if !exists {
@@ -333,4 +579,57 @@ func (h *Handler) MaterializeCatalogItem(ctx context.Context, req *oas.Materiali
 
 	out := toOASMediaItem(item)
 	return &out, nil
+}
+
+func (h *Handler) GetCatalogSyncStatus(ctx context.Context) (oas.GetCatalogSyncStatusRes, error) {
+	if h.catalogSync == nil {
+		return &oas.CatalogSyncStatus{}, nil
+	}
+	st, err := h.catalogSync.GetStatus(ctx)
+	if err != nil {
+		e := errEnv("internal_error", err.Error())
+		return (*oas.GetCatalogSyncStatusInternalServerError)(&e), nil
+	}
+	out := oas.CatalogSyncStatus{
+		Epoch:              st.Epoch,
+		Model:              st.Model,
+		Dimensions:         st.Dimensions,
+		ItemCount:          st.ItemCount,
+		ShelfCount:         st.ShelfCount,
+		CalendarCount:      st.CalendarCount,
+		LastMode:           st.LastMode,
+		LastRecordsApplied: st.LastRecordsApplied,
+		LastBytesFetched:   st.LastBytesFetched,
+		Syncing:            st.Syncing,
+		BaseUrl:            st.BaseURL,
+	}
+	if st.LastSyncedAt != nil {
+		out.LastSyncedAt = oas.NewOptDateTime(*st.LastSyncedAt)
+	}
+	return &out, nil
+}
+
+func (h *Handler) TriggerCatalogSync(ctx context.Context) (oas.TriggerCatalogSyncRes, error) {
+	claims, ok := auth.ClaimsFromContext(ctx)
+	if !ok {
+		e := errEnv("unauthorized", "missing claims")
+		return (*oas.TriggerCatalogSyncUnauthorized)(&e), nil
+	}
+	if claims.Role != "admin" {
+		e := errEnv("forbidden", "admin role required to sync catalog")
+		return (*oas.TriggerCatalogSyncForbidden)(&e), nil
+	}
+	if h.jobsMgr == nil || h.catalogSync == nil {
+		e := errEnv("internal_error", "catalog sync unavailable")
+		return (*oas.TriggerCatalogSyncInternalServerError)(&e), nil
+	}
+	jobID, err := h.jobsMgr.EnqueueCatalogSync(ctx)
+	if err != nil {
+		e := errEnv("internal_error", err.Error())
+		return (*oas.TriggerCatalogSyncInternalServerError)(&e), nil
+	}
+	return &oas.ScanTriggerResponse{
+		JobId:  jobID,
+		Status: "queued",
+	}, nil
 }

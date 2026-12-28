@@ -1109,7 +1109,7 @@ func decodeDeleteUserParams(args [1]string, argsEscaped bool, r *http.Request) (
 // ExploreDiscoveryParams is parameters of exploreDiscovery operation.
 type ExploreDiscoveryParams struct {
 	Kind       OptMediaKind             `json:",omitempty,omitzero"`
-	Provider   OptDiscoveryProviderKind `json:",omitempty,omitzero"`
+	Provider   OptExploreProviderFilter `json:",omitempty,omitzero"`
 	Genre      OptString                `json:",omitempty,omitzero"`
 	YearMin    OptInt32                 `json:",omitempty,omitzero"`
 	YearMax    OptInt32                 `json:",omitempty,omitzero"`
@@ -1135,7 +1135,7 @@ func unpackExploreDiscoveryParams(packed middleware.Parameters) (params ExploreD
 			In:   "query",
 		}
 		if v, ok := packed[key]; ok {
-			params.Provider = v.(OptDiscoveryProviderKind)
+			params.Provider = v.(OptExploreProviderFilter)
 		}
 	}
 	{
@@ -1272,7 +1272,7 @@ func decodeExploreDiscoveryParams(args [0]string, argsEscaped bool, r *http.Requ
 
 		if err := q.HasParam(cfg); err == nil {
 			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
-				var paramsDotProviderVal DiscoveryProviderKind
+				var paramsDotProviderVal ExploreProviderFilter
 				if err := func() error {
 					val, err := d.DecodeValue()
 					if err != nil {
@@ -1284,7 +1284,7 @@ func decodeExploreDiscoveryParams(args [0]string, argsEscaped bool, r *http.Requ
 						return err
 					}
 
-					paramsDotProviderVal = DiscoveryProviderKind(c)
+					paramsDotProviderVal = ExploreProviderFilter(c)
 					return nil
 				}(); err != nil {
 					return err

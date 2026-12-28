@@ -5,12 +5,17 @@ import {
   ArrowUpRightFromSquare,
   Cloud,
   HardDrive,
+  ThumbsDown,
+  ThumbsDownFill,
+  ThumbsUp,
+  ThumbsUpFill,
   Thunderbolt,
 } from "@gravity-ui/icons";
 import { toast } from "sonner";
 import {
   api,
   extractErrorMessage,
+  type MediaFeedbackKind,
   type MediaItem,
   type StreamSource,
 } from "@/api/client";
@@ -40,6 +45,81 @@ export function formatRuntime(sec?: number): string {
   const h = Math.floor(sec / 3600);
   const m = Math.floor((sec % 3600) / 60);
   return h > 0 ? `${h}h ${m}m` : `${m}m`;
+}
+
+export function MediaFeedbackButtons({ mediaId }: { mediaId: string }) {
+  const queryClient = useQueryClient();
+
+  const { data: feedback } = useQuery({
+    queryKey: ["media", mediaId, "feedback"],
+    queryFn: async () => {
+      const { data } = await api.GET("/media/{mediaId}/feedback", {
+        params: { path: { mediaId } },
+      });
+      return data?.feedback ?? null;
+    },
+  });
+
+  const setFeedback = useMutation({
+    mutationFn: async (next: MediaFeedbackKind) => {
+      if (feedback === next) {
+        const { error } = await api.DELETE("/media/{mediaId}/feedback", {
+          params: { path: { mediaId } },
+        });
+        if (error) throw new Error(extractErrorMessage(error));
+        return null;
+      }
+      const { data, error } = await api.PUT("/media/{mediaId}/feedback", {
+        params: { path: { mediaId } },
+        body: { feedback: next },
+      });
+      if (error) throw new Error(extractErrorMessage(error));
+      return data?.feedback ?? next;
+    },
+    onSuccess: (next) => {
+      void queryClient.invalidateQueries({
+        queryKey: ["media", mediaId, "feedback"],
+      });
+      void queryClient.invalidateQueries({ queryKey: ["discover-explore"] });
+      if (next === "liked") toast.success("Added to your taste profile");
+      else if (next === "disliked") toast.success("We'll show less like this");
+      else toast.success("Feedback cleared");
+    },
+    onError: (err) => toast.error(extractErrorMessage(err)),
+  });
+
+  return (
+    <div className="inline-flex items-center gap-1.5">
+      <Button
+        variant={feedback === "liked" ? "accent" : "glass"}
+        size="sm"
+        aria-label="Like title"
+        aria-pressed={feedback === "liked"}
+        disabled={setFeedback.isPending}
+        onClick={() => setFeedback.mutate("liked")}
+      >
+        {feedback === "liked" ? (
+          <ThumbsUpFill className="w-4 h-4" />
+        ) : (
+          <ThumbsUp className="w-4 h-4" />
+        )}
+      </Button>
+      <Button
+        variant={feedback === "disliked" ? "danger" : "glass"}
+        size="sm"
+        aria-label="Dislike title"
+        aria-pressed={feedback === "disliked"}
+        disabled={setFeedback.isPending}
+        onClick={() => setFeedback.mutate("disliked")}
+      >
+        {feedback === "disliked" ? (
+          <ThumbsDownFill className="w-4 h-4" />
+        ) : (
+          <ThumbsDown className="w-4 h-4" />
+        )}
+      </Button>
+    </div>
+  );
 }
 
 export function EditMediaDialog({

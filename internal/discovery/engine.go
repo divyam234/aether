@@ -280,7 +280,7 @@ func (e *Engine) loadPresenceIndex(ctx context.Context) (byIMDB map[string]local
 			byIMDB[v] = pres
 		}
 		if v := strings.TrimSpace(ext["tmdb"]); v != "" {
-			byTMDB[v] = pres
+			byTMDB[r.Kind+":"+v] = pres
 		}
 		if v := strings.TrimSpace(ext["anilist"]); v != "" {
 			byAniList[v] = pres
@@ -289,7 +289,7 @@ func (e *Engine) loadPresenceIndex(ctx context.Context) (byIMDB map[string]local
 	return
 }
 
-func matchPresence(ext map[string]string, byIMDB, byTMDB, byAniList map[string]localPresence) (localPresence, bool) {
+func matchPresence(kind string, ext map[string]string, byIMDB, byTMDB, byAniList map[string]localPresence) (localPresence, bool) {
 	if ext == nil {
 		return localPresence{}, false
 	}
@@ -299,7 +299,7 @@ func matchPresence(ext map[string]string, byIMDB, byTMDB, byAniList map[string]l
 		}
 	}
 	if v := strings.TrimSpace(ext["tmdb"]); v != "" {
-		if p, ok := byTMDB[v]; ok {
+		if p, ok := byTMDB[kind+":"+v]; ok {
 			return p, true
 		}
 	}
@@ -318,7 +318,7 @@ func (e *Engine) hydrateShelves(ctx context.Context, shelves []Shelf) []Shelf {
 		items := make([]Item, 0, len(sh.Items))
 		for _, it := range sh.Items {
 			cp := it
-			if pres, ok := matchPresence(cp.ExternalIDs, byIMDB, byTMDB, byAniList); ok {
+			if pres, ok := matchPresence(cp.Kind, cp.ExternalIDs, byIMDB, byTMDB, byAniList); ok {
 				id := pres.ID
 				cp.LocalMediaID = &id
 				cp.HasLocalFile = pres.HasLocalFile
@@ -353,10 +353,8 @@ func (e *Engine) Explore(ctx context.Context, profileID uuid.UUID, maxRatingRank
 		}
 	}
 
-	if !e.offline {
-		remoteShelves := e.fetchRemoteShelves(ctx, states, allLists, opts)
-		shelves = append(shelves, remoteShelves...)
-	}
+	remoteShelves := e.fetchRemoteShelves(ctx, states, allLists, opts)
+	shelves = append(shelves, remoteShelves...)
 
 	if opts.Provider != "" {
 		filtered := make([]Shelf, 0, len(shelves))
@@ -392,11 +390,13 @@ func (e *Engine) fetchRemoteShelves(ctx context.Context, states map[string]provi
 	var jobs []func() *Shelf
 
 	wantCatalog := (opts.Provider == "" || opts.Provider == ProviderCatalog) && e.catalog != nil
-	wantAniList := (opts.Provider == "" || opts.Provider == ProviderAniList) && states[ProviderAniList].Config.Enabled
-	wantMDBList := (opts.Provider == "" || opts.Provider == ProviderMDBList) && states[ProviderMDBList].Config.Configured && states[ProviderMDBList].Config.Enabled
-	wantTrakt := (opts.Provider == "" || opts.Provider == ProviderTrakt) && states[ProviderTrakt].Config.Configured && states[ProviderTrakt].Config.Enabled
+	wantAniList := !e.offline && (opts.Provider == "" || opts.Provider == ProviderAniList) && states[ProviderAniList].Config.Enabled
+	wantMDBList := !e.offline && (opts.Provider == "" || opts.Provider == ProviderMDBList) && states[ProviderMDBList].Config.Configured && states[ProviderMDBList].Config.Enabled
+	wantTrakt := !e.offline && (opts.Provider == "" || opts.Provider == ProviderTrakt) && states[ProviderTrakt].Config.Configured && states[ProviderTrakt].Config.Enabled
 
-	hasFilters := opts.Genre != "" || opts.YearMin > 0 || opts.YearMax > 0 || opts.MinRating > 0 || opts.Sort != ""
+	effectiveSort := strings.ToLower(strings.TrimSpace(opts.Sort))
+	hasSort := effectiveSort != "" && effectiveSort != "featured" && effectiveSort != "trending"
+	hasFilters := opts.Genre != "" || opts.YearMin > 0 || opts.YearMax > 0 || opts.MinRating > 0 || hasSort
 
 	if wantCatalog {
 		if hasFilters {
@@ -1151,7 +1151,7 @@ func (e *Engine) ReleaseCalendar(ctx context.Context, profileID uuid.UUID, maxRa
 					Kind:           slot.Kind,
 					Title:          slot.Title,
 					AirDate:        slot.ReleaseDate,
-					PosterURL:      slot.Poster,
+					PosterURL:      catalogsync.ImageURL("w500", slot.Poster),
 					ExternalIDs:    ext,
 					SourceProvider: ProviderCatalog,
 					SourceName:     "Catalog",
@@ -1202,7 +1202,7 @@ func (e *Engine) ReleaseCalendar(ctx context.Context, profileID uuid.UUID, maxRa
 			continue
 		}
 		cp := entry
-		if pres, ok := matchPresence(cp.ExternalIDs, byIMDB, byTMDB, byAniList); ok {
+		if pres, ok := matchPresence(cp.Kind, cp.ExternalIDs, byIMDB, byTMDB, byAniList); ok {
 			id := pres.ID
 			cp.LocalMediaID = &id
 			cp.HasLocalFile = pres.HasLocalFile
@@ -1295,15 +1295,85 @@ func catalogItemToResolvedMetadata(ci catalogsync.CatalogItem) *ResolvedMetadata
 	if runtimeSecs == 0 && len(ci.EpisodeRunTime) > 0 {
 		runtimeSecs = ci.EpisodeRunTime[0] * 60
 	}
+
+	var credits []ResolvedCredit
+	if ci.Credits != nil {
+		for i, c := range ci.Credits.Cast {
+			if i >= 12 {
+				break
+			}
+			if strings.TrimSpace(c.Name) == "" {
+				continue
+			}
+			credits = append(credits, ResolvedCredit{
+				Name:          c.Name,
+				Role:          "actor",
+				CharacterName: c.Character,
+				Order:         int32(i),
+			})
+		}
+		crewOrder := int32(100)
+		for _, c := range ci.Credits.Crew {
+			if strings.TrimSpace(c.Name) == "" {
+				continue
+			}
+			switch c.Job {
+			case "Director":
+				credits = append(credits, ResolvedCredit{Name: c.Name, Role: "director", Order: crewOrder})
+				crewOrder++
+			case "Writer", "Screenplay":
+				credits = append(credits, ResolvedCredit{Name: c.Name, Role: "writer", Order: crewOrder})
+				crewOrder++
+			}
+		}
+	}
+
+	var seasons []ResolvedSeason
+	var episodes []ResolvedEpisode
+	for _, s := range ci.Seasons {
+		if s.SeasonNumber <= 0 {
+			continue
+		}
+		sTitle := strings.TrimSpace(s.Name)
+		if sTitle == "" {
+			sTitle = fmt.Sprintf("Season %d", s.SeasonNumber)
+		}
+		epCount := s.EpisodeCount
+		if epCount > 500 {
+			epCount = 500
+		}
+		seasons = append(seasons, ResolvedSeason{
+			SeasonNumber: int32(s.SeasonNumber),
+			Title:        sTitle,
+			Overview:     s.Overview,
+			PosterURL:    catalogsync.ImageURL("w500", s.PosterPath),
+			EpisodeCount: int32(epCount),
+		})
+		for epNum := 1; epNum <= epCount; epNum++ {
+			episodes = append(episodes, ResolvedEpisode{
+				Season:  int32(s.SeasonNumber),
+				Episode: int32(epNum),
+				Title:   fmt.Sprintf("Episode %d", epNum),
+			})
+		}
+	}
+
 	return &ResolvedMetadata{
-		Title:       ci.Title,
-		Overview:    ci.Overview,
-		ReleaseYear: ci.ReleaseYear(),
-		Rating:      ci.VoteAverage,
-		RuntimeSecs: int32(runtimeSecs),
-		Genres:      ci.GenreNames(),
-		PosterURL:   ci.PosterURL(),
-		BackdropURL: ci.BackdropURL(),
-		ExternalIDs: ci.ExternalIDsMap(),
+		Title:         ci.Title,
+		OriginalTitle: ci.OriginalTitle,
+		Overview:      ci.Overview,
+		Tagline:       ci.Tagline,
+		ContentRating: ci.ContentRatingUS(),
+		ReleaseYear:   ci.ReleaseYear(),
+		Rating:        ci.VoteAverage,
+		RuntimeSecs:   int32(runtimeSecs),
+		Genres:        ci.GenreNames(),
+		Studios:       ci.StudioNames(),
+		Credits:       credits,
+		Seasons:       seasons,
+		PosterURL:     ci.PosterURL(),
+		BackdropURL:   ci.BackdropURL(),
+		ExternalIDs:   ci.ExternalIDsMap(),
+		Episodes:      episodes,
 	}
 }

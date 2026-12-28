@@ -75,12 +75,16 @@ test-go:
 
 # Run full Go PostgreSQL + RiverPro + CGO integration tests
 test-integration:
-    ./scripts/test-postgres.sh go test -v -count=1 -race -tags=integration ./...
+    if command -v postgres >/dev/null 2>&1 && [ -e "$(dirname "$(command -v postgres)")/../lib/vchord.so" ]; then \
+      ./scripts/test-postgres.sh go test -v -count=1 -race -tags=integration ./...; \
+    else \
+      nix develop --command bash -c './scripts/test-postgres.sh go test -v -count=1 -race -tags=integration ./...'; \
+    fi
 
 # Run Playwright Chromium E2E tests (uses Nix flake Chromium when not in PATH)
 test-e2e:
-    if command -v chromium >/dev/null 2>&1; then \
+    if command -v chromium >/dev/null 2>&1 && command -v postgres >/dev/null 2>&1 && [ -e "$(dirname "$(command -v postgres)")/../lib/vchord.so" ]; then \
       PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH="$(command -v chromium)" ./scripts/test-postgres.sh ./scripts/run-e2e.sh; \
     else \
-      nix develop --command bash -lc './scripts/test-postgres.sh ./scripts/run-e2e.sh'; \
+      nix develop --command bash -c './scripts/test-postgres.sh ./scripts/run-e2e.sh'; \
     fi

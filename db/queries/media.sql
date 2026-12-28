@@ -257,14 +257,18 @@ WHERE id = $1;
 
 -- name: FindMediaItemByExternalID :one
 SELECT * FROM /* TEMPLATE: schema */media_items
-WHERE (sqlc.narg('imdb')::text IS NOT NULL AND external_ids->>'imdb' = sqlc.narg('imdb')::text)
-   OR (sqlc.narg('tmdb')::text IS NOT NULL AND external_ids->>'tmdb' = sqlc.narg('tmdb')::text)
-   OR (sqlc.narg('anilist')::text IS NOT NULL AND external_ids->>'anilist' = sqlc.narg('anilist')::text)
+WHERE (sqlc.narg('kind')::text IS NULL OR kind = sqlc.narg('kind')::text)
+  AND (
+      (sqlc.narg('imdb')::text IS NOT NULL AND external_ids->>'imdb' = sqlc.narg('imdb')::text)
+      OR (sqlc.narg('tmdb')::text IS NOT NULL AND external_ids->>'tmdb' = sqlc.narg('tmdb')::text)
+      OR (sqlc.narg('anilist')::text IS NOT NULL AND external_ids->>'anilist' = sqlc.narg('anilist')::text)
+  )
 LIMIT 1;
 
 -- name: ListMediaExternalIDPresence :many
 SELECT
     m.id,
+    m.kind,
     m.external_ids,
     EXISTS (
         SELECT 1 FROM /* TEMPLATE: schema */media_files mf

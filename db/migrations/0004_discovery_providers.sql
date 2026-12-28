@@ -1,7 +1,7 @@
 -- +goose Up
 -- +goose StatementBegin
 CREATE TABLE IF NOT EXISTS /* TEMPLATE: schema */discovery_providers (
-    provider          TEXT PRIMARY KEY CHECK (provider IN ('tmdb', 'anilist', 'mdblist', 'trakt')),
+    provider          TEXT PRIMARY KEY CHECK (provider IN ('anilist', 'mdblist', 'trakt')),
     api_key_encrypted BYTEA,
     key_preview       TEXT NOT NULL DEFAULT '',
     enabled           BOOLEAN NOT NULL DEFAULT TRUE,

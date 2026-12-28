@@ -969,6 +969,144 @@ func (s *CatalogSourceSummary) SetGenres(val []string) {
 	s.Genres = val
 }
 
+// Ref: #/components/schemas/CatalogSyncStatus
+type CatalogSyncStatus struct {
+	Epoch              string      `json:"epoch"`
+	Model              string      `json:"model"`
+	Dimensions         int32       `json:"dimensions"`
+	ItemCount          int64       `json:"itemCount"`
+	ShelfCount         int64       `json:"shelfCount"`
+	CalendarCount      int64       `json:"calendarCount"`
+	LastMode           string      `json:"lastMode"`
+	LastRecordsApplied int32       `json:"lastRecordsApplied"`
+	LastBytesFetched   int64       `json:"lastBytesFetched"`
+	LastSyncedAt       OptDateTime `json:"lastSyncedAt"`
+	Syncing            bool        `json:"syncing"`
+	BaseUrl            string      `json:"baseUrl"`
+}
+
+// GetEpoch returns the value of Epoch.
+func (s *CatalogSyncStatus) GetEpoch() string {
+	return s.Epoch
+}
+
+// GetModel returns the value of Model.
+func (s *CatalogSyncStatus) GetModel() string {
+	return s.Model
+}
+
+// GetDimensions returns the value of Dimensions.
+func (s *CatalogSyncStatus) GetDimensions() int32 {
+	return s.Dimensions
+}
+
+// GetItemCount returns the value of ItemCount.
+func (s *CatalogSyncStatus) GetItemCount() int64 {
+	return s.ItemCount
+}
+
+// GetShelfCount returns the value of ShelfCount.
+func (s *CatalogSyncStatus) GetShelfCount() int64 {
+	return s.ShelfCount
+}
+
+// GetCalendarCount returns the value of CalendarCount.
+func (s *CatalogSyncStatus) GetCalendarCount() int64 {
+	return s.CalendarCount
+}
+
+// GetLastMode returns the value of LastMode.
+func (s *CatalogSyncStatus) GetLastMode() string {
+	return s.LastMode
+}
+
+// GetLastRecordsApplied returns the value of LastRecordsApplied.
+func (s *CatalogSyncStatus) GetLastRecordsApplied() int32 {
+	return s.LastRecordsApplied
+}
+
+// GetLastBytesFetched returns the value of LastBytesFetched.
+func (s *CatalogSyncStatus) GetLastBytesFetched() int64 {
+	return s.LastBytesFetched
+}
+
+// GetLastSyncedAt returns the value of LastSyncedAt.
+func (s *CatalogSyncStatus) GetLastSyncedAt() OptDateTime {
+	return s.LastSyncedAt
+}
+
+// GetSyncing returns the value of Syncing.
+func (s *CatalogSyncStatus) GetSyncing() bool {
+	return s.Syncing
+}
+
+// GetBaseUrl returns the value of BaseUrl.
+func (s *CatalogSyncStatus) GetBaseUrl() string {
+	return s.BaseUrl
+}
+
+// SetEpoch sets the value of Epoch.
+func (s *CatalogSyncStatus) SetEpoch(val string) {
+	s.Epoch = val
+}
+
+// SetModel sets the value of Model.
+func (s *CatalogSyncStatus) SetModel(val string) {
+	s.Model = val
+}
+
+// SetDimensions sets the value of Dimensions.
+func (s *CatalogSyncStatus) SetDimensions(val int32) {
+	s.Dimensions = val
+}
+
+// SetItemCount sets the value of ItemCount.
+func (s *CatalogSyncStatus) SetItemCount(val int64) {
+	s.ItemCount = val
+}
+
+// SetShelfCount sets the value of ShelfCount.
+func (s *CatalogSyncStatus) SetShelfCount(val int64) {
+	s.ShelfCount = val
+}
+
+// SetCalendarCount sets the value of CalendarCount.
+func (s *CatalogSyncStatus) SetCalendarCount(val int64) {
+	s.CalendarCount = val
+}
+
+// SetLastMode sets the value of LastMode.
+func (s *CatalogSyncStatus) SetLastMode(val string) {
+	s.LastMode = val
+}
+
+// SetLastRecordsApplied sets the value of LastRecordsApplied.
+func (s *CatalogSyncStatus) SetLastRecordsApplied(val int32) {
+	s.LastRecordsApplied = val
+}
+
+// SetLastBytesFetched sets the value of LastBytesFetched.
+func (s *CatalogSyncStatus) SetLastBytesFetched(val int64) {
+	s.LastBytesFetched = val
+}
+
+// SetLastSyncedAt sets the value of LastSyncedAt.
+func (s *CatalogSyncStatus) SetLastSyncedAt(val OptDateTime) {
+	s.LastSyncedAt = val
+}
+
+// SetSyncing sets the value of Syncing.
+func (s *CatalogSyncStatus) SetSyncing(val bool) {
+	s.Syncing = val
+}
+
+// SetBaseUrl sets the value of BaseUrl.
+func (s *CatalogSyncStatus) SetBaseUrl(val string) {
+	s.BaseUrl = val
+}
+
+func (*CatalogSyncStatus) getCatalogSyncStatusRes() {}
+
 type ChangePasswordBadRequest ErrorEnvelope
 
 func (*ChangePasswordBadRequest) changePasswordRes() {}
@@ -3422,6 +3560,62 @@ type ExploreDiscoveryUnauthorized ErrorEnvelope
 
 func (*ExploreDiscoveryUnauthorized) exploreDiscoveryRes() {}
 
+// Ref: #/components/schemas/ExploreProviderFilter
+type ExploreProviderFilter string
+
+const (
+	ExploreProviderFilterCatalog ExploreProviderFilter = "catalog"
+	ExploreProviderFilterAnilist ExploreProviderFilter = "anilist"
+	ExploreProviderFilterMdblist ExploreProviderFilter = "mdblist"
+	ExploreProviderFilterTrakt   ExploreProviderFilter = "trakt"
+)
+
+// AllValues returns all ExploreProviderFilter values.
+func (ExploreProviderFilter) AllValues() []ExploreProviderFilter {
+	return []ExploreProviderFilter{
+		ExploreProviderFilterCatalog,
+		ExploreProviderFilterAnilist,
+		ExploreProviderFilterMdblist,
+		ExploreProviderFilterTrakt,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExploreProviderFilter) MarshalText() ([]byte, error) {
+	switch s {
+	case ExploreProviderFilterCatalog:
+		return []byte(s), nil
+	case ExploreProviderFilterAnilist:
+		return []byte(s), nil
+	case ExploreProviderFilterMdblist:
+		return []byte(s), nil
+	case ExploreProviderFilterTrakt:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExploreProviderFilter) UnmarshalText(data []byte) error {
+	switch ExploreProviderFilter(data) {
+	case ExploreProviderFilterCatalog:
+		*s = ExploreProviderFilterCatalog
+		return nil
+	case ExploreProviderFilterAnilist:
+		*s = ExploreProviderFilterAnilist
+		return nil
+	case ExploreProviderFilterMdblist:
+		*s = ExploreProviderFilterMdblist
+		return nil
+	case ExploreProviderFilterTrakt:
+		*s = ExploreProviderFilterTrakt
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Ref: #/components/schemas/ExternalIds
 type ExternalIds struct {
 	Tmdb    OptString `json:"tmdb"`
@@ -3523,6 +3717,14 @@ func (s *GenreSummary) SetItemCount(val int64) {
 func (s *GenreSummary) SetBackdropUrl(val OptString) {
 	s.BackdropUrl = val
 }
+
+type GetCatalogSyncStatusInternalServerError ErrorEnvelope
+
+func (*GetCatalogSyncStatusInternalServerError) getCatalogSyncStatusRes() {}
+
+type GetCatalogSyncStatusUnauthorized ErrorEnvelope
+
+func (*GetCatalogSyncStatusUnauthorized) getCatalogSyncStatusRes() {}
 
 type GetCollectionInternalServerError ErrorEnvelope
 
@@ -5555,52 +5757,6 @@ func (o OptDateTime) Or(d time.Time) time.Time {
 	return d
 }
 
-// NewOptDiscoveryProviderKind returns new OptDiscoveryProviderKind with value set to v.
-func NewOptDiscoveryProviderKind(v DiscoveryProviderKind) OptDiscoveryProviderKind {
-	return OptDiscoveryProviderKind{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptDiscoveryProviderKind is optional DiscoveryProviderKind.
-type OptDiscoveryProviderKind struct {
-	Value DiscoveryProviderKind
-	Set   bool
-}
-
-// IsSet returns true if OptDiscoveryProviderKind was set.
-func (o OptDiscoveryProviderKind) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptDiscoveryProviderKind) Reset() {
-	var v DiscoveryProviderKind
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptDiscoveryProviderKind) SetTo(v DiscoveryProviderKind) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptDiscoveryProviderKind) Get() (v DiscoveryProviderKind, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptDiscoveryProviderKind) Or(d DiscoveryProviderKind) DiscoveryProviderKind {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptEpisode returns new OptEpisode with value set to v.
 func NewOptEpisode(v Episode) OptEpisode {
 	return OptEpisode{
@@ -5641,6 +5797,52 @@ func (o OptEpisode) Get() (v Episode, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptEpisode) Or(d Episode) Episode {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptExploreProviderFilter returns new OptExploreProviderFilter with value set to v.
+func NewOptExploreProviderFilter(v ExploreProviderFilter) OptExploreProviderFilter {
+	return OptExploreProviderFilter{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptExploreProviderFilter is optional ExploreProviderFilter.
+type OptExploreProviderFilter struct {
+	Value ExploreProviderFilter
+	Set   bool
+}
+
+// IsSet returns true if OptExploreProviderFilter was set.
+func (o OptExploreProviderFilter) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptExploreProviderFilter) Reset() {
+	var v ExploreProviderFilter
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptExploreProviderFilter) SetTo(v ExploreProviderFilter) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptExploreProviderFilter) Get() (v ExploreProviderFilter, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptExploreProviderFilter) Or(d ExploreProviderFilter) ExploreProviderFilter {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -7246,6 +7448,7 @@ func (s *ScanTriggerResponse) SetStatus(val string) {
 
 func (*ScanTriggerResponse) identifyMediaRes()      {}
 func (*ScanTriggerResponse) refreshMediaRes()       {}
+func (*ScanTriggerResponse) triggerCatalogSyncRes() {}
 func (*ScanTriggerResponse) triggerLibraryScanRes() {}
 
 type SearchMediaBadRequest ErrorEnvelope
@@ -8257,6 +8460,18 @@ func (*TestEmbeddingProviderInternalServerError) testEmbeddingProviderRes() {}
 type TestEmbeddingProviderUnauthorized ErrorEnvelope
 
 func (*TestEmbeddingProviderUnauthorized) testEmbeddingProviderRes() {}
+
+type TriggerCatalogSyncForbidden ErrorEnvelope
+
+func (*TriggerCatalogSyncForbidden) triggerCatalogSyncRes() {}
+
+type TriggerCatalogSyncInternalServerError ErrorEnvelope
+
+func (*TriggerCatalogSyncInternalServerError) triggerCatalogSyncRes() {}
+
+type TriggerCatalogSyncUnauthorized ErrorEnvelope
+
+func (*TriggerCatalogSyncUnauthorized) triggerCatalogSyncRes() {}
 
 type TriggerLibraryScanForbidden ErrorEnvelope
 

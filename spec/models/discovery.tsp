@@ -226,6 +226,28 @@ enum DiscoveryProviderKind {
   trakt: "trakt",
 }
 
+enum ExploreProviderFilter {
+  catalog: "catalog",
+  anilist: "anilist",
+  mdblist: "mdblist",
+  trakt: "trakt",
+}
+
+model CatalogSyncStatus {
+  epoch: string;
+  `model`: string;
+  dimensions: int32;
+  itemCount: int64;
+  shelfCount: int64;
+  calendarCount: int64;
+  lastMode: string;
+  lastRecordsApplied: int32;
+  lastBytesFetched: int64;
+  lastSyncedAt?: utcDateTime;
+  syncing: boolean;
+  baseUrl: string;
+}
+
 enum CuratedListProvider {
   mdblist: "mdblist",
   trakt: "trakt",

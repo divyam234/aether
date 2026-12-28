@@ -92,6 +92,10 @@ type Handler interface {
 	//
 	// GET /discover/explore
 	ExploreDiscovery(ctx context.Context, params ExploreDiscoveryParams) (ExploreDiscoveryRes, error)
+	// GetCatalogSyncStatus implements getCatalogSyncStatus operation.
+	//
+	// GET /catalog/sync/status
+	GetCatalogSyncStatus(ctx context.Context) (GetCatalogSyncStatusRes, error)
 	// GetCollection implements getCollection operation.
 	//
 	// GET /collections/{collectionId}
@@ -296,6 +300,10 @@ type Handler interface {
 	//
 	// POST /ai/embeddings/test
 	TestEmbeddingProvider(ctx context.Context) (TestEmbeddingProviderRes, error)
+	// TriggerCatalogSync implements triggerCatalogSync operation.
+	//
+	// POST /catalog/sync
+	TriggerCatalogSync(ctx context.Context) (TriggerCatalogSyncRes, error)
 	// TriggerLibraryScan implements triggerLibraryScan operation.
 	//
 	// POST /libraries/{libraryId}/scan

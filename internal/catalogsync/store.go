@@ -7,8 +7,11 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"sync/atomic"
+	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	pgvector "github.com/pgvector/pgvector-go"
 
@@ -17,56 +20,135 @@ import (
 
 const DefaultReleaseBaseURL = "https://github.com/divyam234/aether-catalog/releases/download/catalog-live"
 
+// SyncStatus summarizes local catalog sync state and row counts.
+type SyncStatus struct {
+	Epoch              string
+	Model              string
+	Dimensions         int32
+	ItemCount          int64
+	ShelfCount         int64
+	CalendarCount      int64
+	LastMode           string
+	LastRecordsApplied int32
+	LastBytesFetched   int64
+	LastSyncedAt       *time.Time
+	Syncing            bool
+	BaseURL            string
+}
+
 // Syncer applies rolling aether-catalog.zst frames and shelves.json updates into Postgres.
 type Syncer struct {
-	pool   *pgxpool.Pool
-	client *Client
-	logger *slog.Logger
+	pool    *pgxpool.Pool
+	client  *Client
+	baseURL string
+	logger  *slog.Logger
+	syncing atomic.Bool
 }
 
 func NewSyncer(pool *pgxpool.Pool, baseURL string, logger *slog.Logger) *Syncer {
-	if strings.TrimSpace(baseURL) == "" {
-		baseURL = DefaultReleaseBaseURL
+	trimmed := strings.TrimRight(strings.TrimSpace(baseURL), "/")
+	if trimmed == "" {
+		trimmed = DefaultReleaseBaseURL
 	}
 	if logger == nil {
 		logger = slog.Default()
 	}
 	return &Syncer{
-		pool:   pool,
-		client: NewClient(baseURL, nil),
-		logger: logger,
+		pool:    pool,
+		client:  NewClient(trimmed, nil),
+		baseURL: trimmed,
+		logger:  logger,
 	}
 }
 
+// IsSyncing reports whether a catalog sync is currently executing on this instance.
+func (s *Syncer) IsSyncing() bool {
+	return s.syncing.Load()
+}
+
+// HasSynced reports whether the local catalog already holds synced state or items.
+func (s *Syncer) HasSynced(ctx context.Context) bool {
+	var ok bool
+	err := s.pool.QueryRow(ctx, gendb.RenderSchema(`
+SELECT EXISTS (
+    SELECT 1 FROM /* TEMPLATE: schema */catalog_sync_state WHERE id = 1 AND byte_offset > 0
+) OR EXISTS (
+    SELECT 1 FROM /* TEMPLATE: schema */catalog_items LIMIT 1
+)
+`)).Scan(&ok)
+	return err == nil && ok
+}
+
+// GetStatus returns current catalog sync metadata and table row counts.
+func (s *Syncer) GetStatus(ctx context.Context) (SyncStatus, error) {
+	st := SyncStatus{
+		Syncing: s.syncing.Load(),
+		BaseURL: s.baseURL,
+	}
+	var lastSynced pgtype.Timestamptz
+	err := s.pool.QueryRow(ctx, gendb.RenderSchema(`
+SELECT epoch, model, dimensions, last_mode, last_records_applied, last_bytes_fetched, last_synced_at
+FROM /* TEMPLATE: schema */catalog_sync_state
+WHERE id = 1
+`)).Scan(&st.Epoch, &st.Model, &st.Dimensions, &st.LastMode, &st.LastRecordsApplied, &st.LastBytesFetched, &lastSynced)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return st, err
+	}
+	if lastSynced.Valid {
+		t := lastSynced.Time
+		st.LastSyncedAt = &t
+	}
+	if err := s.pool.QueryRow(ctx, gendb.RenderSchema(`SELECT COUNT(*) FROM /* TEMPLATE: schema */catalog_items`)).Scan(&st.ItemCount); err != nil {
+		return st, err
+	}
+	if err := s.pool.QueryRow(ctx, gendb.RenderSchema(`SELECT COUNT(*) FROM /* TEMPLATE: schema */catalog_shelves`)).Scan(&st.ShelfCount); err != nil {
+		return st, err
+	}
+	if err := s.pool.QueryRow(ctx, gendb.RenderSchema(`SELECT COUNT(*) FROM /* TEMPLATE: schema */catalog_calendar`)).Scan(&st.CalendarCount); err != nil {
+		return st, err
+	}
+	return st, nil
+}
+
 // SyncNow performs a conditional ETag check on index.json and shelves.json,
-// streams only new Zstd frames via HTTP Range, and commits all changes to Postgres.
+// streams only new Zstd frames via HTTP Range, and commits all changes to Postgres
+// using bounded chunk transactions so large bootstraps never hold one giant tx open.
 func (s *Syncer) SyncNow(ctx context.Context) (*SyncResult, error) {
+	if !s.syncing.CompareAndSwap(false, true) {
+		return &SyncResult{Mode: "noop"}, nil
+	}
+	defer s.syncing.Store(false)
+
 	state, err := s.loadState(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("load catalog sync state: %w", err)
 	}
 
-	const batchSize = 250
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("begin catalog sync tx: %w", err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-
+	syncStamp := time.Now().UTC().Truncate(time.Microsecond)
+	const batchSize = 500
 	batch := &pgx.Batch{}
 	flush := func() error {
 		if batch.Len() == 0 {
 			return nil
 		}
+		tx, err := s.pool.Begin(ctx)
+		if err != nil {
+			return fmt.Errorf("begin batch tx: %w", err)
+		}
 		br := tx.SendBatch(ctx, batch)
 		for i := 0; i < batch.Len(); i++ {
 			if _, err := br.Exec(); err != nil {
 				_ = br.Close()
+				_ = tx.Rollback(ctx)
 				return err
 			}
 		}
 		if err := br.Close(); err != nil {
+			_ = tx.Rollback(ctx)
 			return err
+		}
+		if err := tx.Commit(ctx); err != nil {
+			return fmt.Errorf("commit batch tx: %w", err)
 		}
 		batch = &pgx.Batch{}
 		return nil
@@ -106,7 +188,7 @@ INSERT INTO /* TEMPLATE: schema */catalog_items (
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7,
     $8, $9, $10, $11, $12, $13, $14,
-    $15, $16, $17, $18, $19, $20, NOW()
+    $15, $16, $17, $18, $19, $20, $21
 )
 ON CONFLICT (id) DO UPDATE SET
     kind = EXCLUDED.kind,
@@ -128,10 +210,10 @@ ON CONFLICT (id) DO UPDATE SET
     metadata = EXCLUDED.metadata,
     dimensions = EXCLUDED.dimensions,
     embedding = EXCLUDED.embedding,
-    updated_at = NOW()
+    updated_at = EXCLUDED.updated_at
 `), item.ID, item.Kind, item.Title, item.OriginalTitle, item.Overview, item.Tagline, year,
 					genres, studios, directors, castNames, poster, backdrop, extJSON,
-					item.VoteAverage, item.VoteCount, contentRating, metaJSON, len(rec.Vector), vec)
+					item.VoteAverage, item.VoteCount, contentRating, metaJSON, len(rec.Vector), vec, syncStamp)
 			} else {
 				// Metadata-only update (vec_dims=0): preserve existing embedding and dimensions.
 				batch.Queue(gendb.RenderSchema(`
@@ -142,7 +224,7 @@ INSERT INTO /* TEMPLATE: schema */catalog_items (
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7,
     $8, $9, $10, $11, $12, $13, $14,
-    $15, $16, $17, $18, NOW()
+    $15, $16, $17, $18, $19
 )
 ON CONFLICT (id) DO UPDATE SET
     kind = EXCLUDED.kind,
@@ -162,10 +244,10 @@ ON CONFLICT (id) DO UPDATE SET
     votes = EXCLUDED.votes,
     content_rating = EXCLUDED.content_rating,
     metadata = EXCLUDED.metadata,
-    updated_at = NOW()
+    updated_at = EXCLUDED.updated_at
 `), item.ID, item.Kind, item.Title, item.OriginalTitle, item.Overview, item.Tagline, year,
 					genres, studios, directors, castNames, poster, backdrop, extJSON,
-					item.VoteAverage, item.VoteCount, contentRating, metaJSON)
+					item.VoteAverage, item.VoteCount, contentRating, metaJSON, syncStamp)
 			}
 		case OpDeleteItem:
 			del, err := rec.DecodeDelete()
@@ -188,8 +270,23 @@ ON CONFLICT (id) DO UPDATE SET
 		return nil, fmt.Errorf("flush catalog items batch: %w", err)
 	}
 
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("begin catalog finalize tx: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	// Full bootstrap / epoch compaction purge: remove rows dropped since the new epoch base frame.
+	if res.Mode == "bootstrap" && res.RecordsApplied > 0 {
+		if _, err := tx.Exec(ctx, gendb.RenderSchema(`DELETE FROM /* TEMPLATE: schema */catalog_items WHERE updated_at <> $1`), syncStamp); err != nil {
+			return nil, fmt.Errorf("purge stale compacted catalog items: %w", err)
+		}
+	}
+
 	if res.Shelves != nil {
+		shelfKeys := make([]string, 0, len(res.Shelves.Shelves))
 		for key, ids := range res.Shelves.Shelves {
+			shelfKeys = append(shelfKeys, key)
 			if _, err := tx.Exec(ctx, gendb.RenderSchema(`
 INSERT INTO /* TEMPLATE: schema */catalog_shelves (shelf_key, item_ids, updated_at)
 VALUES ($1, $2, NOW())
@@ -198,6 +295,11 @@ ON CONFLICT (shelf_key) DO UPDATE SET
     updated_at = NOW()
 `), key, nonNilSlice(ids)); err != nil {
 				return nil, fmt.Errorf("upsert shelf %s: %w", key, err)
+			}
+		}
+		if len(shelfKeys) > 0 {
+			if _, err := tx.Exec(ctx, gendb.RenderSchema(`DELETE FROM /* TEMPLATE: schema */catalog_shelves WHERE NOT (shelf_key = ANY($1::text[]))`), shelfKeys); err != nil {
+				return nil, fmt.Errorf("prune removed shelves: %w", err)
 			}
 		}
 		if _, err := tx.Exec(ctx, gendb.RenderSchema(`DELETE FROM /* TEMPLATE: schema */catalog_calendar`)); err != nil {
@@ -214,7 +316,7 @@ ON CONFLICT (id, release_date) DO UPDATE SET
     title = EXCLUDED.title,
     poster = EXCLUDED.poster,
     updated_at = NOW()
-`), slot.ID, slot.Kind, slot.Title, slot.ReleaseDate, slot.Poster)
+`), slot.ID, slot.Kind, slot.Title, slot.ReleaseDate, ImageURL("w500", slot.Poster))
 			}
 			br := tx.SendBatch(ctx, calBatch)
 			for i := 0; i < calBatch.Len(); i++ {
@@ -274,7 +376,7 @@ ON CONFLICT (id) DO UPDATE SET
 	return res, nil
 }
 
-// ListShelfPage returns one paginated slice of catalog_items preserving the exact shelf order.
+// ListShelfPage returns one paginated slice of full CatalogItems preserving exact shelf order.
 func (s *Syncer) ListShelfPage(ctx context.Context, shelfKey string, page, pageSize int) ([]CatalogItem, int, error) {
 	if page < 1 {
 		page = 1
@@ -286,13 +388,11 @@ func (s *Syncer) ListShelfPage(ctx context.Context, shelfKey string, page, pageS
 
 	var total int
 	if err := s.pool.QueryRow(ctx, gendb.RenderSchema(`
-SELECT COALESCE(array_length(item_ids, 1), 0)
-FROM /* TEMPLATE: schema */catalog_shelves
-WHERE shelf_key = $1
+SELECT COUNT(*)
+FROM /* TEMPLATE: schema */catalog_shelves s, unnest(s.item_ids) AS u(id)
+JOIN /* TEMPLATE: schema */catalog_items c ON c.id = u.id
+WHERE s.shelf_key = $1
 `), shelfKey).Scan(&total); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, 0, nil
-		}
 		return nil, 0, err
 	}
 	if total == 0 || offset >= total {
@@ -300,80 +400,21 @@ WHERE shelf_key = $1
 	}
 
 	rows, err := s.pool.Query(ctx, gendb.RenderSchema(`
-WITH slice AS (
-    SELECT id, ord
-    FROM /* TEMPLATE: schema */catalog_shelves, unnest(item_ids) WITH ORDINALITY AS t(id, ord)
-    WHERE shelf_key = $1
-    ORDER BY ord
-    LIMIT $2 OFFSET $3
-)
-SELECT c.id, c.kind, c.title, c.original_title, c.overview, c.tagline, c.release_year,
-       c.genres, c.studios, c.directors, c.cast_names, c.poster, c.backdrop, c.ext,
-       c.rating, c.votes, c.content_rating
-FROM slice s
-JOIN /* TEMPLATE: schema */catalog_items c ON c.id = s.id
-ORDER BY s.ord
+SELECT c.metadata
+FROM /* TEMPLATE: schema */catalog_shelves s,
+     unnest(s.item_ids) WITH ORDINALITY AS u(id, ord)
+JOIN /* TEMPLATE: schema */catalog_items c ON c.id = u.id
+WHERE s.shelf_key = $1
+ORDER BY u.ord
+LIMIT $2 OFFSET $3
 `), shelfKey, pageSize, offset)
 	if err != nil {
 		return nil, 0, err
 	}
 	defer rows.Close()
 
-	var items []CatalogItem
-	for rows.Next() {
-		var (
-			it            CatalogItem
-			year          int32
-			genres        []string
-			studios       []string
-			directors     []string
-			castNames     []string
-			extRaw        []byte
-			contentRating string
-		)
-		if err := rows.Scan(
-			&it.ID, &it.Kind, &it.Title, &it.OriginalTitle, &it.Overview, &it.Tagline, &year,
-			&genres, &studios, &directors, &castNames, &it.PosterPath, &it.BackdropPath, &extRaw,
-			&it.VoteAverage, &it.VoteCount, &contentRating,
-		); err != nil {
-			return nil, 0, err
-		}
-		if year > 0 {
-			if it.Kind == "series" {
-				it.FirstAirDate = fmt.Sprintf("%04d-01-01", year)
-			} else {
-				it.ReleaseDate = fmt.Sprintf("%04d-01-01", year)
-			}
-		}
-		for _, name := range genres {
-			it.Genres = append(it.Genres, Genre{Name: name})
-		}
-		for _, name := range studios {
-			it.ProductionCompanies = append(it.ProductionCompanies, ProductionCompany{Name: name})
-		}
-		if len(directors) > 0 || len(castNames) > 0 {
-			cred := &Credits{}
-			for _, name := range directors {
-				cred.Crew = append(cred.Crew, CrewMember{Name: name, Job: "Director"})
-			}
-			for i, name := range castNames {
-				cred.Cast = append(cred.Cast, CastMember{Name: name, Order: i})
-			}
-			it.Credits = cred
-		}
-		if len(extRaw) > 0 {
-			var ext map[string]string
-			if json.Unmarshal(extRaw, &ext) == nil {
-				it.IMDBID = ext["imdb"]
-				it.ExternalIDs = &ExternalIDs{IMDBID: ext["imdb"], WikidataID: ext["wikidata"]}
-			}
-		}
-		if contentRating != "" {
-			it.ContentRatings = []ContentRating{{ISO31661: "US", Rating: contentRating}}
-		}
-		items = append(items, it)
-	}
-	return items, total, rows.Err()
+	items, err := scanMetadataItems(rows)
+	return items, total, err
 }
 
 // LookupByTMDBID returns the full typed CatalogItem from local Postgres catalog_items.
@@ -442,6 +483,27 @@ type DiscoverOptions struct {
 	Offset    int
 }
 
+func expandCatalogGenres(genre string) []string {
+	g := strings.TrimSpace(genre)
+	if g == "" || strings.EqualFold(g, "all") {
+		return []string{}
+	}
+	switch strings.ToLower(g) {
+	case "sci-fi", "science fiction":
+		return []string{"Sci-Fi", "Science Fiction", "Sci-Fi & Fantasy"}
+	case "fantasy":
+		return []string{"Fantasy", "Sci-Fi & Fantasy"}
+	case "action":
+		return []string{"Action", "Action & Adventure"}
+	case "adventure":
+		return []string{"Adventure", "Action & Adventure"}
+	case "war":
+		return []string{"War", "War & Politics"}
+	default:
+		return []string{g}
+	}
+}
+
 // DiscoverItems queries catalog_items locally with genre, year, rating, and sort filters.
 func (s *Syncer) DiscoverItems(ctx context.Context, opts DiscoverOptions) ([]CatalogItem, error) {
 	if opts.Limit <= 0 || opts.Limit > 100 {
@@ -453,22 +515,26 @@ func (s *Syncer) DiscoverItems(ctx context.Context, opts DiscoverOptions) ([]Cat
 	orderBy := "votes DESC, rating DESC"
 	switch strings.ToLower(strings.TrimSpace(opts.Sort)) {
 	case "rating", "top_rated":
-		orderBy = "rating DESC, votes DESC"
+		// Bayesian rating shrinkage toward 6.8 with m=50 votes prevents 5-vote 10.0 outliers from dominating.
+		orderBy = "((votes::double precision / (votes + 50.0)) * rating + (50.0 / (votes + 50.0)) * 6.8) DESC, votes DESC"
 	case "newest", "year", "release_date":
-		orderBy = "release_year DESC, votes DESC"
+		orderBy = "release_year DESC, votes DESC, rating DESC"
+	case "title":
+		orderBy = "LOWER(title) ASC, votes DESC"
 	}
+	genreAliases := expandCatalogGenres(opts.Genre)
 	query := gendb.RenderSchema(fmt.Sprintf(`
 SELECT metadata
 FROM /* TEMPLATE: schema */catalog_items
 WHERE ($1 = '' OR kind = $1)
-  AND ($2 = '' OR $2 = ANY(genres))
+  AND (cardinality($2::text[]) = 0 OR genres && $2::text[])
   AND ($3 = 0 OR release_year >= $3)
   AND ($4 = 0 OR release_year <= $4)
   AND ($5 = 0 OR rating >= $5)
 ORDER BY %s
 LIMIT $6 OFFSET $7
 `, orderBy))
-	rows, err := s.pool.Query(ctx, query, opts.Kind, strings.TrimSpace(opts.Genre), opts.YearMin, opts.YearMax, opts.MinRating, opts.Limit, opts.Offset)
+	rows, err := s.pool.Query(ctx, query, opts.Kind, genreAliases, opts.YearMin, opts.YearMax, opts.MinRating, opts.Limit, opts.Offset)
 	if err != nil {
 		return nil, err
 	}
@@ -494,9 +560,31 @@ ORDER BY release_date ASC, title ASC
 		if err := rows.Scan(&slot.ID, &slot.Kind, &slot.Title, &slot.ReleaseDate, &slot.Poster); err != nil {
 			return nil, err
 		}
+		slot.Poster = ImageURL("w500", slot.Poster)
 		out = append(out, slot)
 	}
 	return out, rows.Err()
+}
+
+// LookupEmbeddingByTMDBID returns the pre-computed catalog halfvec embedding and model for an item.
+func (s *Syncer) LookupEmbeddingByTMDBID(ctx context.Context, kind, tmdbID string) (model string, dims int32, vec pgvector.HalfVector, ok bool, err error) {
+	id := fmt.Sprintf("tmdb:%s:%s", kind, strings.TrimSpace(tmdbID))
+	err = s.pool.QueryRow(ctx, gendb.RenderSchema(`
+SELECT COALESCE((SELECT NULLIF(model, '') FROM /* TEMPLATE: schema */catalog_sync_state WHERE id = 1), 'embeddinggemma-300m'),
+       c.dimensions,
+       c.embedding
+FROM /* TEMPLATE: schema */catalog_items c
+WHERE c.id = $1
+  AND c.embedding IS NOT NULL
+  AND c.dimensions > 0
+`), id).Scan(&model, &dims, &vec)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", 0, pgvector.HalfVector{}, false, nil
+	}
+	if err != nil {
+		return "", 0, pgvector.HalfVector{}, false, err
+	}
+	return model, dims, vec, true, nil
 }
 
 // RecommendByTMDBID returns semantically similar items using local pgvector cosine distance.

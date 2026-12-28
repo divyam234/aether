@@ -31,6 +31,7 @@ import {
   EditMediaDialog,
   formatRuntime,
   IdentifyMediaDialog,
+  MediaFeedbackButtons,
   PersonFilmographyDialog,
   StreamSourceGrid,
 } from "@/components/media/MediaDetailShared";
@@ -277,6 +278,8 @@ export function MovieDetailPage({ mediaId }: { mediaId: string }) {
                       options={["Mark Watched", "Watched"]}
                     />
                   </Button>
+
+                  <MediaFeedbackButtons mediaId={mediaId} />
 
                   {user?.role === "admin" && (
                     <>

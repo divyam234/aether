@@ -149,11 +149,12 @@ type Manager struct {
 	prober *media.Prober
 	cache  *media.Cache
 	meta   scanner.MetadataProvider
-	hub          *telemetry.Hub
-	logger       *slog.Logger
-	grace        time.Duration
-	onMediaReady func(ctx context.Context, mediaItemID uuid.UUID)
-	catalogSync  *catalogsync.Syncer
+	hub             *telemetry.Hub
+	logger          *slog.Logger
+	grace           time.Duration
+	onMediaReady    func(ctx context.Context, mediaItemID uuid.UUID)
+	onCatalogSynced func()
+	catalogSync     *catalogsync.Syncer
 }
 
 type Deps struct {
@@ -167,7 +168,21 @@ type Deps struct {
 	Logger            *slog.Logger
 	MissingGraceHours int
 	OnMediaReady      func(ctx context.Context, mediaItemID uuid.UUID)
+	OnCatalogSynced   func()
 	CatalogSync       *catalogsync.Syncer
+}
+
+type syncCatalogWorker struct {
+	river.WorkerDefaults[SyncCatalogArgs]
+	m *Manager
+}
+
+func (w *syncCatalogWorker) Timeout(*river.Job[SyncCatalogArgs]) time.Duration {
+	return 60 * time.Minute
+}
+
+func (w *syncCatalogWorker) Work(ctx context.Context, job *river.Job[SyncCatalogArgs]) error {
+	return w.m.workSyncCatalog(ctx, job)
 }
 
 func NewManager(deps Deps) (*Manager, error) {
@@ -178,16 +193,17 @@ func NewManager(deps Deps) (*Manager, error) {
 		deps.MissingGraceHours = 72
 	}
 	m := &Manager{
-		pool:         deps.Pool,
-		q:            deps.Queries,
-		prober:       deps.Prober,
-		cache:        deps.Cache,
-		meta:         deps.Metadata,
-		hub:          deps.Hub,
-		logger:       deps.Logger,
-		grace:        time.Duration(deps.MissingGraceHours) * time.Hour,
-		onMediaReady: deps.OnMediaReady,
-		catalogSync:  deps.CatalogSync,
+		pool:            deps.Pool,
+		q:               deps.Queries,
+		prober:          deps.Prober,
+		cache:           deps.Cache,
+		meta:            deps.Metadata,
+		hub:             deps.Hub,
+		logger:          deps.Logger,
+		grace:           time.Duration(deps.MissingGraceHours) * time.Hour,
+		onMediaReady:    deps.OnMediaReady,
+		onCatalogSynced: deps.OnCatalogSynced,
+		catalogSync:     deps.CatalogSync,
 	}
 
 	workers := river.NewWorkers()
@@ -199,7 +215,7 @@ func NewManager(deps Deps) (*Manager, error) {
 	river.AddWorker(workers, river.WorkFunc(m.workExtractSubtitles))
 	river.AddWorker(workers, river.WorkFunc(m.workFinalizeMedia))
 	river.AddWorker(workers, river.WorkFunc(m.workMaintenanceCleanup))
-	river.AddWorker(workers, river.WorkFunc(m.workSyncCatalog))
+	river.AddWorker(workers, &syncCatalogWorker{m: m})
 
 	schema := strings.TrimSpace(deps.Schema)
 	if schema == "" {
@@ -725,8 +741,16 @@ func (m *Manager) workMatchMetadata(ctx context.Context, job *river.Job[MatchMet
 	}
 
 	extIDs := make(map[string]string)
-	// Start with existing external IDs if present
+	// Start with existing external IDs if present, then fold in .nfo IDs so first scans
+	// can perform exact FetchByTMDBID lookups against the local catalog.
 	_ = json.Unmarshal(existing.ExternalIds, &extIDs)
+	if nfo != nil {
+		for k, v := range nfo.ExternalIDs {
+			if strings.TrimSpace(v) != "" {
+				extIDs[k] = strings.TrimSpace(v)
+			}
+		}
+	}
 
 	var match *scanner.MetadataMatch
 	if m.meta != nil {
@@ -1093,8 +1117,20 @@ func (m *Manager) workSyncCatalog(ctx context.Context, _ *river.Job[SyncCatalogA
 	if m.catalogSync == nil {
 		return nil
 	}
-	_, err := m.catalogSync.SyncNow(ctx)
-	return err
+	res, err := m.catalogSync.SyncNow(ctx)
+	if err != nil {
+		return err
+	}
+	if m.onCatalogSynced != nil {
+		m.onCatalogSynced()
+	}
+	m.publish("catalog.synced", map[string]any{
+		"mode":           res.Mode,
+		"epoch":          res.State.Epoch,
+		"recordsApplied": res.RecordsApplied,
+		"shelvesUpdated": res.Shelves != nil,
+	})
+	return nil
 }
 
 func (m *Manager) publish(eventType string, payload any) {

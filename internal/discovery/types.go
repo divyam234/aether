@@ -101,6 +101,21 @@ type ExploreOptions struct {
 	Sort       string
 }
 
+type ResolvedCredit struct {
+	Name          string
+	Role          string
+	CharacterName string
+	Order         int32
+}
+
+type ResolvedSeason struct {
+	SeasonNumber int32
+	Title        string
+	Overview     string
+	PosterURL    string
+	EpisodeCount int32
+}
+
 type ResolvedEpisode struct {
 	Season   int32
 	Episode  int32
@@ -110,16 +125,22 @@ type ResolvedEpisode struct {
 }
 
 type ResolvedMetadata struct {
-	Title       string
-	Overview    string
-	ReleaseYear int32
-	Rating      float64
-	RuntimeSecs int32
-	Genres      []string
-	PosterURL   string
-	BackdropURL string
-	ExternalIDs map[string]string
-	Episodes    []ResolvedEpisode
+	Title         string
+	OriginalTitle string
+	Overview      string
+	Tagline       string
+	ContentRating string
+	ReleaseYear   int32
+	Rating        float64
+	RuntimeSecs   int32
+	Genres        []string
+	Studios       []string
+	Credits       []ResolvedCredit
+	Seasons       []ResolvedSeason
+	PosterURL     string
+	BackdropURL   string
+	ExternalIDs   map[string]string
+	Episodes      []ResolvedEpisode
 }
 
 func canonicalItemKey(kind string, ext map[string]string, fallbackID string) string {

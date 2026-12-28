@@ -25,11 +25,12 @@ import {
   Select,
 } from "@/components/ui/primitives";
 
-type DiscoverSort = "rating" | "newest" | "year" | "title";
+type DiscoverSort = "featured" | "rating" | "newest" | "year" | "title";
 type MediaKindFilter = "" | "movie" | "series";
 type AnimeSeason = "WINTER" | "SPRING" | "SUMMER" | "FALL";
 
 const SORT_ITEMS = [
+  { value: "featured", label: "Featured" },
   { value: "rating", label: "Top Rated" },
   { value: "newest", label: "Recently Added" },
   { value: "year", label: "Release Year" },
@@ -93,7 +94,7 @@ export function DiscoverPage() {
   const [minRatingStr, setMinRatingStr] = useState("0");
   const [animeSeason, setAnimeSeason] =
     useState<AnimeSeason>(currentAnimeSeason());
-  const [sort, setSort] = useState<DiscoverSort>("rating");
+  const [sort, setSort] = useState<DiscoverSort>("featured");
   const [knownCatalogs, setKnownCatalogs] = useState<CatalogSourceSummary[]>(
     [],
   );
@@ -132,7 +133,12 @@ export function DiscoverPage() {
       sort,
     ],
     queryFn: async () => {
-      const provider = mode === "anilist" ? "anilist" : undefined;
+      const provider =
+        mode === "catalog"
+          ? "catalog"
+          : mode === "anilist"
+            ? "anilist"
+            : undefined;
       const minRating = Number(minRatingStr);
       const { data } = await api.GET("/discover/explore", {
         params: {
@@ -142,7 +148,7 @@ export function DiscoverPage() {
             genre: selectedGenre === "All" ? undefined : selectedGenre,
             minRating: minRating > 0 ? minRating : undefined,
             season: mode === "anilist" ? animeSeason : undefined,
-            sort,
+            sort: sort === "featured" ? undefined : sort,
           },
         },
       });
@@ -168,7 +174,7 @@ export function DiscoverPage() {
         params: {
           query: {
             genre: selectedGenre === "All" ? undefined : selectedGenre,
-            sort,
+            sort: sort === "featured" ? "rating" : sort,
             limit: 48,
           },
         },
@@ -228,6 +234,9 @@ export function DiscoverPage() {
 
   const visibleShelves = useMemo<DiscoveryShelf[]>(() => {
     const all = exploreData?.shelves ?? [];
+    if (mode === "catalog") {
+      return all.filter((sh) => sh.provider === "catalog");
+    }
     if (mode === "curated") {
       return all.filter(
         (sh) => sh.provider === "mdblist" || sh.provider === "trakt",

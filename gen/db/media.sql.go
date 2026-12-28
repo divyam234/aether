@@ -212,20 +212,29 @@ func (q *Queries) DeleteMediaItem(ctx context.Context, id uuid.UUID) (int64, err
 
 const findMediaItemByExternalID = `-- name: FindMediaItemByExternalID :one
 SELECT id, kind, title, original_title, overview, release_year, rating, runtime_seconds, genres, external_ids, poster_key, backdrop_key, accent_color, search_vector, created_at, updated_at, content_rating, content_rating_rank, tagline, studios, metadata_locked FROM /* TEMPLATE: schema */media_items
-WHERE ($1::text IS NOT NULL AND external_ids->>'imdb' = $1::text)
-   OR ($2::text IS NOT NULL AND external_ids->>'tmdb' = $2::text)
-   OR ($3::text IS NOT NULL AND external_ids->>'anilist' = $3::text)
+WHERE ($1::text IS NULL OR kind = $1::text)
+  AND (
+      ($2::text IS NOT NULL AND external_ids->>'imdb' = $2::text)
+      OR ($3::text IS NOT NULL AND external_ids->>'tmdb' = $3::text)
+      OR ($4::text IS NOT NULL AND external_ids->>'anilist' = $4::text)
+  )
 LIMIT 1
 `
 
 type FindMediaItemByExternalIDParams struct {
+	Kind    pgtype.Text `json:"kind"`
 	Imdb    pgtype.Text `json:"imdb"`
 	Tmdb    pgtype.Text `json:"tmdb"`
 	Anilist pgtype.Text `json:"anilist"`
 }
 
 func (q *Queries) FindMediaItemByExternalID(ctx context.Context, arg FindMediaItemByExternalIDParams) (MediaItem, error) {
-	row := q.db.QueryRow(ctx, findMediaItemByExternalID, arg.Imdb, arg.Tmdb, arg.Anilist)
+	row := q.db.QueryRow(ctx, findMediaItemByExternalID,
+		arg.Kind,
+		arg.Imdb,
+		arg.Tmdb,
+		arg.Anilist,
+	)
 	var i MediaItem
 	err := row.Scan(
 		&i.ID,
@@ -510,6 +519,7 @@ func (q *Queries) ListEpisodesByMediaItem(ctx context.Context, mediaItemID uuid.
 const listMediaExternalIDPresence = `-- name: ListMediaExternalIDPresence :many
 SELECT
     m.id,
+    m.kind,
     m.external_ids,
     EXISTS (
         SELECT 1 FROM /* TEMPLATE: schema */media_files mf
@@ -521,6 +531,7 @@ WHERE m.external_ids <> '{}'::jsonb
 
 type ListMediaExternalIDPresenceRow struct {
 	ID           uuid.UUID `json:"id"`
+	Kind         string    `json:"kind"`
 	ExternalIds  []byte    `json:"external_ids"`
 	HasLocalFile bool      `json:"has_local_file"`
 }
@@ -534,7 +545,12 @@ func (q *Queries) ListMediaExternalIDPresence(ctx context.Context) ([]ListMediaE
 	items := []ListMediaExternalIDPresenceRow{}
 	for rows.Next() {
 		var i ListMediaExternalIDPresenceRow
-		if err := rows.Scan(&i.ID, &i.ExternalIds, &i.HasLocalFile); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.Kind,
+			&i.ExternalIds,
+			&i.HasLocalFile,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

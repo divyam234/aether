@@ -40,12 +40,13 @@ type App struct {
 	Prober   *media.Prober
 	Auth     *auth.Service
 	Hub      *telemetry.Hub
-	Jobs       *jobs.Manager
-	Resolver   *resolver.Resolver
-	Embeddings *embeddings.Engine
-	Watcher    *scanner.Watcher
-	Handler    http.Handler
-	Logger     *slog.Logger
+	Jobs        *jobs.Manager
+	Resolver    *resolver.Resolver
+	Embeddings  *embeddings.Engine
+	CatalogSync *catalogsync.Syncer
+	Watcher     *scanner.Watcher
+	Handler     http.Handler
+	Logger      *slog.Logger
 }
 
 func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*App, error) {
@@ -87,8 +88,8 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*App, err
 	if err != nil {
 		store.Close()
 		return nil, fmt.Errorf("init discovery engine: %w", err)
-	discoveryEngine.SetCatalogSyncer(catalogSyncer)
 	}
+	discoveryEngine.SetCatalogSyncer(catalogSyncer)
 	embeddingsEngine, err := embeddings.NewEngine(store.Queries, cfg.JWTSecret, embeddings.EnvDefaults{
 		EndpointURL: cfg.EmbeddingURL,
 		Model:       cfg.EmbeddingModel,
@@ -141,6 +142,9 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*App, err
 		OnMediaReady: func(_ context.Context, id uuid.UUID) {
 			embeddingsEngine.IndexMediaItemByIDAsync(id)
 		},
+		OnCatalogSynced: func() {
+			discoveryEngine.InvalidateCache()
+		},
 	})
 	if err != nil {
 		store.Close()
@@ -165,9 +169,10 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*App, err
 		Jobs:       jobsMgr,
 		Resolver:   streamResolver,
 		Debrid:     debridMgr,
-		Discovery:  discoveryEngine,
-		Embeddings: embeddingsEngine,
-		Watcher:    watcher,
+		Discovery:   discoveryEngine,
+		Embeddings:  embeddingsEngine,
+		CatalogSync: catalogSyncer,
+		Watcher:     watcher,
 		Hub:        hub,
 		WatchParty: wpMgr,
 		Version:    "1.0.0",
@@ -198,10 +203,11 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*App, err
 		Prober:   prober,
 		Auth:     authSvc,
 		Hub:      hub,
-		Jobs:       jobsMgr,
-		Resolver:   streamResolver,
-		Embeddings: embeddingsEngine,
-		Watcher:    watcher,
+		Jobs:        jobsMgr,
+		Resolver:    streamResolver,
+		Embeddings:  embeddingsEngine,
+		CatalogSync: catalogSyncer,
+		Watcher:     watcher,
 		Handler:    withCORS(root),
 		Logger:     logger,
 	}, nil
@@ -212,6 +218,15 @@ func (a *App) StartBackground(ctx context.Context) error {
 		return err
 	}
 	a.Hub.StartTelemetryLoop(ctx, 3*time.Second)
+
+	if strings.TrimSpace(os.Getenv("AETHER_OFFLINE_DISCOVERY")) != "1" &&
+		strings.TrimSpace(a.Config.CatalogBaseURL) != "" &&
+		a.CatalogSync != nil &&
+		!a.CatalogSync.HasSynced(ctx) {
+		if _, err := a.Jobs.EnqueueCatalogSync(ctx); err != nil {
+			a.Logger.Warn("failed to enqueue initial catalog sync", "err", err)
+		}
+	}
 
 	// Register existing auto-scan libraries with fsnotify watcher.
 	if libs, err := a.Store.Queries.ListLibraries(ctx); err == nil {

@@ -757,6 +757,66 @@ paths:
               $ref: '#/components/schemas/MaterializeCatalogRequest'
       security:
         - BearerAuth: []
+  /catalog/sync:
+    post:
+      operationId: triggerCatalogSync
+      parameters: []
+      responses:
+        '202':
+          description: The request has been accepted for processing, but processing has not yet completed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScanTriggerResponse'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Catalog
+      security:
+        - BearerAuth: []
+  /catalog/sync/status:
+    get:
+      operationId: getCatalogSyncStatus
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogSyncStatus'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Catalog
+      security:
+        - BearerAuth: []
   /collections:
     get:
       operationId: listCollections
@@ -1307,7 +1367,7 @@ paths:
           in: query
           required: false
           schema:
-            $ref: '#/components/schemas/DiscoveryProviderKind'
+            $ref: '#/components/schemas/ExploreProviderFilter'
           explode: false
         - name: genre
           in: query
@@ -3897,6 +3957,52 @@ components:
           type: array
           items:
             type: string
+    CatalogSyncStatus:
+      type: object
+      required:
+        - epoch
+        - model
+        - dimensions
+        - itemCount
+        - shelfCount
+        - calendarCount
+        - lastMode
+        - lastRecordsApplied
+        - lastBytesFetched
+        - syncing
+        - baseUrl
+      properties:
+        epoch:
+          type: string
+        model:
+          type: string
+        dimensions:
+          type: integer
+          format: int32
+        itemCount:
+          type: integer
+          format: int64
+        shelfCount:
+          type: integer
+          format: int64
+        calendarCount:
+          type: integer
+          format: int64
+        lastMode:
+          type: string
+        lastRecordsApplied:
+          type: integer
+          format: int32
+        lastBytesFetched:
+          type: integer
+          format: int64
+        lastSyncedAt:
+          type: string
+          format: date-time
+        syncing:
+          type: boolean
+        baseUrl:
+          type: string
     ChangePasswordRequest:
       type: object
       required:
@@ -4522,6 +4628,13 @@ components:
       properties:
         error:
           $ref: '#/components/schemas/ErrorDetail'
+    ExploreProviderFilter:
+      type: string
+      enum:
+        - catalog
+        - anilist
+        - mdblist
+        - trakt
     ExternalIds:
       type: object
       properties:

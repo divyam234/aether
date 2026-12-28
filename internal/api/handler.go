@@ -13,6 +13,7 @@ import (
 	gendb "github.com/divyam234/aether/gen/db"
 	"github.com/divyam234/aether/gen/oas"
 	"github.com/divyam234/aether/internal/auth"
+	"github.com/divyam234/aether/internal/catalogsync"
 	"github.com/divyam234/aether/internal/debrid"
 	"github.com/divyam234/aether/internal/discovery"
 	"github.com/divyam234/aether/internal/embeddings"
@@ -31,27 +32,29 @@ type Handler struct {
 	jobsMgr    *jobs.Manager
 	resolver   *resolver.Resolver
 	debridMgr  *debrid.Manager
-	discovery  *discovery.Engine
-	embeddings *embeddings.Engine
-	watcher    *scanner.Watcher
-	hub        *telemetry.Hub
-	watchParty *watchparty.Manager
-	version    string
+	discovery   *discovery.Engine
+	embeddings  *embeddings.Engine
+	catalogSync *catalogsync.Syncer
+	watcher     *scanner.Watcher
+	hub         *telemetry.Hub
+	watchParty  *watchparty.Manager
+	version     string
 }
 
 type Deps struct {
-	Pool       *pgxpool.Pool
-	Queries    *gendb.Queries
-	Auth       *auth.Service
-	Jobs       *jobs.Manager
-	Resolver   *resolver.Resolver
-	Debrid     *debrid.Manager
-	Discovery  *discovery.Engine
-	Embeddings *embeddings.Engine
-	Watcher    *scanner.Watcher
-	Hub        *telemetry.Hub
-	WatchParty *watchparty.Manager
-	Version    string
+	Pool        *pgxpool.Pool
+	Queries     *gendb.Queries
+	Auth        *auth.Service
+	Jobs        *jobs.Manager
+	Resolver    *resolver.Resolver
+	Debrid      *debrid.Manager
+	Discovery   *discovery.Engine
+	Embeddings  *embeddings.Engine
+	CatalogSync *catalogsync.Syncer
+	Watcher     *scanner.Watcher
+	Hub         *telemetry.Hub
+	WatchParty  *watchparty.Manager
+	Version     string
 }
 
 func NewHandler(d Deps) *Handler {
@@ -70,9 +73,10 @@ func NewHandler(d Deps) *Handler {
 		jobsMgr:    d.Jobs,
 		resolver:   d.Resolver,
 		debridMgr:  d.Debrid,
-		discovery:  d.Discovery,
-		embeddings: d.Embeddings,
-		watcher:    d.Watcher,
+		discovery:   d.Discovery,
+		embeddings:  d.Embeddings,
+		catalogSync: d.CatalogSync,
+		watcher:     d.Watcher,
 		hub:        d.Hub,
 		watchParty: wp,
 		version:    ver,

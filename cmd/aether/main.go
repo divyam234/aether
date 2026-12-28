@@ -10,6 +10,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/divyam234/aether/internal/catalogsync"
 	"github.com/divyam234/aether/internal/config"
 	"github.com/divyam234/aether/internal/db"
 	"github.com/divyam234/aether/internal/server"
@@ -58,6 +59,25 @@ func main() {
 			os.Exit(1)
 		}
 
+	case "catalog-sync":
+		store, err := db.Connect(ctx, cfg.DatabaseURL)
+		if err != nil {
+			logger.Error("database connection failed", "err", err)
+			os.Exit(1)
+		}
+		defer store.Close()
+		if err := db.MigrateUp(ctx, store.Pool, cfg.DBSchema); err != nil {
+			logger.Error("migrate up failed", "err", err)
+			os.Exit(1)
+		}
+		syncer := catalogsync.NewSyncer(store.Pool, cfg.CatalogBaseURL, logger)
+		res, err := syncer.SyncNow(ctx)
+		if err != nil {
+			logger.Error("catalog sync failed", "err", err)
+			os.Exit(1)
+		}
+		logger.Info("catalog sync finished", "mode", res.Mode, "epoch", res.State.Epoch, "records", res.RecordsApplied, "bytes", res.BytesFetched)
+
 	case "serve":
 		app, err := server.New(ctx, cfg, logger)
 		if err != nil {
@@ -100,7 +120,7 @@ func main() {
 		<-shutdownDone
 
 	default:
-		logger.Error("unknown command", "command", cmd, "usage", "aether [serve | migrate up | migrate down]")
+		logger.Error("unknown command", "command", cmd, "usage", "aether [serve | migrate up | migrate down | catalog-sync]")
 		os.Exit(1)
 	}
 }

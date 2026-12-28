@@ -398,6 +398,11 @@ func (it CatalogItem) BackdropURL() string {
 	return tmdbImageURL("w1280", it.BackdropPath)
 }
 
+// ImageURL normalizes a TMDB image path (or absolute URL) into a full CDN URL.
+func ImageURL(size, path string) string {
+	return tmdbImageURL(size, path)
+}
+
 func tmdbImageURL(size, path string) string {
 	p := strings.TrimSpace(path)
 	if p == "" {

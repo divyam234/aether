@@ -289,6 +289,20 @@ interface CatalogRoutes {
     | BadRequestError
     | UnauthorizedError
     | InternalError;
+
+  @get
+  @route("/sync/status")
+  @operationId("getCatalogSyncStatus")
+  syncStatus(): JsonResponse<200, CatalogSyncStatus> | UnauthorizedError | InternalError;
+
+  @post
+  @route("/sync")
+  @operationId("triggerCatalogSync")
+  triggerSync():
+    | JsonResponse<202, ScanTriggerResponse>
+    | UnauthorizedError
+    | ForbiddenError
+    | InternalError;
 }
 
 @tag("Discovery")
@@ -299,7 +313,7 @@ interface ExploreDiscoveryRoutes {
   @operationId("exploreDiscovery")
   explore(
     @query kind?: MediaKind,
-    @query provider?: DiscoveryProviderKind,
+    @query provider?: ExploreProviderFilter,
     @query genre?: string,
     @query yearMin?: int32,
     @query yearMax?: int32,

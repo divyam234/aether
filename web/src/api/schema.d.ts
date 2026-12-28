@@ -276,6 +276,38 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/catalog/sync": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["triggerCatalogSync"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/catalog/sync/status": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["getCatalogSyncStatus"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/collections": {
     parameters: {
       query?: never;
@@ -1204,6 +1236,27 @@ export interface components {
       name: string;
       genres: string[];
     };
+    CatalogSyncStatus: {
+      epoch: string;
+      model: string;
+      /** Format: int32 */
+      dimensions: number;
+      /** Format: int64 */
+      itemCount: number;
+      /** Format: int64 */
+      shelfCount: number;
+      /** Format: int64 */
+      calendarCount: number;
+      lastMode: string;
+      /** Format: int32 */
+      lastRecordsApplied: number;
+      /** Format: int64 */
+      lastBytesFetched: number;
+      /** Format: date-time */
+      lastSyncedAt?: string;
+      syncing: boolean;
+      baseUrl: string;
+    };
     ChangePasswordRequest: {
       currentPassword: string;
       newPassword: string;
@@ -1467,6 +1520,8 @@ export interface components {
     ErrorEnvelope: {
       error: components["schemas"]["ErrorDetail"];
     };
+    /** @enum {string} */
+    ExploreProviderFilter: "catalog" | "anilist" | "mdblist" | "trakt";
     ExternalIds: {
       tmdb?: string;
       imdb?: string;
@@ -3011,6 +3066,91 @@ export interface operations {
       };
     };
   };
+  triggerCatalogSync: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The request has been accepted for processing, but processing has not yet completed. */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ScanTriggerResponse"];
+        };
+      };
+      /** @description Access is unauthorized. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Access is forbidden. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Server error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  getCatalogSyncStatus: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The request has succeeded. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CatalogSyncStatus"];
+        };
+      };
+      /** @description Access is unauthorized. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Server error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
   listCollections: {
     parameters: {
       query?: never;
@@ -3704,7 +3844,7 @@ export interface operations {
     parameters: {
       query?: {
         kind?: components["schemas"]["MediaKind"];
-        provider?: components["schemas"]["DiscoveryProviderKind"];
+        provider?: components["schemas"]["ExploreProviderFilter"];
         genre?: string;
         yearMin?: number;
         yearMax?: number;

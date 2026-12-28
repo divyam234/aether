@@ -23,6 +23,7 @@ import (
 
 	gendb "github.com/divyam234/aether/gen/db"
 	"github.com/divyam234/aether/internal/config"
+	appdb "github.com/divyam234/aether/internal/db"
 	"github.com/divyam234/aether/internal/jobs"
 	"github.com/divyam234/aether/internal/server"
 )
@@ -47,9 +48,12 @@ func TestAetherBackendE2E(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	t.Setenv("AETHER_OFFLINE_DISCOVERY", "1")
+	const testSchema = "aether_e2e_test"
 	cfg := config.Config{
 		Addr:              ":0",
 		DatabaseURL:       dbURL,
+		DBSchema:          testSchema,
 		CacheDir:          cacheDir,
 		JWTSecret:         "integration-test-jwt-secret-key",
 		AccessTokenTTL:    time.Hour,
@@ -68,6 +72,11 @@ func TestAetherBackendE2E(t *testing.T) {
 		shutdownCtx, sc := context.WithTimeout(context.Background(), 10*time.Second)
 		defer sc()
 		app.Shutdown(shutdownCtx)
+		if cleanupStore, cErr := appdb.Connect(context.Background(), dbURL); cErr == nil {
+			_, _ = cleanupStore.Pool.Exec(context.Background(), `DROP SCHEMA IF EXISTS "`+testSchema+`" CASCADE`)
+			cleanupStore.Close()
+		}
+		_ = gendb.ConfigureSchema(appdb.DefaultSchema)
 	}()
 
 	if err := app.StartBackground(ctx); err != nil {

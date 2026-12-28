@@ -121,15 +121,16 @@ test.describe.serial("AETHER Silky Rail E2E", () => {
     await debridSwitch.click();
     await expect(debridSwitch).toHaveAttribute("aria-checked", "false");
 
-    // 6d. Live Discovery Provider Key & Curated List CRUD
-    await page.getByTestId("configure-provider-tmdb").click();
+    // 6d. Verify Local Catalog section, Discovery Provider Key & Curated List CRUD
+    await expect(page.getByTestId("local-catalog-section")).toBeVisible();
+    await page.getByTestId("configure-provider-trakt").click();
     await page
       .getByTestId("discovery-key-input")
-      .fill("aether-tmdb-secret-4321");
+      .fill("aether-trakt-secret-4321");
     await page.getByTestId("discovery-key-save-btn").click();
     await expect(page.getByText(/••••4321/)).toBeVisible();
     const afterKeyBodyText = await page.locator("body").innerText();
-    expect(afterKeyBodyText).not.toContain("aether-tmdb-secret-4321");
+    expect(afterKeyBodyText).not.toContain("aether-trakt-secret-4321");
 
     await page.getByTestId("add-curated-list-btn").click();
     await page.getByTestId("curated-list-name-input").fill("E2E Sci-Fi Shelf");

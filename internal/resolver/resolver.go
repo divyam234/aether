@@ -700,7 +700,12 @@ func (r *Resolver) BrowseAddonsCatalogs(ctx context.Context, addons []gendb.Addo
 	dedup := make([]CatalogItem, 0, len(rawItems))
 	indexByKey := make(map[string]int, len(rawItems))
 	for _, item := range rawItems {
-		key := strings.ToLower(firstNonEmpty(item.ExternalIDs["imdb"], item.ExternalIDs["tmdb"], item.ID))
+		key := strings.ToLower(item.ID)
+		if v := strings.ToLower(strings.TrimSpace(item.ExternalIDs["imdb"])); v != "" {
+			key = "imdb:" + v
+		} else if v := strings.ToLower(strings.TrimSpace(item.ExternalIDs["tmdb"])); v != "" {
+			key = "tmdb:" + strings.ToLower(item.Kind) + ":" + v
+		}
 		if idx, exists := indexByKey[key]; exists {
 			if dedup[idx].PosterURL == "" && item.PosterURL != "" {
 				dedup[idx].PosterURL = item.PosterURL
@@ -732,7 +737,7 @@ func (r *Resolver) BrowseAddonsCatalogs(ctx context.Context, addons []gendb.Addo
 					localByExt[v] = entry
 				}
 				if v := strings.ToLower(ext["tmdb"]); v != "" {
-					localByExt["tmdb:"+v] = entry
+					localByExt["tmdb:"+strings.ToLower(row.Kind)+":"+v] = entry
 				}
 			}
 			for i := range dedup {
@@ -745,7 +750,7 @@ func (r *Resolver) BrowseAddonsCatalogs(ctx context.Context, addons []gendb.Addo
 					}
 				}
 				if v := strings.ToLower(dedup[i].ExternalIDs["tmdb"]); v != "" {
-					if hit, ok := localByExt["tmdb:"+v]; ok {
+					if hit, ok := localByExt["tmdb:"+strings.ToLower(dedup[i].Kind)+":"+v]; ok {
 						id := hit.id
 						dedup[i].LocalMediaID = &id
 						dedup[i].HasLocalFile = hit.hasLocal

@@ -327,7 +327,12 @@ func TestRecSysEval(t *testing.T) {
 		}
 		defer store.Close()
 
-		if err := appdb.MigrateUp(ctx, store.Pool); err != nil {
+		const testSchema = "aether_recsys_test"
+		t.Cleanup(func() {
+			_, _ = store.Pool.Exec(context.Background(), `DROP SCHEMA IF EXISTS "`+testSchema+`" CASCADE`)
+			_ = gendb.ConfigureSchema(appdb.DefaultSchema)
+		})
+		if err := appdb.MigrateUp(ctx, store.Pool, testSchema); err != nil {
 			t.Fatalf("migrate up: %v", err)
 		}
 

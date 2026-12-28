@@ -1257,6 +1257,21 @@ func (s *Episode) Validate() error {
 	return nil
 }
 
+func (s ExploreProviderFilter) Validate() error {
+	switch s {
+	case "catalog":
+		return nil
+	case "anilist":
+		return nil
+	case "mdblist":
+		return nil
+	case "trakt":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
 func (s *GenreListResponse) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer

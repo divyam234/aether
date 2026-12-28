@@ -31,6 +31,7 @@ import {
   DeleteMediaDialog,
   EditMediaDialog,
   IdentifyMediaDialog,
+  MediaFeedbackButtons,
   PersonFilmographyDialog,
   StreamSourceGrid,
 } from "@/components/media/MediaDetailShared";
@@ -327,6 +328,8 @@ export function SeriesDetailPage({ mediaId }: { mediaId: string }) {
                       options={["Watchlist", "In Watchlist"]}
                     />
                   </Button>
+
+                  <MediaFeedbackButtons mediaId={mediaId} />
 
                   {user?.role === "admin" && (
                     <>
