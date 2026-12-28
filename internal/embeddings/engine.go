@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	pgvector "github.com/pgvector/pgvector-go"
 
 	gendb "github.com/divyam234/aether/gen/db"
 	"github.com/divyam234/aether/internal/debrid"
@@ -47,6 +48,7 @@ type ScoredID struct {
 	ID         uuid.UUID
 	Score      float32
 	ClusterIdx int
+	MedoidID   *uuid.UUID
 }
 
 type VibeHit struct {
@@ -61,15 +63,10 @@ type Engine struct {
 	envDefaults EnvDefaults
 	client      *Client
 
-	mu         sync.RWMutex
-	vectors    map[uuid.UUID][]float32
-	hashes     map[uuid.UUID]string
-	indexModel string
-	indexDim   int32
-	loaded     bool
-	indexing   bool
-	lastError  string
-	lastRunAt  *time.Time
+	mu        sync.RWMutex
+	indexing  bool
+	lastError string
+	lastRunAt *time.Time
 }
 
 func NewEngine(queries *gendb.Queries, jwtSecret string, env EnvDefaults) (*Engine, error) {
@@ -85,8 +82,6 @@ func NewEngine(queries *gendb.Queries, jwtSecret string, env EnvDefaults) (*Engi
 		cipher:      cipher,
 		envDefaults: env,
 		client:      NewClient(),
-		vectors:     make(map[uuid.UUID][]float32),
-		hashes:      make(map[uuid.UUID]string),
 	}, nil
 }
 
@@ -147,63 +142,15 @@ func (e *Engine) resolveConfig(ctx context.Context) resolvedConfig {
 	return cfg
 }
 
-func (e *Engine) LoadIndex(ctx context.Context) error {
-	if e.queries == nil {
-		return nil
-	}
-	cfg := e.resolveConfig(ctx)
-	rows, err := e.queries.ListMediaEmbeddingsByModel(ctx, cfg.Model)
-	if err != nil {
-		return err
-	}
-	vecs := make(map[uuid.UUID][]float32, len(rows))
-	hashes := make(map[uuid.UUID]string, len(rows))
-	var dim int32
-	for _, r := range rows {
-		decoded, decErr := DecodeVector(r.VectorBytes)
-		if decErr != nil {
-			continue
-		}
-		vecs[r.MediaItemID] = decoded
-		hashes[r.MediaItemID] = r.TextHash
-		if dim == 0 {
-			dim = r.Dimensions
-		}
-	}
-	e.mu.Lock()
-	e.vectors = vecs
-	e.hashes = hashes
-	e.indexModel = cfg.Model
-	e.indexDim = dim
-	e.loaded = true
-	e.mu.Unlock()
-	return nil
-}
-
-// IndexMemoryVector inserts a normalized vector into the in-memory cosine index (used in unit tests).
-func (e *Engine) IndexMemoryVector(id uuid.UUID, model string, vec []float32) {
-	norm := Normalize(vec)
-	e.mu.Lock()
-	e.vectors[id] = norm
-	e.indexModel = model
-	e.indexDim = int32(len(norm))
-	e.loaded = true
-	e.mu.Unlock()
-}
-
 func (e *Engine) GetStatus(ctx context.Context) Status {
 	cfg := e.resolveConfig(ctx)
 	e.mu.RLock()
-	indexed := int64(len(e.vectors))
 	indexing := e.indexing
 	lastErr := e.lastError
 	lastRun := e.lastRunAt
-	dim := cfg.Dimensions
-	if dim == 0 {
-		dim = e.indexDim
-	}
 	e.mu.RUnlock()
 
+	var indexed int64
 	var total int64
 	if e.queries != nil {
 		if n, err := e.queries.CountMediaEmbeddingsByModel(ctx, cfg.Model); err == nil {
@@ -219,7 +166,7 @@ func (e *Engine) GetStatus(ctx context.Context) Status {
 		Configured:      cfg.Configured,
 		EndpointURL:     cfg.EndpointURL,
 		Model:           cfg.Model,
-		Dimensions:      dim,
+		Dimensions:      cfg.Dimensions,
 		KeyPreview:      cfg.KeyPreview,
 		FromEnv:         cfg.FromEnv,
 		IndexedCount:    indexed,
@@ -280,16 +227,6 @@ func (e *Engine) UpdateConfig(ctx context.Context, enabled *bool, endpointURL *s
 		return Status{}, err
 	}
 
-	if nextModel != cur.Model {
-		e.mu.Lock()
-		e.vectors = make(map[uuid.UUID][]float32)
-		e.hashes = make(map[uuid.UUID]string)
-		e.indexModel = nextModel
-		e.indexDim = 0
-		e.loaded = false
-		e.mu.Unlock()
-		_ = e.LoadIndex(ctx)
-	}
 	return e.GetStatus(ctx), nil
 }
 
@@ -344,19 +281,21 @@ func (e *Engine) runReindex(cfg resolvedConfig) {
 		e.mu.Unlock()
 	}()
 
-	_ = e.LoadIndex(ctx)
 	items, err := e.queries.ListAllMediaItemsForEmbedding(ctx)
 	if err != nil {
 		runErr = err.Error()
 		return
 	}
 
-	e.mu.RLock()
-	existingHashes := make(map[uuid.UUID]string, len(e.hashes))
-	for k, v := range e.hashes {
-		existingHashes[k] = v
+	hashRows, err := e.queries.ListMediaEmbeddingHashesByModel(ctx, cfg.Model)
+	if err != nil {
+		runErr = err.Error()
+		return
 	}
-	e.mu.RUnlock()
+	existingHashes := make(map[uuid.UUID]string, len(hashRows))
+	for _, r := range hashRows {
+		existingHashes[r.MediaItemID] = r.TextHash
+	}
 
 	type pendingDoc struct {
 		id       uuid.UUID
@@ -375,6 +314,8 @@ func (e *Engine) runReindex(cfg resolvedConfig) {
 			Rating:        m.Rating.Float64,
 			Genres:        m.Genres,
 			Studios:       m.Studios,
+			Directors:     m.Directors,
+			Cast:          m.CastNames,
 		})
 		hash := DocumentHash(cfg.Model + ":" + doc)
 		if existingHashes[m.ID] == hash {
@@ -407,28 +348,21 @@ func (e *Engine) runReindex(cfg resolvedConfig) {
 			return
 		}
 		for j, p := range chunk {
-			vec := vecs[j]
-			dim := int32(len(vec))
+			norm := Normalize(vecs[j])
+			dim := int32(len(norm))
 			if discoveredDims == 0 {
 				discoveredDims = dim
 			}
-			encoded := EncodeVector(vec)
 			if err := e.queries.UpsertMediaEmbedding(ctx, gendb.UpsertMediaEmbeddingParams{
 				MediaItemID: p.id,
 				Model:       cfg.Model,
 				Dimensions:  dim,
 				TextHash:    p.textHash,
-				VectorBytes: encoded,
+				Embedding:   pgvector.NewHalfVector(norm),
 			}); err != nil {
 				runErr = err.Error()
 				return
 			}
-			e.mu.Lock()
-			e.vectors[p.id] = vec
-			e.hashes[p.id] = p.textHash
-			e.indexModel = cfg.Model
-			e.indexDim = dim
-			e.mu.Unlock()
 		}
 	}
 
@@ -442,8 +376,8 @@ func (e *Engine) runReindex(cfg resolvedConfig) {
 	}
 }
 
-func clampMatchPercent(score float32) int32 {
-	pct := int(math.Round(float64(score) * 100.0))
+func clampMatchPercent(score float64) int32 {
+	pct := int(math.Round(score * 100.0))
 	if pct < 0 {
 		return 0
 	}
@@ -455,16 +389,7 @@ func clampMatchPercent(score float32) int32 {
 
 func (e *Engine) VibeSearch(ctx context.Context, query, kind string, maxRatingRank int16, limit int) (string, []VibeHit, error) {
 	cfg := e.resolveConfig(ctx)
-	if !cfg.Enabled || !cfg.Configured || strings.TrimSpace(query) == "" {
-		return cfg.Model, []VibeHit{}, nil
-	}
-	if !e.loaded && e.queries != nil {
-		_ = e.LoadIndex(ctx)
-	}
-	e.mu.RLock()
-	hasVectors := len(e.vectors) > 0
-	e.mu.RUnlock()
-	if !hasVectors {
+	if e.queries == nil || !cfg.Enabled || !cfg.Configured || strings.TrimSpace(query) == "" {
 		return cfg.Model, []VibeHit{}, nil
 	}
 
@@ -472,37 +397,32 @@ func (e *Engine) VibeSearch(ctx context.Context, query, kind string, maxRatingRa
 	if err != nil || len(qVecs) == 0 {
 		return cfg.Model, nil, err
 	}
-	qVec := qVecs[0]
-
-	e.mu.RLock()
-	scored := make([]ScoredID, 0, len(e.vectors))
-	for id, v := range e.vectors {
-		if len(v) != len(qVec) {
-			continue
-		}
-		scored = append(scored, ScoredID{ID: id, Score: Dot(qVec, v)})
+	qVec := Normalize(qVecs[0])
+	if len(qVec) == 0 {
+		return cfg.Model, []VibeHit{}, nil
 	}
-	e.mu.RUnlock()
 
-	sort.Slice(scored, func(i, j int) bool { return scored[i].Score > scored[j].Score })
-	fetchCount := limit * 2
-	if fetchCount < 24 {
-		fetchCount = 24
+	scored, err := e.queries.HybridVibeSearch(ctx, gendb.HybridVibeSearchParams{
+		QueryVector:   pgvector.NewHalfVector(qVec),
+		Model:         cfg.Model,
+		Dimensions:    int32(len(qVec)),
+		QueryText:     strings.TrimSpace(query),
+		MaxRatingRank: maxRatingRank,
+		Kind:          kind,
+		LimitCount:    int32(limit),
+	})
+	if err != nil {
+		return cfg.Model, nil, err
 	}
-	if len(scored) > fetchCount {
-		scored = scored[:fetchCount]
+	if len(scored) == 0 {
+		return cfg.Model, []VibeHit{}, nil
 	}
 
 	ids := make([]uuid.UUID, len(scored))
-	scoreMap := make(map[uuid.UUID]float32, len(scored))
 	for i, s := range scored {
-		ids[i] = s.ID
-		scoreMap[s.ID] = s.Score
+		ids[i] = s.MediaItemID
 	}
 
-	if e.queries == nil {
-		return cfg.Model, []VibeHit{}, nil
-	}
 	rows, err := e.queries.GetMediaItemsByIDs(ctx, gendb.GetMediaItemsByIDsParams{
 		Ids:           ids,
 		MaxRatingRank: maxRatingRank,
@@ -520,14 +440,22 @@ func (e *Engine) VibeSearch(ctx context.Context, query, kind string, maxRatingRa
 
 	hits := make([]VibeHit, 0, limit)
 	for _, s := range scored {
-		item, ok := itemMap[s.ID]
+		item, ok := itemMap[s.MediaItemID]
 		if !ok {
 			continue
 		}
+		matchScore := s.SemanticSim
+		if matchScore <= 0 {
+			// Lexical-only RRF hit: map top rank (1/61) smoothly into ~75% scale.
+			matchScore = s.RrfScore * 61.0 * 0.75
+		} else if s.RrfScore > 1.0/61.0 {
+			// Boosted by both semantic and lexical arms.
+			matchScore = math.Min(1.0, matchScore+0.05)
+		}
 		hits = append(hits, VibeHit{
 			Item:         item,
-			Score:        float64(s.Score),
-			MatchPercent: clampMatchPercent(scoreMap[s.ID]),
+			Score:        s.RrfScore,
+			MatchPercent: clampMatchPercent(matchScore),
 		})
 		if len(hits) >= limit {
 			break
@@ -537,80 +465,208 @@ func (e *Engine) VibeSearch(ctx context.Context, query, kind string, maxRatingRa
 }
 
 func (e *Engine) SimilarIDs(ctx context.Context, targetID uuid.UUID, limit int) []ScoredID {
-	if limit <= 0 {
+	if e.queries == nil || limit <= 0 {
 		return nil
 	}
-	if !e.loaded && e.queries != nil {
-		_ = e.LoadIndex(ctx)
-	}
-	e.mu.RLock()
-	targetVec, ok := e.vectors[targetID]
-	if !ok || len(targetVec) == 0 {
-		e.mu.RUnlock()
+	cfg := e.resolveConfig(ctx)
+	rows, err := e.queries.SearchSimilarMediaEmbeddings(ctx, gendb.SearchSimilarMediaEmbeddingsParams{
+		TargetID:   targetID,
+		Model:      cfg.Model,
+		LimitCount: int32(limit),
+	})
+	if err != nil || len(rows) == 0 {
 		return nil
 	}
-	scored := make([]ScoredID, 0, len(e.vectors))
-	for id, vec := range e.vectors {
-		if id == targetID || len(vec) != len(targetVec) {
-			continue
+	scored := make([]ScoredID, len(rows))
+	for i, r := range rows {
+		scored[i] = ScoredID{
+			ID:    r.MediaItemID,
+			Score: float32(r.Similarity),
 		}
-		scored = append(scored, ScoredID{ID: id, Score: Dot(targetVec, vec)})
-	}
-	e.mu.RUnlock()
-
-	sort.Slice(scored, func(i, j int) bool { return scored[i].Score > scored[j].Score })
-	if len(scored) > limit {
-		scored = scored[:limit]
 	}
 	return scored
 }
 
+// RecommendBySeeds recommends items from uniform-weight seed IDs.
 func (e *Engine) RecommendBySeeds(ctx context.Context, seedIDs []uuid.UUID, excludeIDs map[uuid.UUID]bool, limit int) []ScoredID {
-	if len(seedIDs) == 0 || limit <= 0 {
+	signals := make([]SeedSignal, len(seedIDs))
+	for i, id := range seedIDs {
+		signals[i] = SeedSignal{ID: id, Weight: 1.0}
+	}
+	return e.RecommendByProfile(ctx, signals, nil, excludeIDs, limit)
+}
+
+// RecommendByProfile runs multi-medoid clustering on weighted positive taste signals,
+// retrieves candidates per cluster via VectorChord/pgvector halfvec cosine search,
+// applies per-item negative cosine steering against disliked/abandoned seeds,
+// and diversifies results with greedy MMR (lambda = 0.6).
+func (e *Engine) RecommendByProfile(ctx context.Context, posSeeds []SeedSignal, negIDs []uuid.UUID, excludeIDs map[uuid.UUID]bool, limit int) []ScoredID {
+	if e.queries == nil || len(posSeeds) == 0 || limit <= 0 {
 		return nil
 	}
-	if !e.loaded && e.queries != nil {
-		_ = e.LoadIndex(ctx)
-	}
-	e.mu.RLock()
-	var seedVecs [][]float32
-	for _, sid := range seedIDs {
-		if v, ok := e.vectors[sid]; ok && len(v) > 0 {
-			seedVecs = append(seedVecs, v)
+	cfg := e.resolveConfig(ctx)
+
+	posWeightByID := make(map[uuid.UUID]float32, len(posSeeds))
+	negSet := make(map[uuid.UUID]bool, len(negIDs))
+	lookupIDs := make([]uuid.UUID, 0, len(posSeeds)+len(negIDs))
+	seenLookup := make(map[uuid.UUID]bool, len(posSeeds)+len(negIDs))
+	for _, s := range posSeeds {
+		w := s.Weight
+		if w <= 0 {
+			w = 1.0
+		}
+		if prev, ok := posWeightByID[s.ID]; !ok || w > prev {
+			posWeightByID[s.ID] = w
+		}
+		if !seenLookup[s.ID] {
+			seenLookup[s.ID] = true
+			lookupIDs = append(lookupIDs, s.ID)
 		}
 	}
-	if len(seedVecs) == 0 {
-		e.mu.RUnlock()
-		return nil
+	for _, id := range negIDs {
+		negSet[id] = true
+		if !seenLookup[id] {
+			seenLookup[id] = true
+			lookupIDs = append(lookupIDs, id)
+		}
 	}
-	centroids := KMeansClusters(seedVecs, 3)
-	if len(centroids) == 0 {
-		e.mu.RUnlock()
+
+	seedRows, err := e.queries.GetMediaEmbeddingsByIDs(ctx, gendb.GetMediaEmbeddingsByIDsParams{
+		Model: cfg.Model,
+		Ids:   lookupIDs,
+	})
+	if err != nil || len(seedRows) == 0 {
 		return nil
 	}
 
-	scored := make([]ScoredID, 0, len(e.vectors))
-	for id, vec := range e.vectors {
-		if excludeIDs[id] || len(vec) != len(centroids[0]) {
+	var posIDs []uuid.UUID
+	var posVecs [][]float32
+	var posWeights []float32
+	var negVecs [][]float32
+	for _, r := range seedRows {
+		s := r.Embedding.Slice()
+		if len(s) == 0 {
 			continue
 		}
-		bestSim := Dot(vec, centroids[0])
-		bestC := 0
-		for c := 1; c < len(centroids); c++ {
-			if sim := Dot(vec, centroids[c]); sim > bestSim {
-				bestSim = sim
-				bestC = c
+		if negSet[r.MediaItemID] {
+			negVecs = append(negVecs, Normalize(s))
+			continue
+		}
+		if w, ok := posWeightByID[r.MediaItemID]; ok {
+			posIDs = append(posIDs, r.MediaItemID)
+			posVecs = append(posVecs, s)
+			posWeights = append(posWeights, w)
+		}
+	}
+	if len(posVecs) == 0 {
+		return nil
+	}
+
+	maxK := 4
+	if len(posVecs) < maxK {
+		maxK = len(posVecs)
+	}
+	clusters := KMeansMedoids(posIDs, posVecs, posWeights, maxK)
+	if len(clusters) == 0 {
+		return nil
+	}
+
+	perClusterLimit := limit*2 + len(excludeIDs) + len(negSet)
+	if perClusterLimit < 24 {
+		perClusterLimit = 24
+	}
+
+	bestByID := make(map[uuid.UUID]ScoredID, perClusterLimit)
+	for cIdx, cl := range clusters {
+		rows, qErr := e.queries.SearchEmbeddingsByVector(ctx, gendb.SearchEmbeddingsByVectorParams{
+			QueryVector: pgvector.NewHalfVector(cl.Centroid),
+			Model:       cfg.Model,
+			Dimensions:  int32(len(cl.Centroid)),
+			LimitCount:  int32(perClusterLimit),
+		})
+		if qErr != nil {
+			continue
+		}
+		medoid := cl.MedoidID
+		for _, r := range rows {
+			if excludeIDs[r.MediaItemID] || negSet[r.MediaItemID] {
+				continue
+			}
+			score := float32(r.Similarity)
+			if prev, exists := bestByID[r.MediaItemID]; !exists || score > prev.Score {
+				var medoidPtr *uuid.UUID
+				if medoid != uuid.Nil {
+					m := medoid
+					medoidPtr = &m
+				}
+				bestByID[r.MediaItemID] = ScoredID{
+					ID:         r.MediaItemID,
+					Score:      score,
+					ClusterIdx: cIdx,
+					MedoidID:   medoidPtr,
+				}
 			}
 		}
-		scored = append(scored, ScoredID{ID: id, Score: bestSim, ClusterIdx: bestC})
 	}
-	e.mu.RUnlock()
+	if len(bestByID) == 0 {
+		return nil
+	}
 
-	sort.Slice(scored, func(i, j int) bool { return scored[i].Score > scored[j].Score })
-	if len(scored) > limit {
-		scored = scored[:limit]
+	// Fetch candidate vectors for per-item negative cosine steering and MMR diversity reranking.
+	candIDs := make([]uuid.UUID, 0, len(bestByID))
+	for id := range bestByID {
+		candIDs = append(candIDs, id)
 	}
-	return scored
+	candVecMap := make(map[uuid.UUID][]float32, len(candIDs))
+	if candRows, cErr := e.queries.GetMediaEmbeddingsByIDs(ctx, gendb.GetMediaEmbeddingsByIDsParams{
+		Model: cfg.Model,
+		Ids:   candIDs,
+	}); cErr == nil {
+		for _, r := range candRows {
+			if s := r.Embedding.Slice(); len(s) > 0 {
+				candVecMap[r.MediaItemID] = Normalize(s)
+			}
+		}
+	}
+
+	scoredVecs := make([]ScoredVector, 0, len(bestByID))
+	for id, s := range bestByID {
+		vec := candVecMap[id]
+		adjScore := s.Score
+		if len(negVecs) > 0 && len(vec) > 0 {
+			var maxNegSim float32
+			for _, nv := range negVecs {
+				if len(nv) == len(vec) {
+					if sim := Dot(vec, nv); sim > maxNegSim {
+						maxNegSim = sim
+					}
+				}
+			}
+			if maxNegSim > 0.55 {
+				adjScore -= 0.55 * (maxNegSim - 0.55)
+			}
+		}
+		scoredVecs = append(scoredVecs, ScoredVector{
+			ID:         s.ID,
+			Score:      adjScore,
+			ClusterIdx: s.ClusterIdx,
+			MedoidID:   s.MedoidID,
+			Vector:     vec,
+		})
+	}
+	sort.Slice(scoredVecs, func(i, j int) bool { return scoredVecs[i].Score > scoredVecs[j].Score })
+
+	reranked := MMRRerank(scoredVecs, 0.6, limit)
+	out := make([]ScoredID, len(reranked))
+	for i, r := range reranked {
+		out[i] = ScoredID{
+			ID:         r.ID,
+			Score:      r.Score,
+			ClusterIdx: r.ClusterIdx,
+			MedoidID:   r.MedoidID,
+		}
+	}
+	return out
 }
 
 // IndexMediaItemAsync incrementally computes and stores an embedding for a single item
@@ -623,53 +679,62 @@ func (e *Engine) IndexMediaItemAsync(item gendb.MediaItem) {
 	if !cfg.Enabled || !cfg.Configured {
 		return
 	}
-	doc := BuildMediaDocument(MediaDoc{
-		Kind:          item.Kind,
-		Title:         item.Title,
-		OriginalTitle: item.OriginalTitle.String,
-		Overview:      item.Overview.String,
-		Tagline:       item.Tagline.String,
-		ReleaseYear:   item.ReleaseYear.Int32,
-		Rating:        item.Rating.Float64,
-		Genres:        item.Genres,
-		Studios:       item.Studios,
-	})
-	hash := DocumentHash(cfg.Model + ":" + doc)
-	e.mu.RLock()
-	unchanged := e.indexModel == cfg.Model && e.hashes[item.ID] == hash
-	e.mu.RUnlock()
-	if unchanged {
-		return
-	}
 
-	input := FormatDocumentForModel(cfg.Model, item.Title, doc)
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
+
+		var directors, cast []string
+		if credits, cErr := e.queries.ListCreditsByMediaItem(ctx, item.ID); cErr == nil {
+			for _, cr := range credits {
+				switch cr.Role {
+				case "director":
+					if len(directors) < 3 {
+						directors = append(directors, cr.Name)
+					}
+				case "actor":
+					if len(cast) < 6 {
+						cast = append(cast, cr.Name)
+					}
+				}
+			}
+		}
+
+		doc := BuildMediaDocument(MediaDoc{
+			Kind:          item.Kind,
+			Title:         item.Title,
+			OriginalTitle: item.OriginalTitle.String,
+			Overview:      item.Overview.String,
+			Tagline:       item.Tagline.String,
+			ReleaseYear:   item.ReleaseYear.Int32,
+			Rating:        item.Rating.Float64,
+			Genres:        item.Genres,
+			Studios:       item.Studios,
+			Directors:     directors,
+			Cast:          cast,
+		})
+		hash := DocumentHash(cfg.Model + ":" + doc)
+		input := FormatDocumentForModel(cfg.Model, item.Title, doc)
+
+		if existing, err := e.queries.GetMediaEmbeddingHash(ctx, gendb.GetMediaEmbeddingHashParams{
+			MediaItemID: item.ID,
+			Model:       cfg.Model,
+		}); err == nil && existing == hash {
+			return
+		}
+
 		vecs, err := e.client.Embed(ctx, cfg.EndpointURL, cfg.Model, cfg.APIKey, []string{input})
 		if err != nil || len(vecs) == 0 {
 			return
 		}
-		vec := vecs[0]
-		dim := int32(len(vec))
-		encoded := EncodeVector(vec)
-		if err := e.queries.UpsertMediaEmbedding(ctx, gendb.UpsertMediaEmbeddingParams{
+		norm := Normalize(vecs[0])
+		_ = e.queries.UpsertMediaEmbedding(ctx, gendb.UpsertMediaEmbeddingParams{
 			MediaItemID: item.ID,
 			Model:       cfg.Model,
-			Dimensions:  dim,
+			Dimensions:  int32(len(norm)),
 			TextHash:    hash,
-			VectorBytes: encoded,
-		}); err != nil {
-			return
-		}
-		e.mu.Lock()
-		if e.indexModel == "" || e.indexModel == cfg.Model {
-			e.vectors[item.ID] = vec
-			e.hashes[item.ID] = hash
-			e.indexModel = cfg.Model
-			e.indexDim = dim
-		}
-		e.mu.Unlock()
+			Embedding:   pgvector.NewHalfVector(norm),
+		})
 	}()
 }
 

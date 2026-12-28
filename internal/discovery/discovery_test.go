@@ -301,3 +301,45 @@ func TestEngineExploreCalendarAndCache(t *testing.T) {
 	// Ensure CuratedList type compiles cleanly when passed through
 	var _ gendb.CuratedList
 }
+
+func TestRerankCalibratedShelfAndFranchiseCap(t *testing.T) {
+	if p := bayesianRatingPrior(10.0); p >= 10.0 || p <= 8.5 {
+		t.Fatalf("expected bayesian prior to shrink 10.0 toward 6.8, got %f", p)
+	}
+	if franchiseKey("Dune: Part Two") != "dune" || franchiseKey("Dune 2") != "dune" {
+		t.Fatalf("unexpected franchise keys: %q %q", franchiseKey("Dune: Part Two"), franchiseKey("Dune 2"))
+	}
+
+	pool := []rankedItem{
+		{item: Item{Title: "Dune: Part One", Genres: []string{"Sci-Fi"}}, score: 0.032},
+		{item: Item{Title: "Dune: Part Two", Genres: []string{"Sci-Fi"}}, score: 0.031},
+		{item: Item{Title: "Arrival", Genres: []string{"Sci-Fi"}}, score: 0.029},
+		{item: Item{Title: "Ex Machina", Genres: []string{"Sci-Fi"}}, score: 0.028},
+		{item: Item{Title: "Spirited Away", Genres: []string{"Animation"}}, score: 0.026},
+	}
+	genreWeights := map[string]float64{"Sci-Fi": 7.0, "Animation": 3.0}
+
+	got := rerankCalibratedShelf(pool, genreWeights, 3)
+	if len(got) != 3 {
+		t.Fatalf("expected 3 items, got %d", len(got))
+	}
+	if got[0].Title != "Dune: Part One" {
+		t.Fatalf("expected slot 1 pinned to top item, got %q", got[0].Title)
+	}
+	hasDune2 := false
+	hasAnime := false
+	for _, it := range got {
+		if it.Title == "Dune: Part Two" {
+			hasDune2 = true
+		}
+		if it.Title == "Spirited Away" {
+			hasAnime = true
+		}
+	}
+	if hasDune2 {
+		t.Fatalf("expected franchise cap to exclude Dune: Part Two, got %+v", got)
+	}
+	if !hasAnime {
+		t.Fatalf("expected genre calibration to include Spirited Away in top 3, got %+v", got)
+	}
+}

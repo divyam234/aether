@@ -818,6 +818,78 @@ func decodeDeleteLibraryParams(args [1]string, argsEscaped bool, r *http.Request
 	return params, nil
 }
 
+// DeleteMediaFeedbackParams is parameters of deleteMediaFeedback operation.
+type DeleteMediaFeedbackParams struct {
+	MediaId UUID
+}
+
+func unpackDeleteMediaFeedbackParams(packed middleware.Parameters) (params DeleteMediaFeedbackParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "mediaId",
+			In:   "path",
+		}
+		params.MediaId = packed[key].(UUID)
+	}
+	return params
+}
+
+func decodeDeleteMediaFeedbackParams(args [1]string, argsEscaped bool, r *http.Request) (params DeleteMediaFeedbackParams, _ error) {
+	// Decode path: mediaId.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "mediaId",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				var paramsDotMediaIdVal uuid.UUID
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToUUID(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotMediaIdVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.MediaId = UUID(paramsDotMediaIdVal)
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "mediaId",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // DeleteMediaItemParams is parameters of deleteMediaItem operation.
 type DeleteMediaItemParams struct {
 	MediaId UUID
@@ -1734,6 +1806,78 @@ func unpackGetMediaDetailParams(packed middleware.Parameters) (params GetMediaDe
 }
 
 func decodeGetMediaDetailParams(args [1]string, argsEscaped bool, r *http.Request) (params GetMediaDetailParams, _ error) {
+	// Decode path: mediaId.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "mediaId",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				var paramsDotMediaIdVal uuid.UUID
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToUUID(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotMediaIdVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.MediaId = UUID(paramsDotMediaIdVal)
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "mediaId",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// GetMediaFeedbackParams is parameters of getMediaFeedback operation.
+type GetMediaFeedbackParams struct {
+	MediaId UUID
+}
+
+func unpackGetMediaFeedbackParams(packed middleware.Parameters) (params GetMediaFeedbackParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "mediaId",
+			In:   "path",
+		}
+		params.MediaId = packed[key].(UUID)
+	}
+	return params
+}
+
+func decodeGetMediaFeedbackParams(args [1]string, argsEscaped bool, r *http.Request) (params GetMediaFeedbackParams, _ error) {
 	// Decode path: mediaId.
 	if err := func() error {
 		param := args[0]
@@ -4097,6 +4241,78 @@ func decodeSelectProfileParams(args [1]string, argsEscaped bool, r *http.Request
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "profileId",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// SetMediaFeedbackParams is parameters of setMediaFeedback operation.
+type SetMediaFeedbackParams struct {
+	MediaId UUID
+}
+
+func unpackSetMediaFeedbackParams(packed middleware.Parameters) (params SetMediaFeedbackParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "mediaId",
+			In:   "path",
+		}
+		params.MediaId = packed[key].(UUID)
+	}
+	return params
+}
+
+func decodeSetMediaFeedbackParams(args [1]string, argsEscaped bool, r *http.Request) (params SetMediaFeedbackParams, _ error) {
+	// Decode path: mediaId.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "mediaId",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				var paramsDotMediaIdVal uuid.UUID
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToUUID(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotMediaIdVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.MediaId = UUID(paramsDotMediaIdVal)
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "mediaId",
 			In:   "path",
 			Err:  err,
 		}

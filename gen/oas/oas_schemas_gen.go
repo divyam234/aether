@@ -2312,6 +2312,23 @@ type DeleteLibraryUnauthorized ErrorEnvelope
 
 func (*DeleteLibraryUnauthorized) deleteLibraryRes() {}
 
+type DeleteMediaFeedbackInternalServerError ErrorEnvelope
+
+func (*DeleteMediaFeedbackInternalServerError) deleteMediaFeedbackRes() {}
+
+// DeleteMediaFeedbackNoContent is response for DeleteMediaFeedback operation.
+type DeleteMediaFeedbackNoContent struct{}
+
+func (*DeleteMediaFeedbackNoContent) deleteMediaFeedbackRes() {}
+
+type DeleteMediaFeedbackNotFound ErrorEnvelope
+
+func (*DeleteMediaFeedbackNotFound) deleteMediaFeedbackRes() {}
+
+type DeleteMediaFeedbackUnauthorized ErrorEnvelope
+
+func (*DeleteMediaFeedbackUnauthorized) deleteMediaFeedbackRes() {}
+
 type DeleteMediaItemForbidden ErrorEnvelope
 
 func (*DeleteMediaItemForbidden) deleteMediaItemRes() {}
@@ -3574,6 +3591,18 @@ type GetMediaDetailUnauthorized ErrorEnvelope
 
 func (*GetMediaDetailUnauthorized) getMediaDetailRes() {}
 
+type GetMediaFeedbackInternalServerError ErrorEnvelope
+
+func (*GetMediaFeedbackInternalServerError) getMediaFeedbackRes() {}
+
+type GetMediaFeedbackNotFound ErrorEnvelope
+
+func (*GetMediaFeedbackNotFound) getMediaFeedbackRes() {}
+
+type GetMediaFeedbackUnauthorized ErrorEnvelope
+
+func (*GetMediaFeedbackUnauthorized) getMediaFeedbackRes() {}
+
 type GetNextUpInternalServerError ErrorEnvelope
 
 func (*GetNextUpInternalServerError) getNextUpRes() {}
@@ -4563,6 +4592,84 @@ func (s *MediaDetail) SetProgress(val OptPlaybackProgress) {
 }
 
 func (*MediaDetail) getMediaDetailRes() {}
+
+// Ref: #/components/schemas/MediaFeedbackKind
+type MediaFeedbackKind string
+
+const (
+	MediaFeedbackKindLiked     MediaFeedbackKind = "liked"
+	MediaFeedbackKindDisliked  MediaFeedbackKind = "disliked"
+	MediaFeedbackKindDismissed MediaFeedbackKind = "dismissed"
+)
+
+// AllValues returns all MediaFeedbackKind values.
+func (MediaFeedbackKind) AllValues() []MediaFeedbackKind {
+	return []MediaFeedbackKind{
+		MediaFeedbackKindLiked,
+		MediaFeedbackKindDisliked,
+		MediaFeedbackKindDismissed,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s MediaFeedbackKind) MarshalText() ([]byte, error) {
+	switch s {
+	case MediaFeedbackKindLiked:
+		return []byte(s), nil
+	case MediaFeedbackKindDisliked:
+		return []byte(s), nil
+	case MediaFeedbackKindDismissed:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *MediaFeedbackKind) UnmarshalText(data []byte) error {
+	switch MediaFeedbackKind(data) {
+	case MediaFeedbackKindLiked:
+		*s = MediaFeedbackKindLiked
+		return nil
+	case MediaFeedbackKindDisliked:
+		*s = MediaFeedbackKindDisliked
+		return nil
+	case MediaFeedbackKindDismissed:
+		*s = MediaFeedbackKindDismissed
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/MediaFeedbackResponse
+type MediaFeedbackResponse struct {
+	MediaItemId UUID                 `json:"mediaItemId"`
+	Feedback    OptMediaFeedbackKind `json:"feedback"`
+}
+
+// GetMediaItemId returns the value of MediaItemId.
+func (s *MediaFeedbackResponse) GetMediaItemId() UUID {
+	return s.MediaItemId
+}
+
+// GetFeedback returns the value of Feedback.
+func (s *MediaFeedbackResponse) GetFeedback() OptMediaFeedbackKind {
+	return s.Feedback
+}
+
+// SetMediaItemId sets the value of MediaItemId.
+func (s *MediaFeedbackResponse) SetMediaItemId(val UUID) {
+	s.MediaItemId = val
+}
+
+// SetFeedback sets the value of Feedback.
+func (s *MediaFeedbackResponse) SetFeedback(val OptMediaFeedbackKind) {
+	s.Feedback = val
+}
+
+func (*MediaFeedbackResponse) getMediaFeedbackRes() {}
+func (*MediaFeedbackResponse) setMediaFeedbackRes() {}
 
 // Ref: #/components/schemas/MediaFile
 type MediaFile struct {
@@ -5725,6 +5832,52 @@ func (o OptInt64) Get() (v int64, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptInt64) Or(d int64) int64 {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptMediaFeedbackKind returns new OptMediaFeedbackKind with value set to v.
+func NewOptMediaFeedbackKind(v MediaFeedbackKind) OptMediaFeedbackKind {
+	return OptMediaFeedbackKind{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptMediaFeedbackKind is optional MediaFeedbackKind.
+type OptMediaFeedbackKind struct {
+	Value MediaFeedbackKind
+	Set   bool
+}
+
+// IsSet returns true if OptMediaFeedbackKind was set.
+func (o OptMediaFeedbackKind) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptMediaFeedbackKind) Reset() {
+	var v MediaFeedbackKind
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptMediaFeedbackKind) SetTo(v MediaFeedbackKind) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptMediaFeedbackKind) Get() (v MediaFeedbackKind, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptMediaFeedbackKind) Or(d MediaFeedbackKind) MediaFeedbackKind {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -7559,6 +7712,37 @@ func (s *ServerTelemetry) SetTimestamp(val time.Time) {
 }
 
 func (*ServerTelemetry) getServerTelemetryRes() {}
+
+type SetMediaFeedbackBadRequest ErrorEnvelope
+
+func (*SetMediaFeedbackBadRequest) setMediaFeedbackRes() {}
+
+type SetMediaFeedbackInternalServerError ErrorEnvelope
+
+func (*SetMediaFeedbackInternalServerError) setMediaFeedbackRes() {}
+
+type SetMediaFeedbackNotFound ErrorEnvelope
+
+func (*SetMediaFeedbackNotFound) setMediaFeedbackRes() {}
+
+// Ref: #/components/schemas/SetMediaFeedbackRequest
+type SetMediaFeedbackRequest struct {
+	Feedback MediaFeedbackKind `json:"feedback"`
+}
+
+// GetFeedback returns the value of Feedback.
+func (s *SetMediaFeedbackRequest) GetFeedback() MediaFeedbackKind {
+	return s.Feedback
+}
+
+// SetFeedback sets the value of Feedback.
+func (s *SetMediaFeedbackRequest) SetFeedback(val MediaFeedbackKind) {
+	s.Feedback = val
+}
+
+type SetMediaFeedbackUnauthorized ErrorEnvelope
+
+func (*SetMediaFeedbackUnauthorized) setMediaFeedbackRes() {}
 
 // Ref: #/components/schemas/SmartCollectionRules
 type SmartCollectionRules struct {

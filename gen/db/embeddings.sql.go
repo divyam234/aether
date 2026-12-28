@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
+	pgvector_go "github.com/pgvector/pgvector-go"
 )
 
 const countAllMediaItems = `-- name: CountAllMediaItems :one
@@ -43,6 +44,21 @@ func (q *Queries) DeleteAllMediaEmbeddings(ctx context.Context) error {
 	return err
 }
 
+const deleteProfileMediaFeedback = `-- name: DeleteProfileMediaFeedback :exec
+DELETE FROM profile_media_feedback
+WHERE profile_id = $1 AND media_item_id = $2
+`
+
+type DeleteProfileMediaFeedbackParams struct {
+	ProfileID   uuid.UUID `json:"profile_id"`
+	MediaItemID uuid.UUID `json:"media_item_id"`
+}
+
+func (q *Queries) DeleteProfileMediaFeedback(ctx context.Context, arg DeleteProfileMediaFeedbackParams) error {
+	_, err := q.db.Exec(ctx, deleteProfileMediaFeedback, arg.ProfileID, arg.MediaItemID)
+	return err
+}
+
 const getEmbeddingConfig = `-- name: GetEmbeddingConfig :one
 SELECT id, enabled, endpoint_url, model, api_key_encrypted, key_preview, dimensions, updated_at FROM embedding_config WHERE id = 1
 `
@@ -61,6 +77,62 @@ func (q *Queries) GetEmbeddingConfig(ctx context.Context) (EmbeddingConfig, erro
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const getMediaEmbeddingHash = `-- name: GetMediaEmbeddingHash :one
+SELECT text_hash
+FROM media_embeddings
+WHERE media_item_id = $1 AND model = $2
+`
+
+type GetMediaEmbeddingHashParams struct {
+	MediaItemID uuid.UUID `json:"media_item_id"`
+	Model       string    `json:"model"`
+}
+
+func (q *Queries) GetMediaEmbeddingHash(ctx context.Context, arg GetMediaEmbeddingHashParams) (string, error) {
+	row := q.db.QueryRow(ctx, getMediaEmbeddingHash, arg.MediaItemID, arg.Model)
+	var text_hash string
+	err := row.Scan(&text_hash)
+	return text_hash, err
+}
+
+const getMediaEmbeddingsByIDs = `-- name: GetMediaEmbeddingsByIDs :many
+SELECT media_item_id, dimensions, embedding
+FROM media_embeddings
+WHERE model = $1
+  AND media_item_id = ANY($2::uuid[])
+`
+
+type GetMediaEmbeddingsByIDsParams struct {
+	Model string      `json:"model"`
+	Ids   []uuid.UUID `json:"ids"`
+}
+
+type GetMediaEmbeddingsByIDsRow struct {
+	MediaItemID uuid.UUID              `json:"media_item_id"`
+	Dimensions  int32                  `json:"dimensions"`
+	Embedding   pgvector_go.HalfVector `json:"embedding"`
+}
+
+func (q *Queries) GetMediaEmbeddingsByIDs(ctx context.Context, arg GetMediaEmbeddingsByIDsParams) ([]GetMediaEmbeddingsByIDsRow, error) {
+	rows, err := q.db.Query(ctx, getMediaEmbeddingsByIDs, arg.Model, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GetMediaEmbeddingsByIDsRow{}
+	for rows.Next() {
+		var i GetMediaEmbeddingsByIDsRow
+		if err := rows.Scan(&i.MediaItemID, &i.Dimensions, &i.Embedding); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const getMediaItemsByIDs = `-- name: GetMediaItemsByIDs :many
@@ -116,10 +188,120 @@ func (q *Queries) GetMediaItemsByIDs(ctx context.Context, arg GetMediaItemsByIDs
 	return items, nil
 }
 
+const getProfileMediaFeedback = `-- name: GetProfileMediaFeedback :one
+SELECT feedback
+FROM profile_media_feedback
+WHERE profile_id = $1 AND media_item_id = $2
+`
+
+type GetProfileMediaFeedbackParams struct {
+	ProfileID   uuid.UUID `json:"profile_id"`
+	MediaItemID uuid.UUID `json:"media_item_id"`
+}
+
+func (q *Queries) GetProfileMediaFeedback(ctx context.Context, arg GetProfileMediaFeedbackParams) (string, error) {
+	row := q.db.QueryRow(ctx, getProfileMediaFeedback, arg.ProfileID, arg.MediaItemID)
+	var feedback string
+	err := row.Scan(&feedback)
+	return feedback, err
+}
+
+const hybridVibeSearch = `-- name: HybridVibeSearch :many
+WITH semantic AS MATERIALIZED (
+    SELECT e.media_item_id AS id,
+           (1.0 - (e.embedding <=> $1::halfvec))::float8 AS sim,
+           ROW_NUMBER() OVER (ORDER BY e.embedding <=> $1::halfvec ASC) AS r
+    FROM media_embeddings e
+    WHERE e.model = $2
+      AND e.dimensions = $3
+    ORDER BY e.embedding <=> $1::halfvec ASC
+    LIMIT 60
+),
+lexical AS MATERIALIZED (
+    SELECT m.id,
+           ROW_NUMBER() OVER (ORDER BY ts_rank_cd(m.search_vector, websearch_to_tsquery('english', $4)) DESC) AS r
+    FROM media_items m
+    WHERE m.search_vector @@ websearch_to_tsquery('english', $4)
+      AND m.content_rating_rank <= $5::smallint
+      AND ($6::text = '' OR m.kind = $6::text)
+    LIMIT 60
+)
+SELECT m.id AS media_item_id,
+       (COALESCE(1.0 / (60.0 + s.r), 0.0) + COALESCE(1.0 / (60.0 + l.r), 0.0))::float8 AS rrf_score,
+       COALESCE(s.sim, 0.0)::float8 AS semantic_sim
+FROM semantic s
+FULL OUTER JOIN lexical l ON s.id = l.id
+JOIN media_items m ON m.id = COALESCE(s.id, l.id)
+WHERE m.content_rating_rank <= $5::smallint
+  AND ($6::text = '' OR m.kind = $6::text)
+ORDER BY rrf_score DESC, semantic_sim DESC
+LIMIT $7
+`
+
+type HybridVibeSearchParams struct {
+	QueryVector   pgvector_go.HalfVector `json:"query_vector"`
+	Model         string                 `json:"model"`
+	Dimensions    int32                  `json:"dimensions"`
+	QueryText     string                 `json:"query_text"`
+	MaxRatingRank int16                  `json:"max_rating_rank"`
+	Kind          string                 `json:"kind"`
+	LimitCount    int32                  `json:"limit_count"`
+}
+
+type HybridVibeSearchRow struct {
+	MediaItemID uuid.UUID `json:"media_item_id"`
+	RrfScore    float64   `json:"rrf_score"`
+	SemanticSim float64   `json:"semantic_sim"`
+}
+
+func (q *Queries) HybridVibeSearch(ctx context.Context, arg HybridVibeSearchParams) ([]HybridVibeSearchRow, error) {
+	rows, err := q.db.Query(ctx, hybridVibeSearch,
+		arg.QueryVector,
+		arg.Model,
+		arg.Dimensions,
+		arg.QueryText,
+		arg.MaxRatingRank,
+		arg.Kind,
+		arg.LimitCount,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []HybridVibeSearchRow{}
+	for rows.Next() {
+		var i HybridVibeSearchRow
+		if err := rows.Scan(&i.MediaItemID, &i.RrfScore, &i.SemanticSim); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listAllMediaItemsForEmbedding = `-- name: ListAllMediaItemsForEmbedding :many
-SELECT id, kind, title, original_title, overview, tagline, release_year, rating, genres, studios, content_rating_rank
-FROM media_items
-ORDER BY updated_at DESC
+SELECT m.id, m.kind, m.title, m.original_title, m.overview, m.tagline, m.release_year, m.rating, m.genres, m.studios, m.content_rating_rank,
+       COALESCE(ARRAY(
+           SELECT p.name
+           FROM media_credits mc
+           JOIN people p ON p.id = mc.person_id
+           WHERE mc.media_item_id = m.id AND mc.role = 'director'
+           ORDER BY mc.credit_order ASC
+           LIMIT 3
+       ), '{}'::text[])::text[] AS directors,
+       COALESCE(ARRAY(
+           SELECT p.name
+           FROM media_credits mc
+           JOIN people p ON p.id = mc.person_id
+           WHERE mc.media_item_id = m.id AND mc.role = 'actor'
+           ORDER BY mc.credit_order ASC
+           LIMIT 6
+       ), '{}'::text[])::text[] AS cast_names
+FROM media_items m
+ORDER BY m.updated_at DESC
 `
 
 type ListAllMediaItemsForEmbeddingRow struct {
@@ -134,6 +316,8 @@ type ListAllMediaItemsForEmbeddingRow struct {
 	Genres            []string      `json:"genres"`
 	Studios           []string      `json:"studios"`
 	ContentRatingRank int16         `json:"content_rating_rank"`
+	Directors         []string      `json:"directors"`
+	CastNames         []string      `json:"cast_names"`
 }
 
 func (q *Queries) ListAllMediaItemsForEmbedding(ctx context.Context) ([]ListAllMediaItemsForEmbeddingRow, error) {
@@ -157,6 +341,8 @@ func (q *Queries) ListAllMediaItemsForEmbedding(ctx context.Context) ([]ListAllM
 			&i.Genres,
 			&i.Studios,
 			&i.ContentRatingRank,
+			&i.Directors,
+			&i.CastNames,
 		); err != nil {
 			return nil, err
 		}
@@ -168,36 +354,119 @@ func (q *Queries) ListAllMediaItemsForEmbedding(ctx context.Context) ([]ListAllM
 	return items, nil
 }
 
-const listMediaEmbeddingsByModel = `-- name: ListMediaEmbeddingsByModel :many
-SELECT media_item_id, model, dimensions, text_hash, vector_bytes
+const listMediaEmbeddingHashesByModel = `-- name: ListMediaEmbeddingHashesByModel :many
+SELECT media_item_id, text_hash
 FROM media_embeddings
 WHERE model = $1
 `
 
-type ListMediaEmbeddingsByModelRow struct {
+type ListMediaEmbeddingHashesByModelRow struct {
 	MediaItemID uuid.UUID `json:"media_item_id"`
-	Model       string    `json:"model"`
-	Dimensions  int32     `json:"dimensions"`
 	TextHash    string    `json:"text_hash"`
-	VectorBytes []byte    `json:"vector_bytes"`
 }
 
-func (q *Queries) ListMediaEmbeddingsByModel(ctx context.Context, model string) ([]ListMediaEmbeddingsByModelRow, error) {
-	rows, err := q.db.Query(ctx, listMediaEmbeddingsByModel, model)
+func (q *Queries) ListMediaEmbeddingHashesByModel(ctx context.Context, model string) ([]ListMediaEmbeddingHashesByModelRow, error) {
+	rows, err := q.db.Query(ctx, listMediaEmbeddingHashesByModel, model)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ListMediaEmbeddingsByModelRow{}
+	items := []ListMediaEmbeddingHashesByModelRow{}
 	for rows.Next() {
-		var i ListMediaEmbeddingsByModelRow
-		if err := rows.Scan(
-			&i.MediaItemID,
-			&i.Model,
-			&i.Dimensions,
-			&i.TextHash,
-			&i.VectorBytes,
-		); err != nil {
+		var i ListMediaEmbeddingHashesByModelRow
+		if err := rows.Scan(&i.MediaItemID, &i.TextHash); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const searchEmbeddingsByVector = `-- name: SearchEmbeddingsByVector :many
+SELECT media_item_id,
+       (1.0 - (embedding <=> $1::halfvec))::float8 AS similarity
+FROM media_embeddings
+WHERE model = $2
+  AND dimensions = $3
+ORDER BY embedding <=> $1::halfvec ASC
+LIMIT $4
+`
+
+type SearchEmbeddingsByVectorParams struct {
+	QueryVector pgvector_go.HalfVector `json:"query_vector"`
+	Model       string                 `json:"model"`
+	Dimensions  int32                  `json:"dimensions"`
+	LimitCount  int32                  `json:"limit_count"`
+}
+
+type SearchEmbeddingsByVectorRow struct {
+	MediaItemID uuid.UUID `json:"media_item_id"`
+	Similarity  float64   `json:"similarity"`
+}
+
+func (q *Queries) SearchEmbeddingsByVector(ctx context.Context, arg SearchEmbeddingsByVectorParams) ([]SearchEmbeddingsByVectorRow, error) {
+	rows, err := q.db.Query(ctx, searchEmbeddingsByVector,
+		arg.QueryVector,
+		arg.Model,
+		arg.Dimensions,
+		arg.LimitCount,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SearchEmbeddingsByVectorRow{}
+	for rows.Next() {
+		var i SearchEmbeddingsByVectorRow
+		if err := rows.Scan(&i.MediaItemID, &i.Similarity); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const searchSimilarMediaEmbeddings = `-- name: SearchSimilarMediaEmbeddings :many
+SELECT m.media_item_id,
+       (1.0 - (m.embedding <=> target.embedding))::float8 AS similarity
+FROM media_embeddings m
+JOIN media_embeddings target
+  ON target.media_item_id = $1
+WHERE target.model = $2
+  AND m.model = target.model
+  AND m.dimensions = target.dimensions
+  AND m.media_item_id <> target.media_item_id
+ORDER BY m.embedding <=> target.embedding ASC
+LIMIT $3
+`
+
+type SearchSimilarMediaEmbeddingsParams struct {
+	TargetID   uuid.UUID `json:"target_id"`
+	Model      string    `json:"model"`
+	LimitCount int32     `json:"limit_count"`
+}
+
+type SearchSimilarMediaEmbeddingsRow struct {
+	MediaItemID uuid.UUID `json:"media_item_id"`
+	Similarity  float64   `json:"similarity"`
+}
+
+func (q *Queries) SearchSimilarMediaEmbeddings(ctx context.Context, arg SearchSimilarMediaEmbeddingsParams) ([]SearchSimilarMediaEmbeddingsRow, error) {
+	rows, err := q.db.Query(ctx, searchSimilarMediaEmbeddings, arg.TargetID, arg.Model, arg.LimitCount)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SearchSimilarMediaEmbeddingsRow{}
+	for rows.Next() {
+		var i SearchSimilarMediaEmbeddingsRow
+		if err := rows.Scan(&i.MediaItemID, &i.Similarity); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -255,22 +524,22 @@ func (q *Queries) UpsertEmbeddingConfig(ctx context.Context, arg UpsertEmbedding
 }
 
 const upsertMediaEmbedding = `-- name: UpsertMediaEmbedding :exec
-INSERT INTO media_embeddings (media_item_id, model, dimensions, text_hash, vector_bytes, updated_at)
+INSERT INTO media_embeddings (media_item_id, model, dimensions, text_hash, embedding, updated_at)
 VALUES ($1, $2, $3, $4, $5, NOW())
 ON CONFLICT (media_item_id) DO UPDATE
 SET model = EXCLUDED.model,
     dimensions = EXCLUDED.dimensions,
     text_hash = EXCLUDED.text_hash,
-    vector_bytes = EXCLUDED.vector_bytes,
+    embedding = EXCLUDED.embedding,
     updated_at = NOW()
 `
 
 type UpsertMediaEmbeddingParams struct {
-	MediaItemID uuid.UUID `json:"media_item_id"`
-	Model       string    `json:"model"`
-	Dimensions  int32     `json:"dimensions"`
-	TextHash    string    `json:"text_hash"`
-	VectorBytes []byte    `json:"vector_bytes"`
+	MediaItemID uuid.UUID              `json:"media_item_id"`
+	Model       string                 `json:"model"`
+	Dimensions  int32                  `json:"dimensions"`
+	TextHash    string                 `json:"text_hash"`
+	Embedding   pgvector_go.HalfVector `json:"embedding"`
 }
 
 func (q *Queries) UpsertMediaEmbedding(ctx context.Context, arg UpsertMediaEmbeddingParams) error {
@@ -279,7 +548,26 @@ func (q *Queries) UpsertMediaEmbedding(ctx context.Context, arg UpsertMediaEmbed
 		arg.Model,
 		arg.Dimensions,
 		arg.TextHash,
-		arg.VectorBytes,
+		arg.Embedding,
 	)
+	return err
+}
+
+const upsertProfileMediaFeedback = `-- name: UpsertProfileMediaFeedback :exec
+INSERT INTO profile_media_feedback (profile_id, media_item_id, feedback, updated_at)
+VALUES ($1, $2, $3, NOW())
+ON CONFLICT (profile_id, media_item_id) DO UPDATE
+SET feedback = EXCLUDED.feedback,
+    updated_at = NOW()
+`
+
+type UpsertProfileMediaFeedbackParams struct {
+	ProfileID   uuid.UUID `json:"profile_id"`
+	MediaItemID uuid.UUID `json:"media_item_id"`
+	Feedback    string    `json:"feedback"`
+}
+
+func (q *Queries) UpsertProfileMediaFeedback(ctx context.Context, arg UpsertProfileMediaFeedbackParams) error {
+	_, err := q.db.Exec(ctx, upsertProfileMediaFeedback, arg.ProfileID, arg.MediaItemID, arg.Feedback)
 	return err
 }

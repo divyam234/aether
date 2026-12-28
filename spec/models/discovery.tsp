@@ -393,3 +393,18 @@ model VibeSearchResponse {
   `model`: string;
   items: VibeSearchHit[];
 }
+
+enum MediaFeedbackKind {
+  liked: "liked",
+  disliked: "disliked",
+  dismissed: "dismissed",
+}
+
+model SetMediaFeedbackRequest {
+  feedback: MediaFeedbackKind;
+}
+
+model MediaFeedbackResponse {
+  mediaItemId: Uuid;
+  feedback?: MediaFeedbackKind;
+}

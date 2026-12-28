@@ -72,6 +72,10 @@ type Handler interface {
 	//
 	// DELETE /libraries/{libraryId}
 	DeleteLibrary(ctx context.Context, params DeleteLibraryParams) (DeleteLibraryRes, error)
+	// DeleteMediaFeedback implements deleteMediaFeedback operation.
+	//
+	// DELETE /media/{mediaId}/feedback
+	DeleteMediaFeedback(ctx context.Context, params DeleteMediaFeedbackParams) (DeleteMediaFeedbackRes, error)
 	// DeleteMediaItem implements deleteMediaItem operation.
 	//
 	// DELETE /media/{mediaId}
@@ -116,6 +120,10 @@ type Handler interface {
 	//
 	// GET /media/{mediaId}
 	GetMediaDetail(ctx context.Context, params GetMediaDetailParams) (GetMediaDetailRes, error)
+	// GetMediaFeedback implements getMediaFeedback operation.
+	//
+	// GET /media/{mediaId}/feedback
+	GetMediaFeedback(ctx context.Context, params GetMediaFeedbackParams) (GetMediaFeedbackRes, error)
 	// GetNextUp implements getNextUp operation.
 	//
 	// GET /playback/next-up
@@ -264,6 +272,10 @@ type Handler interface {
 	//
 	// POST /profiles/{profileId}/select
 	SelectProfile(ctx context.Context, req *SelectProfileRequest, params SelectProfileParams) (SelectProfileRes, error)
+	// SetMediaFeedback implements setMediaFeedback operation.
+	//
+	// PUT /media/{mediaId}/feedback
+	SetMediaFeedback(ctx context.Context, req *SetMediaFeedbackRequest, params SetMediaFeedbackParams) (SetMediaFeedbackRes, error)
 	// StartDeviceCode implements startDeviceCode operation.
 	//
 	// POST /auth/device/code

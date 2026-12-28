@@ -24,3 +24,11 @@ sql:
             go_type:
               import: github.com/google/uuid
               type: NullUUID
+          - db_type: vector
+            go_type:
+              import: github.com/pgvector/pgvector-go
+              type: Vector
+          - db_type: halfvec
+            go_type:
+              import: github.com/pgvector/pgvector-go
+              type: HalfVector

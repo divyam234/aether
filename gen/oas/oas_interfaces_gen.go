@@ -65,6 +65,10 @@ type DeleteLibraryRes interface {
 	deleteLibraryRes()
 }
 
+type DeleteMediaFeedbackRes interface {
+	deleteMediaFeedbackRes()
+}
+
 type DeleteMediaItemRes interface {
 	deleteMediaItemRes()
 }
@@ -107,6 +111,10 @@ type GetHomeHubRes interface {
 
 type GetMediaDetailRes interface {
 	getMediaDetailRes()
+}
+
+type GetMediaFeedbackRes interface {
+	getMediaFeedbackRes()
 }
 
 type GetNextUpRes interface {
@@ -255,6 +263,10 @@ type SearchMediaRes interface {
 
 type SelectProfileRes interface {
 	selectProfileRes()
+}
+
+type SetMediaFeedbackRes interface {
+	setMediaFeedbackRes()
 }
 
 type StartDeviceCodeRes interface {

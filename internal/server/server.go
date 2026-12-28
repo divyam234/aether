@@ -89,8 +89,12 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*App, err
 		store.Close()
 		return nil, fmt.Errorf("init embeddings engine: %w", err)
 	}
-	discoveryEngine.SetSemanticRecommender(func(rCtx context.Context, seedIDs []uuid.UUID, exclude map[uuid.UUID]bool, limit int) []discovery.SemanticPick {
-		scored := embeddingsEngine.RecommendBySeeds(rCtx, seedIDs, exclude, limit)
+	discoveryEngine.SetSemanticRecommender(func(rCtx context.Context, posSeeds []discovery.SeedSignal, negIDs []uuid.UUID, exclude map[uuid.UUID]bool, limit int) []discovery.SemanticPick {
+		embSeeds := make([]embeddings.SeedSignal, len(posSeeds))
+		for i, s := range posSeeds {
+			embSeeds[i] = embeddings.SeedSignal{ID: s.ID, Weight: s.Weight}
+		}
+		scored := embeddingsEngine.RecommendByProfile(rCtx, embSeeds, negIDs, exclude, limit)
 		if len(scored) == 0 {
 			return nil
 		}
@@ -102,7 +106,12 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*App, err
 			} else if pct > 100 {
 				pct = 100
 			}
-			out = append(out, discovery.SemanticPick{ID: s.ID, MatchPercent: pct})
+			out = append(out, discovery.SemanticPick{
+				ID:           s.ID,
+				Score:        float64(s.Score),
+				MatchPercent: pct,
+				SeedMediaID:  s.MedoidID,
+			})
 		}
 		return out
 	})
@@ -192,9 +201,6 @@ func (a *App) StartBackground(ctx context.Context) error {
 		return err
 	}
 	a.Hub.StartTelemetryLoop(ctx, 3*time.Second)
-	if a.Embeddings != nil {
-		go func() { _ = a.Embeddings.LoadIndex(ctx) }()
-	}
 
 	// Register existing auto-scan libraries with fsnotify watcher.
 	if libs, err := a.Store.Queries.ListLibraries(ctx); err == nil {

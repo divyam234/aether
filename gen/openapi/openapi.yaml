@@ -2150,6 +2150,126 @@ paths:
               $ref: '#/components/schemas/UpdateMediaRequest'
       security:
         - BearerAuth: []
+  /media/{mediaId}/feedback:
+    get:
+      operationId: getMediaFeedback
+      parameters:
+        - name: mediaId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Uuid'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaFeedbackResponse'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Media
+      security:
+        - BearerAuth: []
+    put:
+      operationId: setMediaFeedback
+      parameters:
+        - name: mediaId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Uuid'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaFeedbackResponse'
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Media
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetMediaFeedbackRequest'
+      security:
+        - BearerAuth: []
+    delete:
+      operationId: deleteMediaFeedback
+      parameters:
+        - name: mediaId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Uuid'
+      responses:
+        '204':
+          description: 'There is no content to send for this request, but the headers may be useful. '
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Media
+      security:
+        - BearerAuth: []
   /media/{mediaId}/identify:
     post:
       operationId: identifyMedia
@@ -4653,6 +4773,21 @@ components:
             $ref: '#/components/schemas/MediaSegment'
         progress:
           $ref: '#/components/schemas/PlaybackProgress'
+    MediaFeedbackKind:
+      type: string
+      enum:
+        - liked
+        - disliked
+        - dismissed
+    MediaFeedbackResponse:
+      type: object
+      required:
+        - mediaItemId
+      properties:
+        mediaItemId:
+          $ref: '#/components/schemas/Uuid'
+        feedback:
+          $ref: '#/components/schemas/MediaFeedbackKind'
     MediaFile:
       type: object
       required:
@@ -5278,6 +5413,13 @@ components:
         timestamp:
           type: string
           format: date-time
+    SetMediaFeedbackRequest:
+      type: object
+      required:
+        - feedback
+      properties:
+        feedback:
+          $ref: '#/components/schemas/MediaFeedbackKind'
     SmartCollectionRules:
       type: object
       properties:

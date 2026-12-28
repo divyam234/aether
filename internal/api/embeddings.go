@@ -2,8 +2,12 @@ package api
 
 import (
 	"context"
+	"errors"
 	"strings"
 
+	"github.com/jackc/pgx/v5"
+
+	gendb "github.com/divyam234/aether/gen/db"
 	"github.com/divyam234/aether/gen/oas"
 	"github.com/divyam234/aether/internal/auth"
 	"github.com/divyam234/aether/internal/embeddings"
@@ -186,4 +190,103 @@ func (h *Handler) VibeSearch(ctx context.Context, params oas.VibeSearchParams) (
 		Model: model,
 		Items: out,
 	}, nil
+}
+
+func (h *Handler) GetMediaFeedback(ctx context.Context, params oas.GetMediaFeedbackParams) (oas.GetMediaFeedbackRes, error) {
+	pid, err := h.requireProfileID(ctx)
+	if err != nil {
+		e := errEnv("unauthorized", err.Error())
+		return (*oas.GetMediaFeedbackUnauthorized)(&e), nil
+	}
+	mediaID := fromOasUUID(params.MediaId)
+	if _, err := h.queries.GetMediaItem(ctx, mediaID); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			e := errEnv("not_found", "media item not found")
+			return (*oas.GetMediaFeedbackNotFound)(&e), nil
+		}
+		e := errEnv("internal_error", err.Error())
+		return (*oas.GetMediaFeedbackInternalServerError)(&e), nil
+	}
+	res := &oas.MediaFeedbackResponse{
+		MediaItemId: params.MediaId,
+	}
+	fb, err := h.queries.GetProfileMediaFeedback(ctx, gendb.GetProfileMediaFeedbackParams{
+		ProfileID:   pid,
+		MediaItemID: mediaID,
+	})
+	if err == nil && fb != "" {
+		res.Feedback = oas.NewOptMediaFeedbackKind(oas.MediaFeedbackKind(fb))
+	} else if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		e := errEnv("internal_error", err.Error())
+		return (*oas.GetMediaFeedbackInternalServerError)(&e), nil
+	}
+	return res, nil
+}
+
+func (h *Handler) SetMediaFeedback(ctx context.Context, req *oas.SetMediaFeedbackRequest, params oas.SetMediaFeedbackParams) (oas.SetMediaFeedbackRes, error) {
+	pid, err := h.requireProfileID(ctx)
+	if err != nil {
+		e := errEnv("unauthorized", err.Error())
+		return (*oas.SetMediaFeedbackUnauthorized)(&e), nil
+	}
+	if req == nil {
+		e := errEnv("invalid_input", "request body is required")
+		return (*oas.SetMediaFeedbackBadRequest)(&e), nil
+	}
+	if err := req.Feedback.Validate(); err != nil {
+		e := errEnv("invalid_input", "feedback must be liked, disliked, or dismissed")
+		return (*oas.SetMediaFeedbackBadRequest)(&e), nil
+	}
+	mediaID := fromOasUUID(params.MediaId)
+	if _, err := h.queries.GetMediaItem(ctx, mediaID); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			e := errEnv("not_found", "media item not found")
+			return (*oas.SetMediaFeedbackNotFound)(&e), nil
+		}
+		e := errEnv("internal_error", err.Error())
+		return (*oas.SetMediaFeedbackInternalServerError)(&e), nil
+	}
+	if err := h.queries.UpsertProfileMediaFeedback(ctx, gendb.UpsertProfileMediaFeedbackParams{
+		ProfileID:   pid,
+		MediaItemID: mediaID,
+		Feedback:    string(req.Feedback),
+	}); err != nil {
+		e := errEnv("internal_error", err.Error())
+		return (*oas.SetMediaFeedbackInternalServerError)(&e), nil
+	}
+	if h.discovery != nil {
+		h.discovery.InvalidateCache()
+	}
+	return &oas.MediaFeedbackResponse{
+		MediaItemId: params.MediaId,
+		Feedback:    oas.NewOptMediaFeedbackKind(req.Feedback),
+	}, nil
+}
+
+func (h *Handler) DeleteMediaFeedback(ctx context.Context, params oas.DeleteMediaFeedbackParams) (oas.DeleteMediaFeedbackRes, error) {
+	pid, err := h.requireProfileID(ctx)
+	if err != nil {
+		e := errEnv("unauthorized", err.Error())
+		return (*oas.DeleteMediaFeedbackUnauthorized)(&e), nil
+	}
+	mediaID := fromOasUUID(params.MediaId)
+	if _, err := h.queries.GetMediaItem(ctx, mediaID); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			e := errEnv("not_found", "media item not found")
+			return (*oas.DeleteMediaFeedbackNotFound)(&e), nil
+		}
+		e := errEnv("internal_error", err.Error())
+		return (*oas.DeleteMediaFeedbackInternalServerError)(&e), nil
+	}
+	if err := h.queries.DeleteProfileMediaFeedback(ctx, gendb.DeleteProfileMediaFeedbackParams{
+		ProfileID:   pid,
+		MediaItemID: mediaID,
+	}); err != nil {
+		e := errEnv("internal_error", err.Error())
+		return (*oas.DeleteMediaFeedbackInternalServerError)(&e), nil
+	}
+	if h.discovery != nil {
+		h.discovery.InvalidateCache()
+	}
+	return &oas.DeleteMediaFeedbackNoContent{}, nil
 }

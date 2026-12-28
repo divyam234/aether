@@ -24,7 +24,7 @@
               go
               sqlc
               goose
-              postgresql
+              (postgresql.withPackages (p: [ p.pgvector p.vectorchord ]))
               bun
               just
               chromium

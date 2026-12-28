@@ -7,6 +7,7 @@ package db
 import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
+	pgvector_go "github.com/pgvector/pgvector-go"
 )
 
 type Addon struct {
@@ -135,12 +136,12 @@ type MediaCredit struct {
 }
 
 type MediaEmbedding struct {
-	MediaItemID uuid.UUID          `json:"media_item_id"`
-	Model       string             `json:"model"`
-	Dimensions  int32              `json:"dimensions"`
-	TextHash    string             `json:"text_hash"`
-	VectorBytes []byte             `json:"vector_bytes"`
-	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+	MediaItemID uuid.UUID              `json:"media_item_id"`
+	Model       string                 `json:"model"`
+	Dimensions  int32                  `json:"dimensions"`
+	TextHash    string                 `json:"text_hash"`
+	Embedding   pgvector_go.HalfVector `json:"embedding"`
+	UpdatedAt   pgtype.Timestamptz     `json:"updated_at"`
 }
 
 type MediaFile struct {
@@ -241,6 +242,13 @@ type Profile struct {
 	UpdatedAt        pgtype.Timestamptz `json:"updated_at"`
 	MaxContentRating pgtype.Text        `json:"max_content_rating"`
 	PreferencesJson  []byte             `json:"preferences_json"`
+}
+
+type ProfileMediaFeedback struct {
+	ProfileID   uuid.UUID          `json:"profile_id"`
+	MediaItemID uuid.UUID          `json:"media_item_id"`
+	Feedback    string             `json:"feedback"`
+	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
 }
 
 type RefreshToken struct {

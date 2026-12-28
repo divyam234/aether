@@ -135,6 +135,36 @@ interface MediaManageRoutes {
     | UnauthorizedError
     | NotFoundError
     | InternalError;
+  @get
+  @route("/{mediaId}/feedback")
+  @operationId("getMediaFeedback")
+  getFeedback(@path mediaId: Uuid):
+    | JsonResponse<200, MediaFeedbackResponse>
+    | UnauthorizedError
+    | NotFoundError
+    | InternalError;
+
+  @put
+  @route("/{mediaId}/feedback")
+  @operationId("setMediaFeedback")
+  setFeedback(
+    @path mediaId: Uuid,
+    @body body: SetMediaFeedbackRequest,
+  ):
+    | JsonResponse<200, MediaFeedbackResponse>
+    | BadRequestError
+    | UnauthorizedError
+    | NotFoundError
+    | InternalError;
+
+  @delete
+  @route("/{mediaId}/feedback")
+  @operationId("deleteMediaFeedback")
+  deleteFeedback(@path mediaId: Uuid):
+    | EmptyResponse<204>
+    | UnauthorizedError
+    | NotFoundError
+    | InternalError;
 }
 
 @tag("Playback")

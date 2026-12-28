@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"os"
 	"sort"
@@ -38,12 +39,19 @@ type tasteSeed struct {
 	AniListID string
 }
 
-type SemanticPick struct {
-	ID           uuid.UUID
-	MatchPercent int32
+type SeedSignal struct {
+	ID     uuid.UUID
+	Weight float32
 }
 
-type SemanticRecommenderFunc func(ctx context.Context, seedIDs []uuid.UUID, exclude map[uuid.UUID]bool, limit int) []SemanticPick
+type SemanticPick struct {
+	ID           uuid.UUID
+	Score        float64
+	MatchPercent int32
+	SeedMediaID  *uuid.UUID
+}
+
+type SemanticRecommenderFunc func(ctx context.Context, posSeeds []SeedSignal, negIDs []uuid.UUID, exclude map[uuid.UUID]bool, limit int) []SemanticPick
 
 type Engine struct {
 	queries             *gendb.Queries
@@ -563,32 +571,24 @@ func (e *Engine) buildForYouShelf(ctx context.Context, profileID uuid.UUID, maxR
 		return nil
 	}
 
+	now := time.Now().UTC()
 	genreWeights := make(map[string]float64)
 	studioWeights := make(map[string]float64)
 	seenLocal := make(map[uuid.UUID]bool)
 	seenExternal := make(map[string]bool)
-	var seedLocalIDs []uuid.UUID
-	var tmdbSeeds []tasteSeed
-	var aniSeeds []tasteSeed
+	seedTitles := make(map[uuid.UUID]string, len(signals))
+
+	type weightedSeed struct {
+		sig    gendb.ListProfileTasteSignalsRow
+		weight float64
+		ext    map[string]string
+	}
+	var posWeighted []weightedSeed
+	var negLocalIDs []uuid.UUID
 
 	for _, sig := range signals {
-		seedLocalIDs = append(seedLocalIDs, sig.ID)
-		weight := 1.0
-		if sig.IsCompleted {
-			weight = 3.0
-			seenLocal[sig.ID] = true
-		} else if sig.IsStarted {
-			weight = 2.0
-		}
-		if sig.InCollection {
-			weight += 2.5
-		}
-		for _, g := range sig.Genres {
-			genreWeights[g] += weight
-		}
-		for _, st := range sig.Studios {
-			studioWeights[st] += weight * 0.6
-		}
+		seedTitles[sig.ID] = sig.Title
+
 		var ext map[string]string
 		_ = json.Unmarshal(sig.ExternalIds, &ext)
 		if id := ext["imdb"]; id != "" {
@@ -596,41 +596,149 @@ func (e *Engine) buildForYouShelf(ctx context.Context, profileID uuid.UUID, maxR
 		}
 		if id := ext["tmdb"]; id != "" {
 			seenExternal["tmdb:"+sig.Kind+":"+id] = true
-			if len(tmdbSeeds) < 2 {
-				tmdbSeeds = append(tmdbSeeds, tasteSeed{Title: sig.Title, Kind: sig.Kind, TMDBID: id})
-			}
 		}
 		if id := ext["anilist"]; id != "" {
 			seenExternal["anilist:"+id] = true
-			if len(aniSeeds) < 1 {
-				aniSeeds = append(aniSeeds, tasteSeed{Title: sig.Title, Kind: sig.Kind, AniListID: id})
+		}
+
+		ageDays := 0.0
+		if sig.LastInteractedAt.Valid {
+			if d := now.Sub(sig.LastInteractedAt.Time).Hours() / 24.0; d > 0 {
+				ageDays = d
 			}
+		}
+
+		// Negative feedback classification: explicit dislike/dismiss OR early abandon (<15% watched & untouched >=14d).
+		isExplicitNeg := sig.Feedback == "disliked" || sig.Feedback == "dismissed"
+		isEarlyAbandon := sig.IsStarted && !sig.IsCompleted && !sig.InCollection &&
+			sig.Feedback != "liked" &&
+			sig.CompletionRatio > 0 && sig.CompletionRatio < 0.15 &&
+			ageDays >= 14.0
+		if isExplicitNeg || isEarlyAbandon {
+			seenLocal[sig.ID] = true
+			negLocalIDs = append(negLocalIDs, sig.ID)
+			continue
+		}
+
+		// Multi-horizon exponential time decay:
+		// core (120d half-life with 0.2 floor) + fresh session boost (14d half-life).
+		coreDecay := 0.2 + 0.8*math.Pow(2.0, -ageDays/120.0)
+		freshBoost := 0.45 * math.Pow(2.0, -ageDays/14.0)
+
+		base := 1.0
+		switch {
+		case sig.Feedback == "liked":
+			base = 3.5
+		case sig.IsCompleted || sig.CompletionRatio >= 0.80:
+			base = 3.0
+			if sig.PlayCount > 1 {
+				rewatch := 0.5 * float64(sig.PlayCount-1)
+				if rewatch > 1.5 {
+					rewatch = 1.5
+				}
+				base += rewatch
+			}
+			seenLocal[sig.ID] = true
+		case sig.IsStarted:
+			ratio := sig.CompletionRatio
+			if ratio < 0 {
+				ratio = 0
+			} else if ratio > 1 {
+				ratio = 1
+			}
+			base = 1.0 + 1.5*ratio
+		}
+		if sig.InCollection {
+			base += 2.2
+		}
+
+		weight := base * (coreDecay + freshBoost)
+		for _, g := range sig.Genres {
+			genreWeights[g] += weight
+		}
+		for _, st := range sig.Studios {
+			studioWeights[st] += weight * 0.6
+		}
+		posWeighted = append(posWeighted, weightedSeed{sig: sig, weight: weight, ext: ext})
+	}
+
+	if len(posWeighted) == 0 {
+		return nil
+	}
+	sort.Slice(posWeighted, func(i, j int) bool { return posWeighted[i].weight > posWeighted[j].weight })
+
+	var tmdbSeeds []tasteSeed
+	var aniSeeds []tasteSeed
+	posSeedSignals := make([]SeedSignal, 0, len(posWeighted))
+	excludeForSem := make(map[uuid.UUID]bool, len(posWeighted)+len(negLocalIDs))
+	for _, id := range negLocalIDs {
+		excludeForSem[id] = true
+	}
+	for _, ws := range posWeighted {
+		excludeForSem[ws.sig.ID] = true
+		if len(posSeedSignals) < 24 {
+			posSeedSignals = append(posSeedSignals, SeedSignal{
+				ID:     ws.sig.ID,
+				Weight: float32(ws.weight),
+			})
+		}
+		if id := ws.ext["tmdb"]; id != "" && len(tmdbSeeds) < 2 {
+			tmdbSeeds = append(tmdbSeeds, tasteSeed{Title: ws.sig.Title, Kind: ws.sig.Kind, TMDBID: id})
+		}
+		if id := ws.ext["anilist"]; id != "" && len(aniSeeds) < 1 {
+			aniSeeds = append(aniSeeds, tasteSeed{Title: ws.sig.Title, Kind: ws.sig.Kind, AniListID: id})
 		}
 	}
 
 	topGenres := topWeightedKeys(genreWeights, 2)
-	var candidates []Item
-	seenKeys := make(map[string]bool)
 
-	addCandidate := func(it Item) {
-		if opts.Kind != "" && it.Kind != opts.Kind {
-			return
+	// Unified RRF candidate accumulator across all retrieval arms (k = 60).
+	const rrfK = 60.0
+	type fusedCandidate struct {
+		item       Item
+		rrfScore   float64
+		bestArmPri int
+	}
+	fused := make(map[string]*fusedCandidate)
+
+	addArmList := func(items []Item, armWeight float64, armPri int) {
+		armSeen := make(map[string]bool, len(items))
+		rank := 0
+		for _, it := range items {
+			if opts.Kind != "" && it.Kind != opts.Kind {
+				continue
+			}
+			if opts.MinRating > 0 && it.Rating < opts.MinRating {
+				continue
+			}
+			k := canonicalItemKey(it.Kind, it.ExternalIDs, it.ID)
+			if seenExternal[k] || armSeen[k] {
+				continue
+			}
+			armSeen[k] = true
+			contrib := armWeight / (rrfK + float64(rank+1))
+			rank++
+			if existing, ok := fused[k]; ok {
+				existing.rrfScore += contrib
+				if armPri > existing.bestArmPri {
+					existing.item = it
+					existing.bestArmPri = armPri
+				}
+			} else {
+				fused[k] = &fusedCandidate{
+					item:       it,
+					rrfScore:   contrib,
+					bestArmPri: armPri,
+				}
+			}
 		}
-		if opts.MinRating > 0 && it.Rating < opts.MinRating {
-			return
-		}
-		k := canonicalItemKey(it.Kind, it.ExternalIDs, it.ID)
-		if seenExternal[k] || seenKeys[k] {
-			return
-		}
-		seenKeys[k] = true
-		candidates = append(candidates, it)
 	}
 
-	// 1. Remote live recommendations from top watched/watchlisted seeds.
+	// 1. Remote live recommendations from top weighted seeds (TMDB & AniList arms).
 	if !e.offline {
 		if states[ProviderTMDB].Config.Configured && states[ProviderTMDB].Config.Enabled {
 			key := states[ProviderTMDB].APIKey
+			var tmdbItems []Item
 			for _, seed := range tmdbSeeds {
 				recs, rErr := e.tmdb.Recommendations(ctx, key, seed.Kind, seed.TMDBID)
 				if rErr != nil {
@@ -638,11 +746,13 @@ func (e *Engine) buildForYouShelf(ctx context.Context, profileID uuid.UUID, maxR
 				}
 				for _, r := range recs {
 					r.Reason = "Because you watched " + seed.Title
-					addCandidate(r)
+					tmdbItems = append(tmdbItems, r)
 				}
 			}
+			addArmList(tmdbItems, 1.10, 2)
 		}
 		if states[ProviderAniList].Config.Enabled {
+			var aniItems []Item
 			for _, seed := range aniSeeds {
 				recs, rErr := e.anilist.Recommendations(ctx, seed.AniListID)
 				if rErr != nil {
@@ -650,22 +760,19 @@ func (e *Engine) buildForYouShelf(ctx context.Context, profileID uuid.UUID, maxR
 				}
 				for _, r := range recs {
 					r.Reason = "Because you watched " + seed.Title
-					addCandidate(r)
+					aniItems = append(aniItems, r)
 				}
 			}
+			addArmList(aniItems, 1.10, 2)
 		}
 	}
 
-	// 1b. Local multi-cluster semantic vector recommendations (llama.cpp embeddings).
+	// 2. Local multi-medoid VectorChord semantic arm with negative steering & MMR.
 	e.mu.RLock()
 	semRec := e.semanticRecommender
 	e.mu.RUnlock()
-	if semRec != nil && len(seedLocalIDs) > 0 {
-		exclude := make(map[uuid.UUID]bool, len(seedLocalIDs))
-		for _, id := range seedLocalIDs {
-			exclude[id] = true
-		}
-		if picks := semRec(ctx, seedLocalIDs, exclude, 12); len(picks) > 0 {
+	if semRec != nil && len(posSeedSignals) > 0 {
+		if picks := semRec(ctx, posSeedSignals, negLocalIDs, excludeForSem, 20); len(picks) > 0 {
 			pickIDs := make([]uuid.UUID, len(picks))
 			for i, p := range picks {
 				pickIDs[i] = p.ID
@@ -678,6 +785,7 @@ func (e *Engine) buildForYouShelf(ctx context.Context, profileID uuid.UUID, maxR
 				for _, r := range rows {
 					rowMap[r.ID] = r
 				}
+				var semItems []Item
 				for _, p := range picks {
 					m, ok := rowMap[p.ID]
 					if !ok || seenLocal[m.ID] {
@@ -696,7 +804,13 @@ func (e *Engine) buildForYouShelf(ctx context.Context, profileID uuid.UUID, maxR
 					if m.BackdropKey.Valid {
 						backdrop = assetRef(m.BackdropKey.String)
 					}
-					addCandidate(Item{
+					reason := fmt.Sprintf("Matches your vibe · %d%%", p.MatchPercent)
+					if p.SeedMediaID != nil {
+						if seedTitle := seedTitles[*p.SeedMediaID]; seedTitle != "" {
+							reason = fmt.Sprintf("Because you watched %s · %d%%", seedTitle, p.MatchPercent)
+						}
+					}
+					semItems = append(semItems, Item{
 						ID:             "semantic:" + id.String(),
 						Kind:           m.Kind,
 						Title:          m.Title,
@@ -710,16 +824,17 @@ func (e *Engine) buildForYouShelf(ctx context.Context, profileID uuid.UUID, maxR
 						SourceProvider: "ai",
 						SourceName:     "For You",
 						LocalMediaID:   &id,
-						Reason:         fmt.Sprintf("Matches your vibe · %d%%", p.MatchPercent),
+						Reason:         reason,
 					})
 				}
+				addArmList(semItems, 1.25, 3)
 			}
 		}
 	}
 
-	// 2. Local unwatched affinity fallback & blend.
+	// 3. Local unwatched genre/studio affinity arm.
 	if topRated, tErr := e.queries.ListTopRatedMedia(ctx, gendb.ListTopRatedMediaParams{
-		Limit:         40,
+		Limit:         48,
 		MaxRatingRank: maxRatingRank,
 	}); tErr == nil {
 		type scoredLocal struct {
@@ -745,14 +860,15 @@ func (e *Engine) buildForYouShelf(ctx context.Context, profileID uuid.UUID, maxR
 			for _, st := range m.Studios {
 				sc += studioWeights[st]
 			}
-			if m.Rating.Valid {
-				sc += m.Rating.Float64 * 0.25
+			if m.Rating.Valid && m.Rating.Float64 > 0 {
+				sc += bayesianRatingPrior(m.Rating.Float64) * 0.25
 			}
 			if sc > 0 && len(matched) > 0 {
 				scored = append(scored, scoredLocal{item: m, score: sc, match: matched})
 			}
 		}
 		sort.Slice(scored, func(i, j int) bool { return scored[i].score > scored[j].score })
+		localItems := make([]Item, 0, len(scored))
 		for _, s := range scored {
 			var ext map[string]string
 			_ = json.Unmarshal(s.item.ExternalIds, &ext)
@@ -767,7 +883,7 @@ func (e *Engine) buildForYouShelf(ctx context.Context, profileID uuid.UUID, maxR
 			if s.item.BackdropKey.Valid {
 				backdrop = assetRef(s.item.BackdropKey.String)
 			}
-			addCandidate(Item{
+			localItems = append(localItems, Item{
 				ID:             "local:" + id.String(),
 				Kind:           s.item.Kind,
 				Title:          s.item.Title,
@@ -784,13 +900,33 @@ func (e *Engine) buildForYouShelf(ctx context.Context, profileID uuid.UUID, maxR
 				Reason:         "Matches your top genres: " + strings.Join(s.match, ", "),
 			})
 		}
+		addArmList(localItems, 0.85, 1)
 	}
 
-	if len(candidates) == 0 {
+	if len(fused) == 0 {
 		return nil
 	}
-	if len(candidates) > 18 {
-		candidates = candidates[:18]
+
+	// Score with RRF + IMDb Bayesian rating shrinkage prior.
+	pool := make([]rankedItem, 0, len(fused))
+	for _, fc := range fused {
+		score := fc.rrfScore
+		if fc.item.Rating > 0 {
+			score += 0.0015 * (bayesianRatingPrior(fc.item.Rating) - 6.8)
+		}
+		pool = append(pool, rankedItem{item: fc.item, score: score})
+	}
+	sort.Slice(pool, func(i, j int) bool {
+		if pool[i].score != pool[j].score {
+			return pool[i].score > pool[j].score
+		}
+		return pool[i].item.Title < pool[j].item.Title
+	})
+
+	// Calibrated & franchise-capped reranking (Steck KL-inspired genre balance + max 1 per franchise).
+	candidates := rerankCalibratedShelf(pool, genreWeights, 18)
+	if len(candidates) == 0 {
+		return nil
 	}
 
 	subtitle := "Blended from your watch history & watchlist"
@@ -805,6 +941,129 @@ func (e *Engine) buildForYouShelf(ctx context.Context, profileID uuid.UUID, maxR
 		Kind:     "mixed",
 		Items:    candidates,
 	}
+}
+
+type rankedItem struct {
+	item  Item
+	score float64
+}
+
+// bayesianRatingPrior shrinks a 0..10 rating toward a 6.8 global mean so
+// low-sample outliers cannot dominate high-relevance recommendations.
+func bayesianRatingPrior(rating float64) float64 {
+	const v = 10.0
+	const m = 5.0
+	const c = 6.8
+	return (v/(v+m))*rating + (m/(v+m))*c
+}
+
+// franchiseKey normalizes a title to its franchise stem to prevent stacking sequels/spin-offs.
+func franchiseKey(title string) string {
+	s := strings.ToLower(strings.TrimSpace(title))
+	if idx := strings.IndexAny(s, ":-("); idx > 2 {
+		s = strings.TrimSpace(s[:idx])
+	}
+	fields := strings.Fields(s)
+	for len(fields) > 1 {
+		last := fields[len(fields)-1]
+		switch last {
+		case "2", "3", "4", "5", "6", "7", "8", "9", "ii", "iii", "iv", "v", "vi", "part", "chapter", "season":
+			fields = fields[:len(fields)-1]
+		default:
+			return strings.Join(fields, " ")
+		}
+	}
+	return strings.Join(fields, " ")
+}
+
+// rerankCalibratedShelf greedily selects up to limit items balancing relevance
+// with Steck-style genre calibration against the user's target genre distribution
+// while enforcing a max-1-per-franchise cap.
+func rerankCalibratedShelf(pool []rankedItem, genreWeights map[string]float64, limit int) []Item {
+	if len(pool) == 0 || limit <= 0 {
+		return nil
+	}
+	// Target genre distribution p(g).
+	var totalGW float64
+	for _, w := range genreWeights {
+		if w > 0 {
+			totalGW += w
+		}
+	}
+	targetP := make(map[string]float64, len(genreWeights))
+	if totalGW > 0 {
+		for g, w := range genreWeights {
+			if w > 0 {
+				targetP[g] = w / totalGW
+			}
+		}
+	}
+
+	maxScore := pool[0].score
+	if maxScore <= 0 {
+		maxScore = 1.0
+	}
+
+	used := make([]bool, len(pool))
+	usedFranchise := make(map[string]bool)
+	selected := make([]Item, 0, limit)
+	genreCounts := make(map[string]float64)
+	totalGenreTags := 0.0
+
+	const calibAlpha = 0.25
+
+	for len(selected) < limit {
+		bestIdx := -1
+		bestObj := -math.MaxFloat64
+		for i, cand := range pool {
+			if used[i] {
+				continue
+			}
+			fk := franchiseKey(cand.item.Title)
+			if fk != "" && usedFranchise[fk] {
+				continue
+			}
+			normRel := cand.score / maxScore
+			if len(selected) == 0 || len(targetP) == 0 || len(cand.item.Genres) == 0 {
+				// Pin slot 1 to top relevance; fall back to pure relevance if no genre target.
+				if normRel > bestObj {
+					bestObj = normRel
+					bestIdx = i
+				}
+				continue
+			}
+			// Compute calibration gain: reward underrepresented target genres, damp oversaturated ones.
+			var deficitSum float64
+			for _, g := range cand.item.Genres {
+				p := targetP[g]
+				q := 0.0
+				if totalGenreTags > 0 {
+					q = genreCounts[g] / totalGenreTags
+				}
+				deficitSum += (p - q)
+			}
+			avgDeficit := deficitSum / float64(len(cand.item.Genres))
+			obj := (1.0-calibAlpha)*normRel + calibAlpha*avgDeficit
+			if obj > bestObj {
+				bestObj = obj
+				bestIdx = i
+			}
+		}
+		if bestIdx < 0 {
+			break
+		}
+		used[bestIdx] = true
+		chosen := pool[bestIdx].item
+		if fk := franchiseKey(chosen.Title); fk != "" {
+			usedFranchise[fk] = true
+		}
+		for _, g := range chosen.Genres {
+			genreCounts[g]++
+			totalGenreTags++
+		}
+		selected = append(selected, chosen)
+	}
+	return selected
 }
 
 func topWeightedKeys(weights map[string]float64, limit int) []string {
