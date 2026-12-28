@@ -22,6 +22,7 @@ type Config struct {
 	EmbeddingURL      string
 	EmbeddingModel    string
 	EmbeddingAPIKey   string
+	CatalogBaseURL    string
 	MissingGraceHours int
 	AddonTimeout      time.Duration
 	StreamCacheTTL    time.Duration
@@ -45,6 +46,7 @@ func Load() Config {
 		EmbeddingURL:      strings.TrimSpace(os.Getenv("AETHER_EMBEDDING_URL")),
 		EmbeddingModel:    getEnv("AETHER_EMBEDDING_MODEL", "embeddinggemma-300m"),
 		EmbeddingAPIKey:   strings.TrimSpace(os.Getenv("AETHER_EMBEDDING_API_KEY")),
+		CatalogBaseURL:    getEnv("AETHER_CATALOG_URL", "https://github.com/divyam234/aether-catalog/releases/download/catalog-live"),
 		MissingGraceHours: getEnvInt("AETHER_MISSING_GRACE_HOURS", 72),
 		AddonTimeout:      time.Duration(getEnvInt("AETHER_ADDON_TIMEOUT_MS", 2500)) * time.Millisecond,
 		StreamCacheTTL:    time.Duration(getEnvInt("AETHER_STREAM_CACHE_MIN", 10)) * time.Minute,

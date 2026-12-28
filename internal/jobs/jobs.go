@@ -23,6 +23,7 @@ import (
 	"github.com/riverqueue/river"
 
 	gendb "github.com/divyam234/aether/gen/db"
+	"github.com/divyam234/aether/internal/catalogsync"
 	"github.com/divyam234/aether/internal/media"
 	"github.com/divyam234/aether/internal/scanner"
 	"github.com/divyam234/aether/internal/telemetry"
@@ -130,6 +131,13 @@ func (MaintenanceCleanupArgs) InsertOpts() river.InsertOpts {
 	return river.InsertOpts{Queue: QueueMaintenance, MaxAttempts: 2}
 }
 
+type SyncCatalogArgs struct{}
+
+func (SyncCatalogArgs) Kind() string { return "aether.sync_catalog" }
+func (SyncCatalogArgs) InsertOpts() river.InsertOpts {
+	return river.InsertOpts{Queue: QueueMaintenance, MaxAttempts: 3}
+}
+
 // =============================================================================
 // Manager
 // =============================================================================
@@ -145,6 +153,7 @@ type Manager struct {
 	logger       *slog.Logger
 	grace        time.Duration
 	onMediaReady func(ctx context.Context, mediaItemID uuid.UUID)
+	catalogSync  *catalogsync.Syncer
 }
 
 type Deps struct {
@@ -157,6 +166,7 @@ type Deps struct {
 	Logger            *slog.Logger
 	MissingGraceHours int
 	OnMediaReady      func(ctx context.Context, mediaItemID uuid.UUID)
+	CatalogSync       *catalogsync.Syncer
 }
 
 func NewManager(deps Deps) (*Manager, error) {
@@ -176,6 +186,7 @@ func NewManager(deps Deps) (*Manager, error) {
 		logger:       deps.Logger,
 		grace:        time.Duration(deps.MissingGraceHours) * time.Hour,
 		onMediaReady: deps.OnMediaReady,
+		catalogSync:  deps.CatalogSync,
 	}
 
 	workers := river.NewWorkers()
@@ -187,6 +198,7 @@ func NewManager(deps Deps) (*Manager, error) {
 	river.AddWorker(workers, river.WorkFunc(m.workExtractSubtitles))
 	river.AddWorker(workers, river.WorkFunc(m.workFinalizeMedia))
 	river.AddWorker(workers, river.WorkFunc(m.workMaintenanceCleanup))
+	river.AddWorker(workers, river.WorkFunc(m.workSyncCatalog))
 
 	driver := riverpropgxv5.New(deps.Pool)
 	cfg := (&riverpro.Config{
@@ -225,6 +237,17 @@ func (m *Manager) Start(ctx context.Context) error {
 	}); err != nil {
 		return fmt.Errorf("upsert periodic maintenance job: %w", err)
 	}
+	if m.catalogSync != nil {
+		if _, err := m.Client.PeriodicJobUpsert(ctx, &riverpro.PeriodicJobUpsertOpts{
+			ID:      "aether_catalog_sync",
+			JobArgs: SyncCatalogArgs{},
+			Schedule: &riverpro.PeriodicJobSchedule{
+				CronExpression: "0 9,21 * * *",
+			},
+		}); err != nil {
+			return fmt.Errorf("upsert periodic catalog sync job: %w", err)
+		}
+	}
 	return m.Client.Start(ctx)
 }
 
@@ -234,6 +257,14 @@ func (m *Manager) Stop(ctx context.Context) error {
 
 func (m *Manager) EnqueueLibraryScan(ctx context.Context, libraryID uuid.UUID) (int64, error) {
 	res, err := m.Client.Insert(ctx, ScanLibraryArgs{LibraryID: libraryID}, nil)
+	if err != nil {
+		return 0, err
+	}
+	return res.Job.ID, nil
+}
+
+func (m *Manager) EnqueueCatalogSync(ctx context.Context) (int64, error) {
+	res, err := m.Client.Insert(ctx, SyncCatalogArgs{}, nil)
 	if err != nil {
 		return 0, err
 	}
@@ -1051,6 +1082,14 @@ func (m *Manager) workMaintenanceCleanup(ctx context.Context, job *river.Job[Mai
 
 	m.logger.Info("maintenance cleanup completed", "expired_files_deleted", deleted, "orphan_cache_removed", purged)
 	return nil
+}
+
+func (m *Manager) workSyncCatalog(ctx context.Context, _ *river.Job[SyncCatalogArgs]) error {
+	if m.catalogSync == nil {
+		return nil
+	}
+	_, err := m.catalogSync.SyncNow(ctx)
+	return err
 }
 
 func (m *Manager) publish(eventType string, payload any) {

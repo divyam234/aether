@@ -15,6 +15,7 @@ import (
 	"github.com/divyam234/aether/gen/oas"
 	"github.com/divyam234/aether/internal/api"
 	"github.com/divyam234/aether/internal/auth"
+	"github.com/divyam234/aether/internal/catalogsync"
 	"github.com/divyam234/aether/internal/config"
 	"github.com/divyam234/aether/internal/db"
 	"github.com/divyam234/aether/internal/debrid"
@@ -118,6 +119,7 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*App, err
 	proxySigner := stream.NewTokenSigner(cfg.JWTSecret)
 	streamResolver := resolver.New(store.Queries, cfg.AddonTimeout, cfg.StreamCacheTTL).WithProxyAndDebrid(debridMgr, proxySigner)
 
+	catalogSyncer := catalogsync.NewSyncer(store.Pool, cfg.CatalogBaseURL, logger)
 	jobsMgr, err := jobs.NewManager(jobs.Deps{
 		Pool:              store.Pool,
 		Queries:           store.Queries,
@@ -127,6 +129,7 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*App, err
 		Hub:               hub,
 		Logger:            logger,
 		MissingGraceHours: cfg.MissingGraceHours,
+		CatalogSync:       catalogSyncer,
 		OnMediaReady: func(_ context.Context, id uuid.UUID) {
 			embeddingsEngine.IndexMediaItemByIDAsync(id)
 		},

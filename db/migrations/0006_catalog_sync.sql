@@ -1,0 +1,87 @@
+-- +goose Up
+-- +goose StatementBegin
+CREATE TABLE IF NOT EXISTS catalog_sync_state (
+    id                   SMALLINT PRIMARY KEY CHECK (id = 1),
+    epoch                TEXT NOT NULL DEFAULT '',
+    byte_offset          BIGINT NOT NULL DEFAULT 0,
+    index_etag           TEXT NOT NULL DEFAULT '',
+    shelves_etag         TEXT NOT NULL DEFAULT '',
+    model                TEXT NOT NULL DEFAULT '',
+    dimensions           INTEGER NOT NULL DEFAULT 0,
+    last_mode            TEXT NOT NULL DEFAULT '',
+    last_records_applied INTEGER NOT NULL DEFAULT 0,
+    last_bytes_fetched   BIGINT NOT NULL DEFAULT 0,
+    last_synced_at       TIMESTAMPTZ,
+    updated_at           TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS catalog_items (
+    id             TEXT PRIMARY KEY,
+    kind           TEXT NOT NULL CHECK (kind IN ('movie', 'series')),
+    title          TEXT NOT NULL,
+    original_title TEXT NOT NULL DEFAULT '',
+    overview       TEXT NOT NULL DEFAULT '',
+    tagline        TEXT NOT NULL DEFAULT '',
+    release_year   INTEGER NOT NULL DEFAULT 0,
+    genres         TEXT[] NOT NULL DEFAULT '{}',
+    studios        TEXT[] NOT NULL DEFAULT '{}',
+    directors      TEXT[] NOT NULL DEFAULT '{}',
+    cast_names     TEXT[] NOT NULL DEFAULT '{}',
+    poster         TEXT NOT NULL DEFAULT '',
+    backdrop       TEXT NOT NULL DEFAULT '',
+    ext            JSONB NOT NULL DEFAULT '{}'::jsonb,
+    rating         DOUBLE PRECISION NOT NULL DEFAULT 0,
+    votes          INTEGER NOT NULL DEFAULT 0,
+    content_rating TEXT NOT NULL DEFAULT '',
+    dimensions     INTEGER NOT NULL DEFAULT 0,
+    embedding      halfvec,
+    updated_at     TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_catalog_items_kind_votes_rating
+    ON catalog_items(kind, votes DESC, rating DESC);
+
+CREATE INDEX IF NOT EXISTS idx_catalog_items_kind_year
+    ON catalog_items(kind, release_year DESC);
+
+CREATE INDEX IF NOT EXISTS idx_catalog_items_genres_gin
+    ON catalog_items USING gin(genres);
+
+CREATE INDEX IF NOT EXISTS idx_catalog_items_vchordrq_768
+    ON catalog_items
+    USING vchordrq ((embedding::halfvec(768)) halfvec_cosine_ops)
+    WITH (options = $$
+        residual_quantization = true
+        [build.internal]
+        lists = []
+        spherical_centroids = true
+    $$)
+    WHERE dimensions = 768 AND embedding IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS catalog_shelves (
+    shelf_key  TEXT PRIMARY KEY,
+    item_ids   TEXT[] NOT NULL DEFAULT '{}',
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS catalog_calendar (
+    id           TEXT NOT NULL,
+    kind         TEXT NOT NULL,
+    title        TEXT NOT NULL,
+    release_date TEXT NOT NULL,
+    poster       TEXT NOT NULL DEFAULT '',
+    updated_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (id, release_date)
+);
+
+CREATE INDEX IF NOT EXISTS idx_catalog_calendar_release_date
+    ON catalog_calendar(release_date ASC);
+-- +goose StatementEnd
+
+-- +goose Down
+-- +goose StatementBegin
+DROP TABLE IF EXISTS catalog_calendar;
+DROP TABLE IF EXISTS catalog_shelves;
+DROP TABLE IF EXISTS catalog_items;
+DROP TABLE IF EXISTS catalog_sync_state;
+-- +goose StatementEnd

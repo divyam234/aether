@@ -1,0 +1,349 @@
+package catalogsync
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"strings"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	pgvector "github.com/pgvector/pgvector-go"
+)
+
+const DefaultReleaseBaseURL = "https://github.com/divyam234/aether-catalog/releases/download/catalog-live"
+
+// Syncer applies rolling aether-catalog.zst frames and shelves.json updates into Postgres.
+type Syncer struct {
+	pool   *pgxpool.Pool
+	client *Client
+	logger *slog.Logger
+}
+
+func NewSyncer(pool *pgxpool.Pool, baseURL string, logger *slog.Logger) *Syncer {
+	if strings.TrimSpace(baseURL) == "" {
+		baseURL = DefaultReleaseBaseURL
+	}
+	if logger == nil {
+		logger = slog.Default()
+	}
+	return &Syncer{
+		pool:   pool,
+		client: NewClient(baseURL, nil),
+		logger: logger,
+	}
+}
+
+// SyncNow performs a conditional ETag check on index.json and shelves.json,
+// streams only new Zstd frames via HTTP Range, and commits all changes to Postgres.
+func (s *Syncer) SyncNow(ctx context.Context) (*SyncResult, error) {
+	state, err := s.loadState(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("load catalog sync state: %w", err)
+	}
+
+	const batchSize = 250
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("begin catalog sync tx: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	batch := &pgx.Batch{}
+	flush := func() error {
+		if batch.Len() == 0 {
+			return nil
+		}
+		br := tx.SendBatch(ctx, batch)
+		for i := 0; i < batch.Len(); i++ {
+			if _, err := br.Exec(); err != nil {
+				_ = br.Close()
+				return err
+			}
+		}
+		if err := br.Close(); err != nil {
+			return err
+		}
+		batch = &pgx.Batch{}
+		return nil
+	}
+
+	res, err := s.client.Sync(ctx, state, func(rec Record) error {
+		switch rec.Op {
+		case OpUpsertItem:
+			item, err := rec.DecodeItem()
+			if err != nil {
+				return err
+			}
+			extJSON, err := json.Marshal(item.ExternalIDs)
+			if err != nil || len(extJSON) == 0 {
+				extJSON = []byte(`{}`)
+			}
+			genres := nonNilSlice(item.Genres)
+			studios := nonNilSlice(item.Studios)
+			directors := nonNilSlice(item.Directors)
+			castNames := nonNilSlice(item.Cast)
+
+			if len(rec.Vector) > 0 {
+				vec := pgvector.NewHalfVector(rec.Vector)
+				batch.Queue(`
+INSERT INTO catalog_items (
+    id, kind, title, original_title, overview, tagline, release_year,
+    genres, studios, directors, cast_names, poster, backdrop, ext,
+    rating, votes, content_rating, dimensions, embedding, updated_at
+) VALUES (
+    $1, $2, $3, $4, $5, $6, $7,
+    $8, $9, $10, $11, $12, $13, $14,
+    $15, $16, $17, $18, $19, NOW()
+)
+ON CONFLICT (id) DO UPDATE SET
+    kind = EXCLUDED.kind,
+    title = EXCLUDED.title,
+    original_title = EXCLUDED.original_title,
+    overview = EXCLUDED.overview,
+    tagline = EXCLUDED.tagline,
+    release_year = EXCLUDED.release_year,
+    genres = EXCLUDED.genres,
+    studios = EXCLUDED.studios,
+    directors = EXCLUDED.directors,
+    cast_names = EXCLUDED.cast_names,
+    poster = EXCLUDED.poster,
+    backdrop = EXCLUDED.backdrop,
+    ext = EXCLUDED.ext,
+    rating = EXCLUDED.rating,
+    votes = EXCLUDED.votes,
+    content_rating = EXCLUDED.content_rating,
+    dimensions = EXCLUDED.dimensions,
+    embedding = EXCLUDED.embedding,
+    updated_at = NOW()
+`, item.ID, item.Kind, item.Title, item.OriginalTitle, item.Overview, item.Tagline, item.Year,
+					genres, studios, directors, castNames, item.Poster, item.Backdrop, extJSON,
+					item.Rating, item.Votes, item.ContentRating, len(rec.Vector), vec)
+			} else {
+				// Metadata-only update (vec_dims=0): preserve existing embedding and dimensions.
+				batch.Queue(`
+INSERT INTO catalog_items (
+    id, kind, title, original_title, overview, tagline, release_year,
+    genres, studios, directors, cast_names, poster, backdrop, ext,
+    rating, votes, content_rating, updated_at
+) VALUES (
+    $1, $2, $3, $4, $5, $6, $7,
+    $8, $9, $10, $11, $12, $13, $14,
+    $15, $16, $17, NOW()
+)
+ON CONFLICT (id) DO UPDATE SET
+    kind = EXCLUDED.kind,
+    title = EXCLUDED.title,
+    original_title = EXCLUDED.original_title,
+    overview = EXCLUDED.overview,
+    tagline = EXCLUDED.tagline,
+    release_year = EXCLUDED.release_year,
+    genres = EXCLUDED.genres,
+    studios = EXCLUDED.studios,
+    directors = EXCLUDED.directors,
+    cast_names = EXCLUDED.cast_names,
+    poster = EXCLUDED.poster,
+    backdrop = EXCLUDED.backdrop,
+    ext = EXCLUDED.ext,
+    rating = EXCLUDED.rating,
+    votes = EXCLUDED.votes,
+    content_rating = EXCLUDED.content_rating,
+    updated_at = NOW()
+`, item.ID, item.Kind, item.Title, item.OriginalTitle, item.Overview, item.Tagline, item.Year,
+					genres, studios, directors, castNames, item.Poster, item.Backdrop, extJSON,
+					item.Rating, item.Votes, item.ContentRating)
+			}
+		case OpDeleteItem:
+			del, err := rec.DecodeDelete()
+			if err != nil {
+				return err
+			}
+			batch.Queue(`DELETE FROM catalog_items WHERE id = $1`, del.ID)
+		default:
+			return nil
+		}
+		if batch.Len() >= batchSize {
+			return flush()
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("catalog sync stream: %w", err)
+	}
+	if err := flush(); err != nil {
+		return nil, fmt.Errorf("flush catalog items batch: %w", err)
+	}
+
+	if res.Shelves != nil {
+		for key, ids := range res.Shelves.Shelves {
+			if _, err := tx.Exec(ctx, `
+INSERT INTO catalog_shelves (shelf_key, item_ids, updated_at)
+VALUES ($1, $2, NOW())
+ON CONFLICT (shelf_key) DO UPDATE SET
+    item_ids = EXCLUDED.item_ids,
+    updated_at = NOW()
+`, key, nonNilSlice(ids)); err != nil {
+				return nil, fmt.Errorf("upsert shelf %s: %w", key, err)
+			}
+		}
+		if _, err := tx.Exec(ctx, `DELETE FROM catalog_calendar`); err != nil {
+			return nil, fmt.Errorf("clear catalog_calendar: %w", err)
+		}
+		if len(res.Shelves.Calendar) > 0 {
+			calBatch := &pgx.Batch{}
+			for _, slot := range res.Shelves.Calendar {
+				calBatch.Queue(`
+INSERT INTO catalog_calendar (id, kind, title, release_date, poster, updated_at)
+VALUES ($1, $2, $3, $4, $5, NOW())
+ON CONFLICT (id, release_date) DO UPDATE SET
+    kind = EXCLUDED.kind,
+    title = EXCLUDED.title,
+    poster = EXCLUDED.poster,
+    updated_at = NOW()
+`, slot.ID, slot.Kind, slot.Title, slot.ReleaseDate, slot.Poster)
+			}
+			br := tx.SendBatch(ctx, calBatch)
+			for i := 0; i < calBatch.Len(); i++ {
+				if _, err := br.Exec(); err != nil {
+					_ = br.Close()
+					return nil, fmt.Errorf("upsert calendar slot: %w", err)
+				}
+			}
+			if err := br.Close(); err != nil {
+				return nil, fmt.Errorf("close calendar batch: %w", err)
+			}
+		}
+	}
+
+	model := ""
+	dims := 0
+	if res.Index != nil {
+		model = res.Index.Model
+		dims = res.Index.Dimensions
+	}
+	if _, err := tx.Exec(ctx, `
+INSERT INTO catalog_sync_state (
+    id, epoch, byte_offset, index_etag, shelves_etag, model, dimensions,
+    last_mode, last_records_applied, last_bytes_fetched, last_synced_at, updated_at
+) VALUES (
+    1, $1, $2, $3, $4, $5, $6,
+    $7, $8, $9, NOW(), NOW()
+)
+ON CONFLICT (id) DO UPDATE SET
+    epoch = EXCLUDED.epoch,
+    byte_offset = EXCLUDED.byte_offset,
+    index_etag = EXCLUDED.index_etag,
+    shelves_etag = EXCLUDED.shelves_etag,
+    model = CASE WHEN EXCLUDED.model <> '' THEN EXCLUDED.model ELSE catalog_sync_state.model END,
+    dimensions = CASE WHEN EXCLUDED.dimensions > 0 THEN EXCLUDED.dimensions ELSE catalog_sync_state.dimensions END,
+    last_mode = EXCLUDED.last_mode,
+    last_records_applied = EXCLUDED.last_records_applied,
+    last_bytes_fetched = EXCLUDED.last_bytes_fetched,
+    last_synced_at = NOW(),
+    updated_at = NOW()
+`, res.State.Epoch, res.State.ByteOffset, res.State.IndexETag, res.State.ShelvesETag,
+		model, dims, res.Mode, res.RecordsApplied, res.BytesFetched); err != nil {
+		return nil, fmt.Errorf("save catalog sync state: %w", err)
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("commit catalog sync tx: %w", err)
+	}
+
+	s.logger.Info("catalog sync completed",
+		"mode", res.Mode,
+		"epoch", res.State.Epoch,
+		"records", res.RecordsApplied,
+		"bytes_fetched", res.BytesFetched,
+		"shelves_updated", res.Shelves != nil,
+	)
+	return res, nil
+}
+
+// ListShelfPage returns one paginated slice of catalog_items preserving the exact shelf order.
+func (s *Syncer) ListShelfPage(ctx context.Context, shelfKey string, page, pageSize int) ([]CatalogItem, int, error) {
+	if page < 1 {
+		page = 1
+	}
+	if pageSize <= 0 || pageSize > 100 {
+		pageSize = 20
+	}
+	offset := (page - 1) * pageSize
+
+	var total int
+	if err := s.pool.QueryRow(ctx, `
+SELECT COALESCE(array_length(item_ids, 1), 0)
+FROM catalog_shelves
+WHERE shelf_key = $1
+`, shelfKey).Scan(&total); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, 0, nil
+		}
+		return nil, 0, err
+	}
+	if total == 0 || offset >= total {
+		return nil, total, nil
+	}
+
+	rows, err := s.pool.Query(ctx, `
+WITH slice AS (
+    SELECT id, ord
+    FROM catalog_shelves, unnest(item_ids) WITH ORDINALITY AS t(id, ord)
+    WHERE shelf_key = $1
+    ORDER BY ord
+    LIMIT $2 OFFSET $3
+)
+SELECT c.id, c.kind, c.title, c.original_title, c.overview, c.tagline, c.release_year,
+       c.genres, c.studios, c.directors, c.cast_names, c.poster, c.backdrop, c.ext,
+       c.rating, c.votes, c.content_rating
+FROM slice s
+JOIN catalog_items c ON c.id = s.id
+ORDER BY s.ord
+`, shelfKey, pageSize, offset)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer rows.Close()
+
+	var items []CatalogItem
+	for rows.Next() {
+		var (
+			it     CatalogItem
+			extRaw []byte
+		)
+		if err := rows.Scan(
+			&it.ID, &it.Kind, &it.Title, &it.OriginalTitle, &it.Overview, &it.Tagline, &it.Year,
+			&it.Genres, &it.Studios, &it.Directors, &it.Cast, &it.Poster, &it.Backdrop, &extRaw,
+			&it.Rating, &it.Votes, &it.ContentRating,
+		); err != nil {
+			return nil, 0, err
+		}
+		if len(extRaw) > 0 {
+			_ = json.Unmarshal(extRaw, &it.ExternalIDs)
+		}
+		items = append(items, it)
+	}
+	return items, total, rows.Err()
+}
+
+func (s *Syncer) loadState(ctx context.Context) (SyncState, error) {
+	var st SyncState
+	err := s.pool.QueryRow(ctx, `
+SELECT epoch, byte_offset, index_etag, shelves_etag
+FROM catalog_sync_state
+WHERE id = 1
+`).Scan(&st.Epoch, &st.ByteOffset, &st.IndexETag, &st.ShelvesETag)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return SyncState{}, nil
+	}
+	return st, err
+}
+
+func nonNilSlice(in []string) []string {
+	if in == nil {
+		return []string{}
+	}
+	return in
+}
