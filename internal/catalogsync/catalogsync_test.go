@@ -44,11 +44,11 @@ func TestMultiFrameAppendAndStreamDecode(t *testing.T) {
 		ID:        "tmdb:movie:603",
 		Kind:      "movie",
 		Title:     "The Matrix",
-		Year:      1999,
-		Genres:    []string{"Sci-Fi", "Action"},
-		Directors: []string{"Lana Wachowski"},
-		Rating:    8.7,
-		Votes:     2100000,
+		ReleaseDate: "1999-03-31",
+		Genres:      []Genre{{ID: 878, Name: "Sci-Fi"}, {ID: 28, Name: "Action"}},
+		Credits:     &Credits{Crew: []CrewMember{{ID: 1, Name: "Lana Wachowski", Job: "Director"}}},
+		VoteAverage: 8.7,
+		VoteCount:   2100000,
 	}, vec768)
 	if err != nil {
 		t.Fatal(err)
@@ -66,8 +66,8 @@ func TestMultiFrameAppendAndStreamDecode(t *testing.T) {
 		ID:     "tmdb:movie:603",
 		Kind:   "movie",
 		Title:  "The Matrix",
-		Rating: 8.8,
-		Votes:  2150000,
+		VoteAverage: 8.8,
+		VoteCount:   2150000,
 	}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -136,8 +136,8 @@ func TestHTTPRangeIncrementalSync(t *testing.T) {
 
 	vecA := make([]float32, 768)
 	vecA[0] = 1.0
-	recA, _ := NewUpsertRecord(CatalogItem{ID: "tmdb:movie:603", Kind: "movie", Title: "The Matrix", Rating: 8.7}, vecA)
-	recB, _ := NewUpsertRecord(CatalogItem{ID: "tmdb:movie:78", Kind: "movie", Title: "Blade Runner", Rating: 8.1}, vecA)
+	recA, _ := NewUpsertRecord(CatalogItem{ID: "tmdb:movie:603", Kind: "movie", Title: "The Matrix", VoteAverage: 8.7}, vecA)
+	recB, _ := NewUpsertRecord(CatalogItem{ID: "tmdb:movie:78", Kind: "movie", Title: "Blade Runner", VoteAverage: 8.1}, vecA)
 	if _, err := AppendFrameToFile(catPath, idx, "base", "2026-12-01", []Record{recA, recB}); err != nil {
 		t.Fatal(err)
 	}
@@ -231,8 +231,8 @@ func TestHTTPRangeIncrementalSync(t *testing.T) {
 	mu.Lock()
 	vecC := make([]float32, 768)
 	vecC[1] = 1.0
-	recC, _ := NewUpsertRecord(CatalogItem{ID: "tmdb:movie:335984", Kind: "movie", Title: "Blade Runner 2049", Rating: 8.0}, vecC)
-	recUpdate, _ := NewUpsertRecord(CatalogItem{ID: "tmdb:movie:603", Kind: "movie", Title: "The Matrix", Rating: 8.9}, nil)
+	recC, _ := NewUpsertRecord(CatalogItem{ID: "tmdb:movie:335984", Kind: "movie", Title: "Blade Runner 2049", VoteAverage: 8.0}, vecC)
+	recUpdate, _ := NewUpsertRecord(CatalogItem{ID: "tmdb:movie:603", Kind: "movie", Title: "The Matrix", VoteAverage: 8.9}, nil)
 	recDel, _ := NewDeleteRecord("tmdb:movie:78")
 	deltaMeta, err := AppendFrameToFile(catPath, idx, "delta", "2026-12-28", []Record{recC, recUpdate, recDel})
 	if err != nil {
@@ -250,7 +250,7 @@ func TestHTTPRangeIncrementalSync(t *testing.T) {
 		t.Fatalf("expected delta sync of %d bytes / 3 recs, got mode=%s bytes=%d recs=%d",
 			deltaMeta.Len, res3.Mode, res3.BytesFetched, res3.RecordsApplied)
 	}
-	if items["tmdb:movie:603"].Rating != 8.9 || len(vectors["tmdb:movie:603"]) != 768 {
+	if items["tmdb:movie:603"].VoteAverage != 8.9 || len(vectors["tmdb:movie:603"]) != 768 {
 		t.Fatalf("expected rating update to preserve existing 768-D vector, got item=%+v vecLen=%d",
 			items["tmdb:movie:603"], len(vectors["tmdb:movie:603"]))
 	}

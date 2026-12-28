@@ -79,14 +79,18 @@ func (s *Syncer) SyncNow(ctx context.Context) (*SyncResult, error) {
 			if err != nil {
 				return err
 			}
-			extJSON, err := json.Marshal(item.ExternalIDs)
+			extJSON, err := json.Marshal(item.ExternalIDsMap())
 			if err != nil || len(extJSON) == 0 {
 				extJSON = []byte(`{}`)
 			}
-			genres := nonNilSlice(item.Genres)
-			studios := nonNilSlice(item.Studios)
-			directors := nonNilSlice(item.Directors)
-			castNames := nonNilSlice(item.Cast)
+			year := item.ReleaseYear()
+			genres := item.GenreNames()
+			studios := item.StudioNames()
+			directors := item.DirectorNames()
+			castNames := item.CastNames()
+			poster := item.PosterURL()
+			backdrop := item.BackdropURL()
+			contentRating := item.ContentRatingUS()
 
 			if len(rec.Vector) > 0 {
 				vec := pgvector.NewHalfVector(rec.Vector)
@@ -120,9 +124,9 @@ ON CONFLICT (id) DO UPDATE SET
     dimensions = EXCLUDED.dimensions,
     embedding = EXCLUDED.embedding,
     updated_at = NOW()
-`), item.ID, item.Kind, item.Title, item.OriginalTitle, item.Overview, item.Tagline, item.Year,
-					genres, studios, directors, castNames, item.Poster, item.Backdrop, extJSON,
-					item.Rating, item.Votes, item.ContentRating, len(rec.Vector), vec)
+`), item.ID, item.Kind, item.Title, item.OriginalTitle, item.Overview, item.Tagline, year,
+					genres, studios, directors, castNames, poster, backdrop, extJSON,
+					item.VoteAverage, item.VoteCount, contentRating, len(rec.Vector), vec)
 			} else {
 				// Metadata-only update (vec_dims=0): preserve existing embedding and dimensions.
 				batch.Queue(gendb.RenderSchema(`
@@ -153,9 +157,9 @@ ON CONFLICT (id) DO UPDATE SET
     votes = EXCLUDED.votes,
     content_rating = EXCLUDED.content_rating,
     updated_at = NOW()
-`), item.ID, item.Kind, item.Title, item.OriginalTitle, item.Overview, item.Tagline, item.Year,
-					genres, studios, directors, castNames, item.Poster, item.Backdrop, extJSON,
-					item.Rating, item.Votes, item.ContentRating)
+`), item.ID, item.Kind, item.Title, item.OriginalTitle, item.Overview, item.Tagline, year,
+					genres, studios, directors, castNames, poster, backdrop, extJSON,
+					item.VoteAverage, item.VoteCount, contentRating)
 			}
 		case OpDeleteItem:
 			del, err := rec.DecodeDelete()
@@ -312,18 +316,54 @@ ORDER BY s.ord
 	var items []CatalogItem
 	for rows.Next() {
 		var (
-			it     CatalogItem
-			extRaw []byte
+			it            CatalogItem
+			year          int32
+			genres        []string
+			studios       []string
+			directors     []string
+			castNames     []string
+			extRaw        []byte
+			contentRating string
 		)
 		if err := rows.Scan(
-			&it.ID, &it.Kind, &it.Title, &it.OriginalTitle, &it.Overview, &it.Tagline, &it.Year,
-			&it.Genres, &it.Studios, &it.Directors, &it.Cast, &it.Poster, &it.Backdrop, &extRaw,
-			&it.Rating, &it.Votes, &it.ContentRating,
+			&it.ID, &it.Kind, &it.Title, &it.OriginalTitle, &it.Overview, &it.Tagline, &year,
+			&genres, &studios, &directors, &castNames, &it.PosterPath, &it.BackdropPath, &extRaw,
+			&it.VoteAverage, &it.VoteCount, &contentRating,
 		); err != nil {
 			return nil, 0, err
 		}
+		if year > 0 {
+			if it.Kind == "series" {
+				it.FirstAirDate = fmt.Sprintf("%04d-01-01", year)
+			} else {
+				it.ReleaseDate = fmt.Sprintf("%04d-01-01", year)
+			}
+		}
+		for _, name := range genres {
+			it.Genres = append(it.Genres, Genre{Name: name})
+		}
+		for _, name := range studios {
+			it.ProductionCompanies = append(it.ProductionCompanies, ProductionCompany{Name: name})
+		}
+		if len(directors) > 0 || len(castNames) > 0 {
+			cred := &Credits{}
+			for _, name := range directors {
+				cred.Crew = append(cred.Crew, CrewMember{Name: name, Job: "Director"})
+			}
+			for i, name := range castNames {
+				cred.Cast = append(cred.Cast, CastMember{Name: name, Order: i})
+			}
+			it.Credits = cred
+		}
 		if len(extRaw) > 0 {
-			_ = json.Unmarshal(extRaw, &it.ExternalIDs)
+			var ext map[string]string
+			if json.Unmarshal(extRaw, &ext) == nil {
+				it.IMDBID = ext["imdb"]
+				it.ExternalIDs = &ExternalIDs{IMDBID: ext["imdb"], WikidataID: ext["wikidata"]}
+			}
+		}
+		if contentRating != "" {
+			it.ContentRatings = []ContentRating{{ISO31661: "US", Rating: contentRating}}
 		}
 		items = append(items, it)
 	}
