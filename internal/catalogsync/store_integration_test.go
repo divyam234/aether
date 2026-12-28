@@ -168,6 +168,15 @@ func TestCatalogSyncAndDiscoveryIntegration(t *testing.T) {
 	defer srv.Close()
 
 	syncer := catalogsync.NewSyncer(store.Pool, srv.URL, nil)
+	if _, err := store.Pool.Exec(ctx, gendb.RenderSchema(`
+INSERT INTO /* TEMPLATE: schema */catalog_items (id, kind, title)
+VALUES ('tmdb:movie:603', 'movie', 'Partial Interrupted Bootstrap')
+`)); err != nil {
+		t.Fatalf("seed partial catalog item: %v", err)
+	}
+	if syncer.HasSynced(ctx) {
+		t.Fatal("expected HasSynced() == false when catalog_items has partial rows without catalog_sync_state")
+	}
 	res1, err := syncer.SyncNow(ctx)
 	if err != nil {
 		t.Fatalf("SyncNow bootstrap failed: %v", err)

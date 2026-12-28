@@ -36,5 +36,6 @@ createdb -h 127.0.0.1 -p "$PGPORT" -U postgres aether_test
 
 export TEST_DATABASE_URL="postgres://postgres@127.0.0.1:${PGPORT}/aether_test?sslmode=disable"
 export DATABASE_URL="$TEST_DATABASE_URL"
+export AETHER_DATABASE_URL="$TEST_DATABASE_URL"
 
 exec "$@"

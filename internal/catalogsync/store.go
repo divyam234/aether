@@ -66,14 +66,12 @@ func (s *Syncer) IsSyncing() bool {
 	return s.syncing.Load()
 }
 
-// HasSynced reports whether the local catalog already holds synced state or items.
+// HasSynced reports whether the local catalog has completed at least one sync.
 func (s *Syncer) HasSynced(ctx context.Context) bool {
 	var ok bool
 	err := s.pool.QueryRow(ctx, gendb.RenderSchema(`
 SELECT EXISTS (
     SELECT 1 FROM /* TEMPLATE: schema */catalog_sync_state WHERE id = 1 AND byte_offset > 0
-) OR EXISTS (
-    SELECT 1 FROM /* TEMPLATE: schema */catalog_items LIMIT 1
 )
 `)).Scan(&ok)
 	return err == nil && ok

@@ -1,4 +1,5 @@
 set shell := ["bash", "-euo", "pipefail", "-c"]
+set dotenv-load
 
 # List available recipes
 default:
@@ -53,6 +54,13 @@ build-web:
 # Build both backend and frontend
 build: build-web build-api
 
+# Run Go API and Vite frontend dev server together
+dev:
+    trap 'kill 0' INT TERM EXIT; \
+    (CGO_ENABLED=1 go run ./cmd/aether serve) & \
+    (bun run --cwd web dev) & \
+    wait
+
 # Run Go backend in development mode
 dev-api:
     CGO_ENABLED=1 go run ./cmd/aether serve
@@ -60,6 +68,10 @@ dev-api:
 # Run Vite frontend dev server
 dev-web:
     bun run --cwd web dev
+
+# Sync rolling aether-catalog snapshot into Postgres
+catalog-sync:
+    CGO_ENABLED=1 go run ./cmd/aether catalog-sync
 
 # Type-check, lint, and format-check frontend using Bun 1.5
 web-check:

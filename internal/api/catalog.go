@@ -608,7 +608,7 @@ func (h *Handler) GetCatalogSyncStatus(ctx context.Context) (oas.GetCatalogSyncS
 		if qErr := h.pool.QueryRow(ctx, gendb.RenderSchema(`
 SELECT EXISTS (
     SELECT 1 FROM /* TEMPLATE: schema */river_job
-    WHERE kind = 'aether.sync_catalog' AND state IN ('available', 'running')
+    WHERE kind = 'aether.sync_catalog' AND state = 'available'
 )`)).Scan(&queued); qErr == nil && queued {
 			out.Syncing = true
 		}

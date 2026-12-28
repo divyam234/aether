@@ -10,7 +10,10 @@ export AETHER_LISTEN_ADDR="127.0.0.1:${API_PORT}"
 export AETHER_ADDR="127.0.0.1:${API_PORT}"
 export AETHER_JWT_SECRET="${AETHER_JWT_SECRET:-e2e-test-jwt-secret-32-chars-minimum-1234}"
 export AETHER_DATA_DIR="$(mktemp -d /tmp/aether-e2e-data-XXXXXX)"
-export AETHER_OFFLINE_DISCOVERY="${AETHER_OFFLINE_DISCOVERY:-1}"
+export AETHER_CACHE_DIR="${AETHER_DATA_DIR}/cache"
+export AETHER_DB_SCHEMA="aether"
+export AETHER_OFFLINE_DISCOVERY="1"
+unset AETHER_WEB_DIR
 export AETHER_API_URL="http://127.0.0.1:${API_PORT}"
 export AETHER_WEB_URL="http://127.0.0.1:${WEB_PORT}"
 
