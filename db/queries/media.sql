@@ -259,6 +259,7 @@ WHERE id = $1;
 SELECT * FROM media_items
 WHERE (sqlc.narg('imdb')::text IS NOT NULL AND external_ids->>'imdb' = sqlc.narg('imdb')::text)
    OR (sqlc.narg('tmdb')::text IS NOT NULL AND external_ids->>'tmdb' = sqlc.narg('tmdb')::text)
+   OR (sqlc.narg('anilist')::text IS NOT NULL AND external_ids->>'anilist' = sqlc.narg('anilist')::text)
 LIMIT 1;
 
 -- name: ListMediaExternalIDPresence :many

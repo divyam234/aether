@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useStore } from "@tanstack/react-store";
 import {
   Bookmark,
+  Calendar,
   Clock,
   Compass,
   Ellipsis,
@@ -42,6 +43,7 @@ interface NavItem {
 const PRIMARY_NAV: readonly NavItem[] = [
   { to: "/", label: "Home", icon: Compass },
   { to: "/discover", label: "Discover", icon: Sparkles },
+  { to: "/calendar", label: "Calendar", icon: Calendar },
   { to: "/movies", label: "Movies", icon: Filmstrip },
   { to: "/tv", label: "TV & Anime", icon: Tv },
   { to: "/library", label: "Library", icon: LayoutCellsLarge },
@@ -65,6 +67,7 @@ const MOBILE_DOCK_NAV: readonly NavItem[] = [
 
 const MOBILE_MORE_NAV: readonly NavItem[] = [
   { to: "/discover", label: "Discover", icon: Sparkles },
+  { to: "/calendar", label: "Calendar", icon: Calendar },
   { to: "/movies", label: "Movies", icon: Filmstrip },
   { to: "/tv", label: "TV & Anime", icon: Tv },
   { to: "/continue", label: "Continue", icon: Clock },

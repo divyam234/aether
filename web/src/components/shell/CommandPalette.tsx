@@ -14,6 +14,8 @@ import { surfaceVariants } from "@/components/ui/variants";
 
 const QUICK_SCREENS = [
   { to: "/", label: "Home" },
+  { to: "/discover", label: "Discover" },
+  { to: "/calendar", label: "Release Calendar" },
   { to: "/library", label: "Library" },
   { to: "/search", label: "Advanced Search" },
   { to: "/sources", label: "Sources" },

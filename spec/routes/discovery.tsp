@@ -260,3 +260,97 @@ interface CatalogRoutes {
     | UnauthorizedError
     | InternalError;
 }
+
+@tag("Discovery")
+@useAuth(BearerAuth)
+interface ExploreDiscoveryRoutes {
+  @get
+  @route("/discover/explore")
+  @operationId("exploreDiscovery")
+  explore(
+    @query kind?: MediaKind,
+    @query provider?: DiscoveryProviderKind,
+    @query genre?: string,
+    @query yearMin?: int32,
+    @query yearMax?: int32,
+    @query minRating?: float64,
+    @query season?: string,
+    @query seasonYear?: int32,
+    @query sort?: string,
+  ): JsonResponse<200, DiscoveryExploreResponse> | UnauthorizedError | InternalError;
+
+  @get
+  @route("/discover/calendar")
+  @operationId("getReleaseCalendar")
+  calendar(
+    @query @minValue(1) @maxValue(30) days?: int32 = 14,
+    @query kind?: MediaKind,
+    @query trackedOnly?: boolean = false,
+  ): JsonResponse<200, ReleaseCalendarResponse> | UnauthorizedError | InternalError;
+
+  @get
+  @route("/discovery/providers")
+  @operationId("listDiscoveryProviders")
+  listProviders(): JsonResponse<200, DiscoveryProviderListResponse> | UnauthorizedError | InternalError;
+
+  @put
+  @route("/discovery/providers/{provider}")
+  @operationId("upsertDiscoveryProvider")
+  upsertProvider(
+    @path provider: DiscoveryProviderKind,
+    @body body: UpsertDiscoveryProviderRequest,
+  ):
+    | JsonResponse<200, DiscoveryProviderConfig>
+    | BadRequestError
+    | UnauthorizedError
+    | ForbiddenError
+    | InternalError;
+
+  @post
+  @route("/discovery/providers/{provider}/test")
+  @operationId("testDiscoveryProvider")
+  testProvider(@path provider: DiscoveryProviderKind):
+    | JsonResponse<200, DiscoveryProviderTestResponse>
+    | UnauthorizedError
+    | ForbiddenError
+    | InternalError;
+
+  @get
+  @route("/discovery/lists")
+  @operationId("listCuratedLists")
+  listLists(): JsonResponse<200, CuratedListResponse> | UnauthorizedError | InternalError;
+
+  @post
+  @route("/discovery/lists")
+  @operationId("createCuratedList")
+  createList(@body body: CreateCuratedListRequest):
+    | JsonResponse<201, CuratedList>
+    | BadRequestError
+    | UnauthorizedError
+    | ForbiddenError
+    | InternalError;
+
+  @patch(#{ implicitOptionality: false })
+  @route("/discovery/lists/{listId}")
+  @operationId("updateCuratedList")
+  updateList(
+    @path listId: Uuid,
+    @body body: UpdateCuratedListRequest,
+  ):
+    | JsonResponse<200, CuratedList>
+    | BadRequestError
+    | UnauthorizedError
+    | ForbiddenError
+    | NotFoundError
+    | InternalError;
+
+  @delete
+  @route("/discovery/lists/{listId}")
+  @operationId("deleteCuratedList")
+  deleteList(@path listId: Uuid):
+    | EmptyResponse<204>
+    | UnauthorizedError
+    | ForbiddenError
+    | NotFoundError
+    | InternalError;
+}

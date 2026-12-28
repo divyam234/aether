@@ -32,6 +32,10 @@ type Handler interface {
 	//
 	// POST /collections
 	CreateCollection(ctx context.Context, req *CreateCollectionRequest) (CreateCollectionRes, error)
+	// CreateCuratedList implements createCuratedList operation.
+	//
+	// POST /discovery/lists
+	CreateCuratedList(ctx context.Context, req *CreateCuratedListRequest) (CreateCuratedListRes, error)
 	// CreateDebridAccount implements createDebridAccount operation.
 	//
 	// POST /debrid
@@ -56,6 +60,10 @@ type Handler interface {
 	//
 	// DELETE /collections/{collectionId}
 	DeleteCollection(ctx context.Context, params DeleteCollectionParams) (DeleteCollectionRes, error)
+	// DeleteCuratedList implements deleteCuratedList operation.
+	//
+	// DELETE /discovery/lists/{listId}
+	DeleteCuratedList(ctx context.Context, params DeleteCuratedListParams) (DeleteCuratedListRes, error)
 	// DeleteDebridAccount implements deleteDebridAccount operation.
 	//
 	// DELETE /debrid/{accountId}
@@ -76,6 +84,10 @@ type Handler interface {
 	//
 	// DELETE /users/{userId}
 	DeleteUser(ctx context.Context, params DeleteUserParams) (DeleteUserRes, error)
+	// ExploreDiscovery implements exploreDiscovery operation.
+	//
+	// GET /discover/explore
+	ExploreDiscovery(ctx context.Context, params ExploreDiscoveryParams) (ExploreDiscoveryRes, error)
 	// GetCollection implements getCollection operation.
 	//
 	// GET /collections/{collectionId}
@@ -112,6 +124,10 @@ type Handler interface {
 	//
 	// POST /media/{mediaId}/playback-info
 	GetPlaybackInfo(ctx context.Context, req *PlaybackDecisionRequest, params GetPlaybackInfoParams) (GetPlaybackInfoRes, error)
+	// GetReleaseCalendar implements getReleaseCalendar operation.
+	//
+	// GET /discover/calendar
+	GetReleaseCalendar(ctx context.Context, params GetReleaseCalendarParams) (GetReleaseCalendarRes, error)
 	// GetServerTelemetry implements getServerTelemetry operation.
 	//
 	// GET /server/telemetry
@@ -144,10 +160,18 @@ type Handler interface {
 	//
 	// GET /collections
 	ListCollections(ctx context.Context) (ListCollectionsRes, error)
+	// ListCuratedLists implements listCuratedLists operation.
+	//
+	// GET /discovery/lists
+	ListCuratedLists(ctx context.Context) (ListCuratedListsRes, error)
 	// ListDebridAccounts implements listDebridAccounts operation.
 	//
 	// GET /debrid
 	ListDebridAccounts(ctx context.Context) (ListDebridAccountsRes, error)
+	// ListDiscoveryProviders implements listDiscoveryProviders operation.
+	//
+	// GET /discovery/providers
+	ListDiscoveryProviders(ctx context.Context) (ListDiscoveryProvidersRes, error)
 	// ListGenres implements listGenres operation.
 	//
 	// GET /genres
@@ -244,6 +268,10 @@ type Handler interface {
 	//
 	// POST /debrid/{accountId}/test
 	TestDebridAccount(ctx context.Context, params TestDebridAccountParams) (TestDebridAccountRes, error)
+	// TestDiscoveryProvider implements testDiscoveryProvider operation.
+	//
+	// POST /discovery/providers/{provider}/test
+	TestDiscoveryProvider(ctx context.Context, params TestDiscoveryProviderParams) (TestDiscoveryProviderRes, error)
 	// TriggerLibraryScan implements triggerLibraryScan operation.
 	//
 	// POST /libraries/{libraryId}/scan
@@ -256,6 +284,10 @@ type Handler interface {
 	//
 	// PATCH /collections/{collectionId}
 	UpdateCollection(ctx context.Context, req *UpdateCollectionRequest, params UpdateCollectionParams) (UpdateCollectionRes, error)
+	// UpdateCuratedList implements updateCuratedList operation.
+	//
+	// PATCH /discovery/lists/{listId}
+	UpdateCuratedList(ctx context.Context, req *UpdateCuratedListRequest, params UpdateCuratedListParams) (UpdateCuratedListRes, error)
 	// UpdateDebridAccount implements updateDebridAccount operation.
 	//
 	// PATCH /debrid/{accountId}
@@ -284,6 +316,10 @@ type Handler interface {
 	//
 	// POST /watch-party/{code}/state
 	UpdateWatchPartyState(ctx context.Context, req *UpdateWatchPartyStateRequest, params UpdateWatchPartyStateParams) (UpdateWatchPartyStateRes, error)
+	// UpsertDiscoveryProvider implements upsertDiscoveryProvider operation.
+	//
+	// PUT /discovery/providers/{provider}
+	UpsertDiscoveryProvider(ctx context.Context, req *UpsertDiscoveryProviderRequest, params UpsertDiscoveryProviderParams) (UpsertDiscoveryProviderRes, error)
 }
 
 // Server implements http server based on OpenAPI v3 specification and

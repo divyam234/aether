@@ -1099,6 +1099,422 @@ paths:
         - Debrid
       security:
         - BearerAuth: []
+  /discover/calendar:
+    get:
+      operationId: getReleaseCalendar
+      parameters:
+        - name: days
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 30
+            default: 14
+          explode: false
+        - name: kind
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/MediaKind'
+          explode: false
+        - name: trackedOnly
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: false
+          explode: false
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReleaseCalendarResponse'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Discovery
+      security:
+        - BearerAuth: []
+  /discover/explore:
+    get:
+      operationId: exploreDiscovery
+      parameters:
+        - name: kind
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/MediaKind'
+          explode: false
+        - name: provider
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/DiscoveryProviderKind'
+          explode: false
+        - name: genre
+          in: query
+          required: false
+          schema:
+            type: string
+          explode: false
+        - name: yearMin
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int32
+          explode: false
+        - name: yearMax
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int32
+          explode: false
+        - name: minRating
+          in: query
+          required: false
+          schema:
+            type: number
+            format: double
+          explode: false
+        - name: season
+          in: query
+          required: false
+          schema:
+            type: string
+          explode: false
+        - name: seasonYear
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int32
+          explode: false
+        - name: sort
+          in: query
+          required: false
+          schema:
+            type: string
+          explode: false
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DiscoveryExploreResponse'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Discovery
+      security:
+        - BearerAuth: []
+  /discovery/lists:
+    get:
+      operationId: listCuratedLists
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CuratedListResponse'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Discovery
+      security:
+        - BearerAuth: []
+    post:
+      operationId: createCuratedList
+      parameters: []
+      responses:
+        '201':
+          description: The request has succeeded and a new resource has been created as a result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CuratedList'
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Discovery
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCuratedListRequest'
+      security:
+        - BearerAuth: []
+  /discovery/lists/{listId}:
+    patch:
+      operationId: updateCuratedList
+      parameters:
+        - name: listId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Uuid'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CuratedList'
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Discovery
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateCuratedListRequest'
+      security:
+        - BearerAuth: []
+    delete:
+      operationId: deleteCuratedList
+      parameters:
+        - name: listId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Uuid'
+      responses:
+        '204':
+          description: 'There is no content to send for this request, but the headers may be useful. '
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Discovery
+      security:
+        - BearerAuth: []
+  /discovery/providers:
+    get:
+      operationId: listDiscoveryProviders
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DiscoveryProviderListResponse'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Discovery
+      security:
+        - BearerAuth: []
+  /discovery/providers/{provider}:
+    put:
+      operationId: upsertDiscoveryProvider
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/DiscoveryProviderKind'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DiscoveryProviderConfig'
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Discovery
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpsertDiscoveryProviderRequest'
+      security:
+        - BearerAuth: []
+  /discovery/providers/{provider}/test:
+    post:
+      operationId: testDiscoveryProvider
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/DiscoveryProviderKind'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DiscoveryProviderTestResponse'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Discovery
+      security:
+        - BearerAuth: []
   /genres:
     get:
       operationId: listGenres
@@ -3034,6 +3450,53 @@ components:
           $ref: '#/components/schemas/User'
         activeProfile:
           $ref: '#/components/schemas/Profile'
+    CalendarEntry:
+      type: object
+      required:
+        - id
+        - kind
+        - title
+        - airDate
+        - externalIds
+        - sourceProvider
+        - sourceName
+        - inLibrary
+        - hasLocalFile
+      properties:
+        id:
+          type: string
+        kind:
+          $ref: '#/components/schemas/MediaKind'
+        title:
+          type: string
+        episodeLabel:
+          type: string
+        airDate:
+          type: string
+        airTimestamp:
+          type: string
+          format: date-time
+        overview:
+          type: string
+        rating:
+          type: number
+          format: double
+        posterUrl:
+          type: string
+        backdropUrl:
+          type: string
+        externalIds:
+          $ref: '#/components/schemas/ExternalIds'
+        sourceProvider:
+          type: string
+        sourceName:
+          type: string
+        inLibrary:
+          type: boolean
+        localMediaId:
+          $ref: '#/components/schemas/Uuid'
+        hasLocalFile:
+          type: boolean
     CatalogBrowseResponse:
       type: object
       required:
@@ -3229,6 +3692,26 @@ components:
           type: string
         rules:
           $ref: '#/components/schemas/SmartCollectionRules'
+    CreateCuratedListRequest:
+      type: object
+      required:
+        - provider
+        - name
+        - externalRef
+      properties:
+        provider:
+          $ref: '#/components/schemas/CuratedListProvider'
+        name:
+          type: string
+        externalRef:
+          type: string
+        kind:
+          $ref: '#/components/schemas/CuratedListKind'
+        priority:
+          type: integer
+          format: int32
+        enabled:
+          type: boolean
     CreateDebridAccountRequest:
       type: object
       required:
@@ -3287,6 +3770,56 @@ components:
           $ref: '#/components/schemas/Uuid'
         episodeId:
           $ref: '#/components/schemas/Uuid'
+    CuratedList:
+      type: object
+      required:
+        - id
+        - provider
+        - name
+        - externalRef
+        - kind
+        - enabled
+        - priority
+        - createdAt
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        provider:
+          $ref: '#/components/schemas/CuratedListProvider'
+        name:
+          type: string
+        externalRef:
+          type: string
+        kind:
+          $ref: '#/components/schemas/CuratedListKind'
+        enabled:
+          type: boolean
+        priority:
+          type: integer
+          format: int32
+        createdAt:
+          type: string
+          format: date-time
+    CuratedListKind:
+      type: string
+      enum:
+        - movie
+        - series
+        - mixed
+    CuratedListProvider:
+      type: string
+      enum:
+        - mdblist
+        - trakt
+    CuratedListResponse:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CuratedList'
     DebridAccount:
       type: object
       required:
@@ -3416,6 +3949,146 @@ components:
         - pending
         - authorized
         - expired
+    DiscoveryExploreResponse:
+      type: object
+      required:
+        - shelves
+        - providers
+        - curatedLists
+      properties:
+        shelves:
+          type: array
+          items:
+            $ref: '#/components/schemas/DiscoveryShelf'
+        providers:
+          type: array
+          items:
+            $ref: '#/components/schemas/DiscoveryProviderConfig'
+        curatedLists:
+          type: array
+          items:
+            $ref: '#/components/schemas/CuratedList'
+    DiscoveryItem:
+      type: object
+      required:
+        - id
+        - kind
+        - title
+        - genres
+        - externalIds
+        - sourceProvider
+        - sourceName
+        - hasLocalFile
+      properties:
+        id:
+          type: string
+        kind:
+          $ref: '#/components/schemas/MediaKind'
+        title:
+          type: string
+        overview:
+          type: string
+        releaseYear:
+          type: integer
+          format: int32
+        rating:
+          type: number
+          format: double
+        genres:
+          type: array
+          items:
+            type: string
+        posterUrl:
+          type: string
+        backdropUrl:
+          type: string
+        externalIds:
+          $ref: '#/components/schemas/ExternalIds'
+        sourceProvider:
+          type: string
+        sourceName:
+          type: string
+        localMediaId:
+          $ref: '#/components/schemas/Uuid'
+        hasLocalFile:
+          type: boolean
+        reason:
+          type: string
+    DiscoveryProviderConfig:
+      type: object
+      required:
+        - provider
+        - configured
+        - enabled
+        - requiresKey
+        - fromEnv
+      properties:
+        provider:
+          $ref: '#/components/schemas/DiscoveryProviderKind'
+        configured:
+          type: boolean
+        enabled:
+          type: boolean
+        requiresKey:
+          type: boolean
+        keyPreview:
+          type: string
+        fromEnv:
+          type: boolean
+        updatedAt:
+          type: string
+          format: date-time
+    DiscoveryProviderKind:
+      type: string
+      enum:
+        - tmdb
+        - anilist
+        - mdblist
+        - trakt
+    DiscoveryProviderListResponse:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DiscoveryProviderConfig'
+    DiscoveryProviderTestResponse:
+      type: object
+      required:
+        - ok
+        - status
+      properties:
+        ok:
+          type: boolean
+        status:
+          type: string
+        message:
+          type: string
+    DiscoveryShelf:
+      type: object
+      required:
+        - id
+        - title
+        - provider
+        - kind
+        - items
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        subtitle:
+          type: string
+        provider:
+          type: string
+        kind:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DiscoveryItem'
     Episode:
       type: object
       required:
@@ -3655,6 +4328,8 @@ components:
           $ref: '#/components/schemas/MediaKind'
         externalId:
           type: string
+        externalIds:
+          $ref: '#/components/schemas/ExternalIds'
         addonId:
           $ref: '#/components/schemas/Uuid'
         title:
@@ -4167,6 +4842,19 @@ components:
           type: string
         password:
           type: string
+    ReleaseCalendarResponse:
+      type: object
+      required:
+        - days
+        - items
+      properties:
+        days:
+          type: integer
+          format: int32
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CalendarEntry'
     ScanTriggerResponse:
       type: object
       required:
@@ -4460,6 +5148,20 @@ components:
           type: string
         rules:
           $ref: '#/components/schemas/SmartCollectionRules'
+    UpdateCuratedListRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        externalRef:
+          type: string
+        kind:
+          $ref: '#/components/schemas/CuratedListKind'
+        priority:
+          type: integer
+          format: int32
+        enabled:
+          type: boolean
     UpdateDebridAccountRequest:
       type: object
       properties:
@@ -4573,6 +5275,13 @@ components:
         playbackRate:
           type: number
           format: double
+    UpsertDiscoveryProviderRequest:
+      type: object
+      properties:
+        apiKey:
+          type: string
+        enabled:
+          type: boolean
     UpsertSegmentInput:
       type: object
       required:

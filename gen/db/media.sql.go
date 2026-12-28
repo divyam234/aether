@@ -214,16 +214,18 @@ const findMediaItemByExternalID = `-- name: FindMediaItemByExternalID :one
 SELECT id, kind, title, original_title, overview, release_year, rating, runtime_seconds, genres, external_ids, poster_key, backdrop_key, accent_color, search_vector, created_at, updated_at, content_rating, content_rating_rank, tagline, studios, metadata_locked FROM media_items
 WHERE ($1::text IS NOT NULL AND external_ids->>'imdb' = $1::text)
    OR ($2::text IS NOT NULL AND external_ids->>'tmdb' = $2::text)
+   OR ($3::text IS NOT NULL AND external_ids->>'anilist' = $3::text)
 LIMIT 1
 `
 
 type FindMediaItemByExternalIDParams struct {
-	Imdb pgtype.Text `json:"imdb"`
-	Tmdb pgtype.Text `json:"tmdb"`
+	Imdb    pgtype.Text `json:"imdb"`
+	Tmdb    pgtype.Text `json:"tmdb"`
+	Anilist pgtype.Text `json:"anilist"`
 }
 
 func (q *Queries) FindMediaItemByExternalID(ctx context.Context, arg FindMediaItemByExternalIDParams) (MediaItem, error) {
-	row := q.db.QueryRow(ctx, findMediaItemByExternalID, arg.Imdb, arg.Tmdb)
+	row := q.db.QueryRow(ctx, findMediaItemByExternalID, arg.Imdb, arg.Tmdb, arg.Anilist)
 	var i MediaItem
 	err := row.Scan(
 		&i.ID,

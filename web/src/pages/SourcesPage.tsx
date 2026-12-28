@@ -4,14 +4,23 @@ import { useStore } from "@tanstack/react-store";
 import {
   ArrowUpRightFromSquare,
   Cloud,
+  Globe,
   Key,
+  ListUl,
   Plus,
   Server,
   Thunderbolt,
   TrashBin,
 } from "@gravity-ui/icons";
 import { toast } from "sonner";
-import { api, extractErrorMessage, type DebridProvider } from "@/api/client";
+import {
+  api,
+  extractErrorMessage,
+  type CuratedListKind,
+  type CuratedListProvider,
+  type DebridProvider,
+  type DiscoveryProviderKind,
+} from "@/api/client";
 import { appStore } from "@/state/store";
 import {
   Badge,
@@ -28,7 +37,12 @@ import {
   Switch,
 } from "@/components/ui/primitives";
 
-type ActiveSourcesDialog = "addon" | "debrid" | null;
+type ActiveSourcesDialog =
+  | { kind: "addon" }
+  | { kind: "debrid" }
+  | { kind: "discovery-key"; provider: DiscoveryProviderKind }
+  | { kind: "curated-list" }
+  | null;
 
 const DEBRID_PROVIDER_OPTIONS = [
   { value: "realdebrid", label: "Real-Debrid" },
@@ -39,6 +53,43 @@ const DEBRID_PROVIDER_OPTIONS = [
   { value: "offcloud", label: "Offcloud" },
   { value: "easydebrid", label: "EasyDebrid" },
 ] as const;
+
+const CURATED_PROVIDER_OPTIONS = [
+  { value: "trakt", label: "Trakt" },
+  { value: "mdblist", label: "MDBList" },
+] as const;
+
+const CURATED_KIND_OPTIONS = [
+  { value: "mixed", label: "Mixed" },
+  { value: "movie", label: "Movies" },
+  { value: "series", label: "Series" },
+] as const;
+
+const DISCOVERY_PROVIDER_META: Record<
+  DiscoveryProviderKind,
+  { name: string; description: string; placeholder: string }
+> = {
+  tmdb: {
+    name: "TMDB",
+    description: "Movies, TV discover, upcoming calendar & recommendations",
+    placeholder: "Paste TMDB v3 API key or v4 Read Access Token",
+  },
+  anilist: {
+    name: "AniList",
+    description: "Seasonal anime & airing schedule (no key required)",
+    placeholder: "",
+  },
+  mdblist: {
+    name: "MDBList",
+    description: "Community & personal curated lists",
+    placeholder: "Paste MDBList API key",
+  },
+  trakt: {
+    name: "Trakt",
+    description: "Trending, anticipated & user lists",
+    placeholder: "Paste Trakt Client ID",
+  },
+};
 
 function providerDisplayName(provider: DebridProvider): string {
   return (
@@ -257,12 +308,210 @@ function AddDebridDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
+function ConfigureDiscoveryKeyDialog({
+  provider,
+  onClose,
+}: {
+  provider: DiscoveryProviderKind;
+  onClose: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const [apiKey, setApiKey] = useState("");
+  const meta = DISCOVERY_PROVIDER_META[provider];
+
+  const saveKey = useMutation({
+    mutationFn: async () => {
+      const { data, error } = await api.PUT("/discovery/providers/{provider}", {
+        params: { path: { provider } },
+        body: { apiKey: apiKey.trim(), enabled: true },
+      });
+      if (error || !data) throw new Error(extractErrorMessage(error));
+      return data;
+    },
+    onSuccess: () => {
+      toast.success(`Saved ${meta.name} credentials`);
+      onClose();
+      void queryClient.invalidateQueries({ queryKey: ["discovery-providers"] });
+      void queryClient.invalidateQueries({ queryKey: ["discover-explore"] });
+      void queryClient.invalidateQueries({ queryKey: ["release-calendar"] });
+    },
+    onError: (err) => toast.error(extractErrorMessage(err)),
+  });
+
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      title={`Configure ${meta.name}`}
+      description="Keys are encrypted at rest with AES-256-GCM and never returned in API responses."
+    >
+      <div className="space-y-3">
+        <FormField label="API Key / Client ID" htmlFor="discovery-key">
+          <Input
+            id="discovery-key"
+            data-testid="discovery-key-input"
+            type="password"
+            mono
+            value={apiKey}
+            onChange={(e) => setApiKey(e.target.value)}
+            placeholder={meta.placeholder}
+          />
+        </FormField>
+        <div className="flex justify-end gap-2 pt-2">
+          <Button variant="ghost" size="sm" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button
+            variant="accent"
+            size="sm"
+            data-testid="discovery-key-save-btn"
+            disabled={!apiKey.trim() || saveKey.isPending}
+            onClick={() => saveKey.mutate()}
+          >
+            Save Key
+          </Button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
+function AddCuratedListDialog({ onClose }: { onClose: () => void }) {
+  const queryClient = useQueryClient();
+  const [provider, setProvider] = useState<CuratedListProvider>("trakt");
+  const [name, setName] = useState("");
+  const [externalRef, setExternalRef] = useState("");
+  const [kind, setKind] = useState<CuratedListKind>("mixed");
+  const [priority, setPriority] = useState("100");
+
+  const createList = useMutation({
+    mutationFn: async () => {
+      const { data, error } = await api.POST("/discovery/lists", {
+        body: {
+          provider,
+          name: name.trim(),
+          externalRef: externalRef.trim(),
+          kind,
+          priority: Number(priority) || 100,
+          enabled: true,
+        },
+      });
+      if (error || !data) throw new Error(extractErrorMessage(error));
+      return data;
+    },
+    onSuccess: (list) => {
+      toast.success(`Added curated list "${list.name}"`);
+      onClose();
+      void queryClient.invalidateQueries({ queryKey: ["curated-lists"] });
+      void queryClient.invalidateQueries({ queryKey: ["discover-explore"] });
+    },
+    onError: (err) => toast.error(extractErrorMessage(err)),
+  });
+
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      title="Add Curated List"
+      description="Connect a Trakt preset/list or MDBList URL/ID to surface as a Discover shelf."
+    >
+      <div className="space-y-3">
+        <FormField label="Provider" htmlFor="curated-provider">
+          <Select
+            id="curated-provider"
+            value={provider}
+            onValueChange={setProvider}
+            options={CURATED_PROVIDER_OPTIONS}
+            fullWidth
+          />
+        </FormField>
+        <FormField label="Shelf Name" htmlFor="curated-name">
+          <Input
+            id="curated-name"
+            data-testid="curated-list-name-input"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Trending Movies"
+          />
+        </FormField>
+        <FormField
+          label={
+            provider === "trakt"
+              ? "Reference (e.g. trending/movies or users/alice/lists/scifi)"
+              : "Reference (numeric ID, user/slug, or full mdblist.com URL)"
+          }
+          htmlFor="curated-ref"
+        >
+          <Input
+            id="curated-ref"
+            data-testid="curated-list-ref-input"
+            mono
+            value={externalRef}
+            onChange={(e) => setExternalRef(e.target.value)}
+            placeholder={
+              provider === "trakt" ? "trending/movies" : "alice/top-sci-fi"
+            }
+          />
+        </FormField>
+        <div className="grid grid-cols-2 gap-2.5">
+          <FormField label="Content Kind" htmlFor="curated-kind">
+            <Select
+              id="curated-kind"
+              value={kind}
+              onValueChange={setKind}
+              options={CURATED_KIND_OPTIONS}
+              fullWidth
+            />
+          </FormField>
+          <FormField label="Priority" htmlFor="curated-priority">
+            <Input
+              id="curated-priority"
+              type="number"
+              value={priority}
+              onChange={(e) => setPriority(e.target.value)}
+            />
+          </FormField>
+        </div>
+        <div className="flex justify-end gap-2 pt-2">
+          <Button variant="ghost" size="sm" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button
+            variant="accent"
+            size="sm"
+            data-testid="curated-list-save-btn"
+            disabled={
+              !name.trim() || !externalRef.trim() || createList.isPending
+            }
+            onClick={() => createList.mutate()}
+          >
+            Add List
+          </Button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
 export function SourcesPage() {
   const queryClient = useQueryClient();
   const user = useStore(appStore, (s) => s.user);
   const isAdmin = user?.role === "admin";
   const [activeDialog, setActiveDialog] = useState<ActiveSourcesDialog>(null);
   const [testingId, setTestingId] = useState<string | null>(null);
+  const [testingDiscovery, setTestingDiscovery] =
+    useState<DiscoveryProviderKind | null>(null);
+
+  const invalidateDiscoveryAll = () => {
+    void queryClient.invalidateQueries({ queryKey: ["discovery-providers"] });
+    void queryClient.invalidateQueries({ queryKey: ["curated-lists"] });
+    void queryClient.invalidateQueries({ queryKey: ["discover-explore"] });
+    void queryClient.invalidateQueries({ queryKey: ["release-calendar"] });
+  };
 
   const { data: addons = [], isLoading } = useQuery({
     queryKey: ["addons"],
@@ -276,6 +525,23 @@ export function SourcesPage() {
     queryKey: ["debrid-accounts"],
     queryFn: async () => {
       const { data } = await api.GET("/debrid");
+      return data?.items ?? [];
+    },
+  });
+
+  const { data: discoveryProviders = [], isLoading: providersLoading } =
+    useQuery({
+      queryKey: ["discovery-providers"],
+      queryFn: async () => {
+        const { data } = await api.GET("/discovery/providers");
+        return data?.items ?? [];
+      },
+    });
+
+  const { data: curatedLists = [], isLoading: listsLoading } = useQuery({
+    queryKey: ["curated-lists"],
+    queryFn: async () => {
+      const { data } = await api.GET("/discovery/lists");
       return data?.items ?? [];
     },
   });
@@ -362,12 +628,77 @@ export function SourcesPage() {
     onSettled: () => setTestingId(null),
   });
 
+  const toggleDiscoveryProvider = useMutation({
+    mutationFn: async ({
+      provider,
+      enabled,
+    }: {
+      provider: DiscoveryProviderKind;
+      enabled: boolean;
+    }) => {
+      const { error } = await api.PUT("/discovery/providers/{provider}", {
+        params: { path: { provider } },
+        body: { enabled },
+      });
+      if (error) throw new Error(extractErrorMessage(error));
+    },
+    onSuccess: invalidateDiscoveryAll,
+    onError: (err) => toast.error(extractErrorMessage(err)),
+  });
+
+  const testDiscoveryProvider = useMutation({
+    mutationFn: async (provider: DiscoveryProviderKind) => {
+      setTestingDiscovery(provider);
+      const { data, error } = await api.POST(
+        "/discovery/providers/{provider}/test",
+        { params: { path: { provider } } },
+      );
+      if (error || !data) throw new Error(extractErrorMessage(error));
+      return data;
+    },
+    onSuccess: (res) => {
+      if (res.ok) {
+        toast.success(res.message || `Provider reachable (${res.status})`);
+      } else {
+        toast.error(res.message || "Provider test failed");
+      }
+    },
+    onError: (err) => toast.error(extractErrorMessage(err)),
+    onSettled: () => setTestingDiscovery(null),
+  });
+
+  const toggleCuratedList = useMutation({
+    mutationFn: async ({ id, enabled }: { id: string; enabled: boolean }) => {
+      const { error } = await api.PATCH("/discovery/lists/{listId}", {
+        params: { path: { listId: id } },
+        body: { enabled },
+      });
+      if (error) throw new Error(extractErrorMessage(error));
+    },
+    onSuccess: invalidateDiscoveryAll,
+    onError: (err) => toast.error(extractErrorMessage(err)),
+  });
+
+  const deleteCuratedList = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await api.DELETE("/discovery/lists/{listId}", {
+        params: { path: { listId: id } },
+      });
+      if (error) throw new Error(extractErrorMessage(error));
+    },
+    onSuccess: () => {
+      toast.success("Curated list removed");
+      invalidateDiscoveryAll();
+    },
+    onError: (err) => toast.error(extractErrorMessage(err)),
+  });
+
   return (
     <div className="p-6 sm:p-10 space-y-8">
       <PageHeader
         icon={Server}
         title="Sources & Add-ons"
-        subtitle="Stremio manifests and multi-debrid accounts resolved alongside local libraries"
+        subtitle="Stremio manifests, multi-debrid accounts, discovery providers, and curated shelves"
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {isAdmin && (
@@ -375,7 +706,7 @@ export function SourcesPage() {
                 variant="surface"
                 size="sm"
                 data-testid="add-debrid-btn"
-                onClick={() => setActiveDialog("debrid")}
+                onClick={() => setActiveDialog({ kind: "debrid" })}
               >
                 <Key className="w-4 h-4" /> Add Debrid
               </Button>
@@ -384,7 +715,7 @@ export function SourcesPage() {
               variant="accent"
               size="sm"
               data-testid="install-addon-btn"
-              onClick={() => setActiveDialog("addon")}
+              onClick={() => setActiveDialog({ kind: "addon" })}
             >
               <Plus className="w-4 h-4" /> Install Add-on
             </Button>
@@ -665,11 +996,295 @@ export function SourcesPage() {
         )}
       </section>
 
-      {activeDialog === "addon" && (
+      {/* Discovery Providers */}
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold">Discovery Providers</h2>
+          <span className="font-mono tabular-nums text-[11px] text-ink-subtle">
+            Live metadata, seasonal anime, lists &amp; release calendar
+          </span>
+        </div>
+
+        {providersLoading ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {(["dp-sk-1", "dp-sk-2", "dp-sk-3", "dp-sk-4"] as const).map(
+              (key) => (
+                <Surface
+                  key={key}
+                  variant="card"
+                  radius="2xl"
+                  padding="md"
+                  className="space-y-4"
+                >
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="flex items-center gap-3 flex-1">
+                      <div className="w-9 h-9 rounded-xl aether-skeleton shrink-0" />
+                      <div className="space-y-1.5 flex-1">
+                        <div className="h-5 w-32 rounded aether-skeleton" />
+                        <div className="h-4 w-56 rounded aether-skeleton" />
+                      </div>
+                    </div>
+                    <div className="w-11 h-6 rounded-full aether-skeleton shrink-0" />
+                  </div>
+                  <div className="pt-2 border-t border-line-subtle flex items-center justify-between">
+                    <div className="h-[15px] w-28 rounded aether-skeleton" />
+                    <div className="h-6 w-32 rounded-xl aether-skeleton" />
+                  </div>
+                </Surface>
+              ),
+            )}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {discoveryProviders.map((p) => {
+              const meta = DISCOVERY_PROVIDER_META[p.provider];
+              const badgeTone = !p.enabled
+                ? "neutral"
+                : p.fromEnv
+                  ? "info"
+                  : p.configured
+                    ? "success"
+                    : "warning";
+              const badgeLabel = !p.enabled
+                ? "Disabled"
+                : p.fromEnv
+                  ? "Env Key"
+                  : p.configured
+                    ? "Active"
+                    : "Key Required";
+
+              return (
+                <Surface
+                  key={p.provider}
+                  variant="card"
+                  radius="2xl"
+                  padding="md"
+                  className="space-y-4"
+                >
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-9 h-9 rounded-xl bg-info-soft text-info flex items-center justify-center shrink-0">
+                        <Globe className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-semibold">
+                            {meta.name}
+                          </span>
+                          <Badge tone={badgeTone} shape="tag" mono>
+                            {badgeLabel}
+                          </Badge>
+                        </div>
+                        <p className="text-[11px] text-ink-muted mt-0.5 line-clamp-1">
+                          {meta.description}
+                        </p>
+                      </div>
+                    </div>
+                    {isAdmin ? (
+                      <Switch
+                        checked={p.enabled}
+                        ariaLabel={`Toggle ${meta.name}`}
+                        onCheckedChange={(enabled) =>
+                          toggleDiscoveryProvider.mutate({
+                            provider: p.provider,
+                            enabled,
+                          })
+                        }
+                      />
+                    ) : (
+                      <Badge tone={badgeTone} shape="pill" mono>
+                        {badgeLabel}
+                      </Badge>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-line-subtle">
+                    <span className="font-mono tabular-nums text-[10px] text-ink-subtle">
+                      {p.keyPreview
+                        ? `Key: ${p.keyPreview}`
+                        : p.requiresKey
+                          ? "No API key stored"
+                          : "Public GraphQL"}
+                    </span>
+                    {isAdmin && (
+                      <div className="flex items-center gap-2">
+                        {p.requiresKey && (
+                          <Button
+                            variant="surface"
+                            size="xs"
+                            data-testid={`configure-provider-${p.provider}`}
+                            onClick={() =>
+                              setActiveDialog({
+                                kind: "discovery-key",
+                                provider: p.provider,
+                              })
+                            }
+                          >
+                            <Key className="w-3.5 h-3.5" /> Configure Key
+                          </Button>
+                        )}
+                        <Button
+                          variant="surface"
+                          size="xs"
+                          disabled={
+                            testingDiscovery === p.provider ||
+                            (p.requiresKey && !p.configured)
+                          }
+                          onClick={() =>
+                            testDiscoveryProvider.mutate(p.provider)
+                          }
+                        >
+                          <SwapLabel
+                            active={
+                              testingDiscovery === p.provider
+                                ? "Testing…"
+                                : "Test"
+                            }
+                            options={["Test", "Testing…"]}
+                          />
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                </Surface>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* Curated Shelves (MDBList & Trakt) */}
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-semibold">
+              Curated Shelves (MDBList &amp; Trakt)
+            </h2>
+            <p className="font-mono tabular-nums text-[11px] text-ink-subtle mt-0.5">
+              {curatedLists.length} configured
+            </p>
+          </div>
+          {isAdmin && (
+            <Button
+              variant="surface"
+              size="sm"
+              data-testid="add-curated-list-btn"
+              onClick={() => setActiveDialog({ kind: "curated-list" })}
+            >
+              <Plus className="w-4 h-4" /> Add Curated List
+            </Button>
+          )}
+        </div>
+
+        {listsLoading ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {(["cl-sk-1", "cl-sk-2"] as const).map((key) => (
+              <Surface
+                key={key}
+                variant="card"
+                radius="2xl"
+                padding="md"
+                className="space-y-4"
+              >
+                <div className="flex items-start justify-between gap-4">
+                  <div className="space-y-1.5 flex-1">
+                    <div className="h-5 w-40 rounded aether-skeleton" />
+                    <div className="h-[15px] w-48 rounded aether-skeleton" />
+                  </div>
+                  <div className="w-11 h-6 rounded-full aether-skeleton shrink-0" />
+                </div>
+                <div className="pt-2 border-t border-line-subtle flex items-center justify-between">
+                  <div className="h-[15px] w-24 rounded aether-skeleton" />
+                  <div className="h-6 w-28 rounded-xl aether-skeleton" />
+                </div>
+              </Surface>
+            ))}
+          </div>
+        ) : curatedLists.length === 0 ? (
+          <EmptyState
+            icon={ListUl}
+            message="No curated lists configured. Add Trakt presets like trending/movies or MDBList URLs to display custom shelves in Discover."
+          />
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {curatedLists.map((list) => (
+              <Surface
+                key={list.id}
+                variant="card"
+                radius="2xl"
+                padding="md"
+                className="space-y-4"
+              >
+                <div className="flex items-start justify-between gap-4">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-semibold truncate">
+                        {list.name}
+                      </span>
+                      <Badge tone="neutral" shape="tag">
+                        {list.provider === "trakt" ? "Trakt" : "MDBList"}
+                      </Badge>
+                      <Badge tone="info" shape="tag" mono>
+                        {list.kind}
+                      </Badge>
+                    </div>
+                    <div className="font-mono text-[10px] text-ink-faint truncate mt-1">
+                      {list.externalRef}
+                    </div>
+                  </div>
+                  {isAdmin ? (
+                    <Switch
+                      checked={list.enabled}
+                      ariaLabel={`Toggle ${list.name}`}
+                      onCheckedChange={(enabled) =>
+                        toggleCuratedList.mutate({ id: list.id, enabled })
+                      }
+                    />
+                  ) : (
+                    <Badge
+                      tone={list.enabled ? "success" : "neutral"}
+                      shape="pill"
+                      mono
+                    >
+                      {list.enabled ? "Enabled" : "Paused"}
+                    </Badge>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-line-subtle">
+                  <span className="font-mono tabular-nums text-[10px] text-ink-subtle">
+                    Priority #{list.priority}
+                  </span>
+                  {isAdmin && (
+                    <HoldToConfirmButton
+                      disabled={deleteCuratedList.isPending}
+                      onConfirm={() => deleteCuratedList.mutate(list.id)}
+                      hint="Hold to remove curated list"
+                    >
+                      <TrashBin className="w-3.5 h-3.5" /> Hold to Remove
+                    </HoldToConfirmButton>
+                  )}
+                </div>
+              </Surface>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {activeDialog?.kind === "addon" && (
         <InstallAddonDialog onClose={() => setActiveDialog(null)} />
       )}
-      {activeDialog === "debrid" && (
+      {activeDialog?.kind === "debrid" && (
         <AddDebridDialog onClose={() => setActiveDialog(null)} />
+      )}
+      {activeDialog?.kind === "discovery-key" && (
+        <ConfigureDiscoveryKeyDialog
+          provider={activeDialog.provider}
+          onClose={() => setActiveDialog(null)}
+        />
+      )}
+      {activeDialog?.kind === "curated-list" && (
+        <AddCuratedListDialog onClose={() => setActiveDialog(null)} />
       )}
     </div>
   );

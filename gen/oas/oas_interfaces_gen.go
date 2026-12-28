@@ -25,6 +25,10 @@ type CreateCollectionRes interface {
 	createCollectionRes()
 }
 
+type CreateCuratedListRes interface {
+	createCuratedListRes()
+}
+
 type CreateDebridAccountRes interface {
 	createDebridAccountRes()
 }
@@ -49,6 +53,10 @@ type DeleteCollectionRes interface {
 	deleteCollectionRes()
 }
 
+type DeleteCuratedListRes interface {
+	deleteCuratedListRes()
+}
+
 type DeleteDebridAccountRes interface {
 	deleteDebridAccountRes()
 }
@@ -67,6 +75,10 @@ type DeleteProfileRes interface {
 
 type DeleteUserRes interface {
 	deleteUserRes()
+}
+
+type ExploreDiscoveryRes interface {
+	exploreDiscoveryRes()
 }
 
 type GetCollectionRes interface {
@@ -105,6 +117,10 @@ type GetPlaybackInfoRes interface {
 	getPlaybackInfoRes()
 }
 
+type GetReleaseCalendarRes interface {
+	getReleaseCalendarRes()
+}
+
 type GetServerTelemetryRes interface {
 	getServerTelemetryRes()
 }
@@ -137,8 +153,16 @@ type ListCollectionsRes interface {
 	listCollectionsRes()
 }
 
+type ListCuratedListsRes interface {
+	listCuratedListsRes()
+}
+
 type ListDebridAccountsRes interface {
 	listDebridAccountsRes()
+}
+
+type ListDiscoveryProvidersRes interface {
+	listDiscoveryProvidersRes()
 }
 
 type ListGenresRes interface {
@@ -237,6 +261,10 @@ type TestDebridAccountRes interface {
 	testDebridAccountRes()
 }
 
+type TestDiscoveryProviderRes interface {
+	testDiscoveryProviderRes()
+}
+
 type TriggerLibraryScanRes interface {
 	triggerLibraryScanRes()
 }
@@ -247,6 +275,10 @@ type UpdateAddonRes interface {
 
 type UpdateCollectionRes interface {
 	updateCollectionRes()
+}
+
+type UpdateCuratedListRes interface {
+	updateCuratedListRes()
 }
 
 type UpdateDebridAccountRes interface {
@@ -275,4 +307,8 @@ type UpdateUserRoleRes interface {
 
 type UpdateWatchPartyStateRes interface {
 	updateWatchPartyStateRes()
+}
+
+type UpsertDiscoveryProviderRes interface {
+	upsertDiscoveryProviderRes()
 }

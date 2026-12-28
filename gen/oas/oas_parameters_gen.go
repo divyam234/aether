@@ -602,6 +602,78 @@ func decodeDeleteCollectionParams(args [1]string, argsEscaped bool, r *http.Requ
 	return params, nil
 }
 
+// DeleteCuratedListParams is parameters of deleteCuratedList operation.
+type DeleteCuratedListParams struct {
+	ListId UUID
+}
+
+func unpackDeleteCuratedListParams(packed middleware.Parameters) (params DeleteCuratedListParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "listId",
+			In:   "path",
+		}
+		params.ListId = packed[key].(UUID)
+	}
+	return params
+}
+
+func decodeDeleteCuratedListParams(args [1]string, argsEscaped bool, r *http.Request) (params DeleteCuratedListParams, _ error) {
+	// Decode path: listId.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "listId",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				var paramsDotListIdVal uuid.UUID
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToUUID(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotListIdVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.ListId = UUID(paramsDotListIdVal)
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "listId",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // DeleteDebridAccountParams is parameters of deleteDebridAccount operation.
 type DeleteDebridAccountParams struct {
 	AccountId UUID
@@ -956,6 +1028,523 @@ func decodeDeleteUserParams(args [1]string, argsEscaped bool, r *http.Request) (
 		return params, &ogenerrors.DecodeParamError{
 			Name: "userId",
 			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// ExploreDiscoveryParams is parameters of exploreDiscovery operation.
+type ExploreDiscoveryParams struct {
+	Kind       OptMediaKind             `json:",omitempty,omitzero"`
+	Provider   OptDiscoveryProviderKind `json:",omitempty,omitzero"`
+	Genre      OptString                `json:",omitempty,omitzero"`
+	YearMin    OptInt32                 `json:",omitempty,omitzero"`
+	YearMax    OptInt32                 `json:",omitempty,omitzero"`
+	MinRating  OptFloat64               `json:",omitempty,omitzero"`
+	Season     OptString                `json:",omitempty,omitzero"`
+	SeasonYear OptInt32                 `json:",omitempty,omitzero"`
+	Sort       OptString                `json:",omitempty,omitzero"`
+}
+
+func unpackExploreDiscoveryParams(packed middleware.Parameters) (params ExploreDiscoveryParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "kind",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Kind = v.(OptMediaKind)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "provider",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Provider = v.(OptDiscoveryProviderKind)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "genre",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Genre = v.(OptString)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "yearMin",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.YearMin = v.(OptInt32)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "yearMax",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.YearMax = v.(OptInt32)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "minRating",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.MinRating = v.(OptFloat64)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "season",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Season = v.(OptString)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "seasonYear",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.SeasonYear = v.(OptInt32)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "sort",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Sort = v.(OptString)
+		}
+	}
+	return params
+}
+
+func decodeExploreDiscoveryParams(args [0]string, argsEscaped bool, r *http.Request) (params ExploreDiscoveryParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode query: kind.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "kind",
+			Style:   uri.QueryStyleForm,
+			Explode: false,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotKindVal MediaKind
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotKindVal = MediaKind(c)
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Kind.SetTo(paramsDotKindVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.Kind.Get(); ok {
+					if err := func() error {
+						if err := value.Validate(); err != nil {
+							return err
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "kind",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: provider.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "provider",
+			Style:   uri.QueryStyleForm,
+			Explode: false,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotProviderVal DiscoveryProviderKind
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotProviderVal = DiscoveryProviderKind(c)
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Provider.SetTo(paramsDotProviderVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.Provider.Get(); ok {
+					if err := func() error {
+						if err := value.Validate(); err != nil {
+							return err
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "provider",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: genre.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "genre",
+			Style:   uri.QueryStyleForm,
+			Explode: false,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotGenreVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotGenreVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Genre.SetTo(paramsDotGenreVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "genre",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: yearMin.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "yearMin",
+			Style:   uri.QueryStyleForm,
+			Explode: false,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotYearMinVal int32
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToInt32(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotYearMinVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.YearMin.SetTo(paramsDotYearMinVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "yearMin",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: yearMax.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "yearMax",
+			Style:   uri.QueryStyleForm,
+			Explode: false,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotYearMaxVal int32
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToInt32(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotYearMaxVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.YearMax.SetTo(paramsDotYearMaxVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "yearMax",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: minRating.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "minRating",
+			Style:   uri.QueryStyleForm,
+			Explode: false,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotMinRatingVal float64
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToFloat64(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotMinRatingVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.MinRating.SetTo(paramsDotMinRatingVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.MinRating.Get(); ok {
+					if err := func() error {
+						if err := (validate.Float{}).Validate(float64(value)); err != nil {
+							return errors.Wrap(err, "float")
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "minRating",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: season.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "season",
+			Style:   uri.QueryStyleForm,
+			Explode: false,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotSeasonVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotSeasonVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Season.SetTo(paramsDotSeasonVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "season",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: seasonYear.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "seasonYear",
+			Style:   uri.QueryStyleForm,
+			Explode: false,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotSeasonYearVal int32
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToInt32(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotSeasonYearVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.SeasonYear.SetTo(paramsDotSeasonYearVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "seasonYear",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: sort.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "sort",
+			Style:   uri.QueryStyleForm,
+			Explode: false,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotSortVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotSortVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Sort.SetTo(paramsDotSortVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "sort",
+			In:   "query",
 			Err:  err,
 		}
 	}
@@ -1432,6 +2021,222 @@ func decodeGetPlaybackInfoParams(args [1]string, argsEscaped bool, r *http.Reque
 		return params, &ogenerrors.DecodeParamError{
 			Name: "mediaId",
 			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// GetReleaseCalendarParams is parameters of getReleaseCalendar operation.
+type GetReleaseCalendarParams struct {
+	Days        OptInt32     `json:",omitempty,omitzero"`
+	Kind        OptMediaKind `json:",omitempty,omitzero"`
+	TrackedOnly OptBool      `json:",omitempty,omitzero"`
+}
+
+func unpackGetReleaseCalendarParams(packed middleware.Parameters) (params GetReleaseCalendarParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "days",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Days = v.(OptInt32)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "kind",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Kind = v.(OptMediaKind)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "trackedOnly",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.TrackedOnly = v.(OptBool)
+		}
+	}
+	return params
+}
+
+func decodeGetReleaseCalendarParams(args [0]string, argsEscaped bool, r *http.Request) (params GetReleaseCalendarParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Set default value for query: days.
+	{
+		val := int32(14)
+		params.Days.SetTo(val)
+	}
+	// Decode query: days.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "days",
+			Style:   uri.QueryStyleForm,
+			Explode: false,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotDaysVal int32
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToInt32(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotDaysVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Days.SetTo(paramsDotDaysVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.Days.Get(); ok {
+					if err := func() error {
+						if err := (validate.Int{
+							MinSet:        true,
+							Min:           1,
+							MaxSet:        true,
+							Max:           30,
+							MinExclusive:  false,
+							MaxExclusive:  false,
+							MultipleOfSet: false,
+							MultipleOf:    0,
+							Pattern:       nil,
+						}).Validate(int64(value)); err != nil {
+							return errors.Wrap(err, "int")
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "days",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: kind.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "kind",
+			Style:   uri.QueryStyleForm,
+			Explode: false,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotKindVal MediaKind
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotKindVal = MediaKind(c)
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Kind.SetTo(paramsDotKindVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.Kind.Get(); ok {
+					if err := func() error {
+						if err := value.Validate(); err != nil {
+							return err
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "kind",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Set default value for query: trackedOnly.
+	{
+		val := bool(false)
+		params.TrackedOnly.SetTo(val)
+	}
+	// Decode query: trackedOnly.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "trackedOnly",
+			Style:   uri.QueryStyleForm,
+			Explode: false,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotTrackedOnlyVal bool
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToBool(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotTrackedOnlyVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.TrackedOnly.SetTo(paramsDotTrackedOnlyVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "trackedOnly",
+			In:   "query",
 			Err:  err,
 		}
 	}
@@ -3436,6 +4241,79 @@ func decodeTestDebridAccountParams(args [1]string, argsEscaped bool, r *http.Req
 	return params, nil
 }
 
+// TestDiscoveryProviderParams is parameters of testDiscoveryProvider operation.
+type TestDiscoveryProviderParams struct {
+	Provider DiscoveryProviderKind
+}
+
+func unpackTestDiscoveryProviderParams(packed middleware.Parameters) (params TestDiscoveryProviderParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "provider",
+			In:   "path",
+		}
+		params.Provider = packed[key].(DiscoveryProviderKind)
+	}
+	return params
+}
+
+func decodeTestDiscoveryProviderParams(args [1]string, argsEscaped bool, r *http.Request) (params TestDiscoveryProviderParams, _ error) {
+	// Decode path: provider.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "provider",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.Provider = DiscoveryProviderKind(c)
+				return nil
+			}(); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := params.Provider.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "provider",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // TriggerLibraryScanParams is parameters of triggerLibraryScan operation.
 type TriggerLibraryScanParams struct {
 	LibraryId UUID
@@ -3645,6 +4523,78 @@ func decodeUpdateCollectionParams(args [1]string, argsEscaped bool, r *http.Requ
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "collectionId",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// UpdateCuratedListParams is parameters of updateCuratedList operation.
+type UpdateCuratedListParams struct {
+	ListId UUID
+}
+
+func unpackUpdateCuratedListParams(packed middleware.Parameters) (params UpdateCuratedListParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "listId",
+			In:   "path",
+		}
+		params.ListId = packed[key].(UUID)
+	}
+	return params
+}
+
+func decodeUpdateCuratedListParams(args [1]string, argsEscaped bool, r *http.Request) (params UpdateCuratedListParams, _ error) {
+	// Decode path: listId.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "listId",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				var paramsDotListIdVal uuid.UUID
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToUUID(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotListIdVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.ListId = UUID(paramsDotListIdVal)
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "listId",
 			In:   "path",
 			Err:  err,
 		}
@@ -4070,6 +5020,79 @@ func decodeUpdateWatchPartyStateParams(args [1]string, argsEscaped bool, r *http
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "code",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// UpsertDiscoveryProviderParams is parameters of upsertDiscoveryProvider operation.
+type UpsertDiscoveryProviderParams struct {
+	Provider DiscoveryProviderKind
+}
+
+func unpackUpsertDiscoveryProviderParams(packed middleware.Parameters) (params UpsertDiscoveryProviderParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "provider",
+			In:   "path",
+		}
+		params.Provider = packed[key].(DiscoveryProviderKind)
+	}
+	return params
+}
+
+func decodeUpsertDiscoveryProviderParams(args [1]string, argsEscaped bool, r *http.Request) (params UpsertDiscoveryProviderParams, _ error) {
+	// Decode path: provider.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "provider",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.Provider = DiscoveryProviderKind(c)
+				return nil
+			}(); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := params.Provider.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "provider",
 			In:   "path",
 			Err:  err,
 		}

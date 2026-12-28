@@ -18,6 +18,7 @@ import (
 	"github.com/divyam234/aether/internal/config"
 	"github.com/divyam234/aether/internal/db"
 	"github.com/divyam234/aether/internal/debrid"
+	"github.com/divyam234/aether/internal/discovery"
 	"github.com/divyam234/aether/internal/jobs"
 	"github.com/divyam234/aether/internal/media"
 	"github.com/divyam234/aether/internal/resolver"
@@ -72,6 +73,11 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*App, err
 		store.Close()
 		return nil, fmt.Errorf("init debrid manager: %w", err)
 	}
+	discoveryEngine, err := discovery.NewEngine(store.Queries, cfg.JWTSecret, cfg.TMDBAPIKey)
+	if err != nil {
+		store.Close()
+		return nil, fmt.Errorf("init discovery engine: %w", err)
+	}
 	proxySigner := stream.NewTokenSigner(cfg.JWTSecret)
 	streamResolver := resolver.New(store.Queries, cfg.AddonTimeout, cfg.StreamCacheTTL).WithProxyAndDebrid(debridMgr, proxySigner)
 
@@ -108,6 +114,7 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*App, err
 		Jobs:       jobsMgr,
 		Resolver:   streamResolver,
 		Debrid:     debridMgr,
+		Discovery:  discoveryEngine,
 		Watcher:    watcher,
 		Hub:        hub,
 		WatchParty: wpMgr,

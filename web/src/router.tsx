@@ -15,6 +15,7 @@ import { AetherPlayerOverlay } from "@/components/player/AetherPlayerOverlay";
 import { AuthPage } from "@/pages/AuthPage";
 import { HomePage } from "@/pages/HomePage";
 import { DiscoverPage } from "@/pages/DiscoverPage";
+import { CalendarPage } from "@/pages/CalendarPage";
 import { LibraryPage } from "@/pages/LibraryPage";
 import { BrowsePage } from "@/pages/BrowsePage";
 import { MovieDetailPage } from "@/pages/MovieDetailPage";
@@ -100,6 +101,12 @@ const discoverRoute = createRoute({
   component: DiscoverPage,
 });
 
+const calendarRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/calendar",
+  component: CalendarPage,
+});
+
 const moviesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/movies",
@@ -181,6 +188,7 @@ const settingsRoute = createRoute({
 const routeTree = rootRoute.addChildren([
   indexRoute,
   discoverRoute,
+  calendarRoute,
   moviesRoute,
   tvRoute,
   libraryRoute,

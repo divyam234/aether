@@ -121,21 +121,46 @@ func (h *Handler) MaterializeCatalogItem(ctx context.Context, req *oas.Materiali
 		return (*oas.MaterializeCatalogItemBadRequest)(&e), nil
 	}
 
-	var imdbParam, tmdbParam pgtype.Text
+	var imdbParam, tmdbParam, anilistParam pgtype.Text
 	extMap := make(map[string]string)
+	if req.ExternalIds.Set {
+		if req.ExternalIds.Value.Imdb.Set && strings.TrimSpace(req.ExternalIds.Value.Imdb.Value) != "" {
+			extMap["imdb"] = strings.TrimSpace(req.ExternalIds.Value.Imdb.Value)
+		}
+		if req.ExternalIds.Value.Tmdb.Set && strings.TrimSpace(req.ExternalIds.Value.Tmdb.Value) != "" {
+			extMap["tmdb"] = strings.TrimSpace(req.ExternalIds.Value.Tmdb.Value)
+		}
+		if req.ExternalIds.Value.Tvdb.Set && strings.TrimSpace(req.ExternalIds.Value.Tvdb.Value) != "" {
+			extMap["tvdb"] = strings.TrimSpace(req.ExternalIds.Value.Tvdb.Value)
+		}
+		if req.ExternalIds.Value.Anilist.Set && strings.TrimSpace(req.ExternalIds.Value.Anilist.Value) != "" {
+			extMap["anilist"] = strings.TrimSpace(req.ExternalIds.Value.Anilist.Value)
+		}
+	}
 	if strings.HasPrefix(extID, "tt") {
-		imdbParam = pgtype.Text{String: extID, Valid: true}
 		extMap["imdb"] = extID
 	} else if strings.HasPrefix(extID, "tmdb:") {
-		tid := strings.TrimPrefix(extID, "tmdb:")
-		tmdbParam = pgtype.Text{String: tid, Valid: true}
-		extMap["tmdb"] = tid
+		parts := strings.Split(extID, ":")
+		extMap["tmdb"] = parts[len(parts)-1]
+	} else if strings.HasPrefix(extID, "anilist:") {
+		extMap["anilist"] = strings.TrimPrefix(extID, "anilist:")
 	}
 
-	if imdbParam.Valid || tmdbParam.Valid {
+	if v := extMap["imdb"]; v != "" {
+		imdbParam = pgtype.Text{String: v, Valid: true}
+	}
+	if v := extMap["tmdb"]; v != "" {
+		tmdbParam = pgtype.Text{String: v, Valid: true}
+	}
+	if v := extMap["anilist"]; v != "" {
+		anilistParam = pgtype.Text{String: v, Valid: true}
+	}
+
+	if imdbParam.Valid || tmdbParam.Valid || anilistParam.Valid {
 		existing, err := h.queries.FindMediaItemByExternalID(ctx, gendb.FindMediaItemByExternalIDParams{
-			Imdb: imdbParam,
-			Tmdb: tmdbParam,
+			Imdb:    imdbParam,
+			Tmdb:    tmdbParam,
+			Anilist: anilistParam,
 		})
 		if err == nil {
 			out := toOASMediaItem(existing)
@@ -164,6 +189,7 @@ func (h *Handler) MaterializeCatalogItem(ctx context.Context, req *oas.Materiali
 	genres := []string{}
 	posterURL := ""
 	backdropURL := ""
+	var extraVideos []resolver.MetaVideo
 
 	if meta != nil {
 		title = meta.Title
@@ -179,6 +205,34 @@ func (h *Handler) MaterializeCatalogItem(ctx context.Context, req *oas.Materiali
 		for k, v := range meta.ExternalIDs {
 			if v != "" {
 				extMap[k] = v
+			}
+		}
+		extraVideos = meta.Videos
+	} else if h.discovery != nil {
+		if dMeta, dErr := h.discovery.ResolveMetadata(ctx, kind, extMap); dErr == nil && dMeta != nil {
+			title = dMeta.Title
+			overview = dMeta.Overview
+			releaseYear = dMeta.ReleaseYear
+			rating = dMeta.Rating
+			runtimeSecs = dMeta.RuntimeSecs
+			if len(dMeta.Genres) > 0 {
+				genres = dMeta.Genres
+			}
+			posterURL = dMeta.PosterURL
+			backdropURL = dMeta.BackdropURL
+			for k, v := range dMeta.ExternalIDs {
+				if v != "" {
+					extMap[k] = v
+				}
+			}
+			for _, ep := range dMeta.Episodes {
+				extraVideos = append(extraVideos, resolver.MetaVideo{
+					Season:   ep.Season,
+					Episode:  ep.Episode,
+					Title:    ep.Title,
+					Overview: ep.Overview,
+					StillURL: ep.StillURL,
+				})
 			}
 		}
 	}
@@ -236,9 +290,9 @@ func (h *Handler) MaterializeCatalogItem(ctx context.Context, req *oas.Materiali
 	_ = h.queries.RefreshMediaItemSearchVector(ctx, item.ID)
 
 	// Populate seasons & episodes when materializing a series with remote meta videos.
-	if kind == "series" && meta != nil && len(meta.Videos) > 0 {
+	if kind == "series" && len(extraVideos) > 0 {
 		seasonIDs := make(map[int32]uuid.UUID)
-		for _, v := range meta.Videos {
+		for _, v := range extraVideos {
 			sid, exists := seasonIDs[v.Season]
 			if !exists {
 				newSID, err := uuid.NewV7()

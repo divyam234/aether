@@ -14,6 +14,7 @@ import (
 	"github.com/divyam234/aether/gen/oas"
 	"github.com/divyam234/aether/internal/auth"
 	"github.com/divyam234/aether/internal/debrid"
+	"github.com/divyam234/aether/internal/discovery"
 	"github.com/divyam234/aether/internal/jobs"
 	"github.com/divyam234/aether/internal/media"
 	"github.com/divyam234/aether/internal/resolver"
@@ -29,6 +30,7 @@ type Handler struct {
 	jobsMgr    *jobs.Manager
 	resolver   *resolver.Resolver
 	debridMgr  *debrid.Manager
+	discovery  *discovery.Engine
 	watcher    *scanner.Watcher
 	hub        *telemetry.Hub
 	watchParty *watchparty.Manager
@@ -42,6 +44,7 @@ type Deps struct {
 	Jobs       *jobs.Manager
 	Resolver   *resolver.Resolver
 	Debrid     *debrid.Manager
+	Discovery  *discovery.Engine
 	Watcher    *scanner.Watcher
 	Hub        *telemetry.Hub
 	WatchParty *watchparty.Manager
@@ -64,6 +67,7 @@ func NewHandler(d Deps) *Handler {
 		jobsMgr:    d.Jobs,
 		resolver:   d.Resolver,
 		debridMgr:  d.Debrid,
+		discovery:  d.Discovery,
 		watcher:    d.Watcher,
 		hub:        d.Hub,
 		watchParty: wp,

@@ -533,6 +533,186 @@ type BrowseCatalogsUnauthorized ErrorEnvelope
 
 func (*BrowseCatalogsUnauthorized) browseCatalogsRes() {}
 
+// Ref: #/components/schemas/CalendarEntry
+type CalendarEntry struct {
+	ID             string      `json:"id"`
+	Kind           MediaKind   `json:"kind"`
+	Title          string      `json:"title"`
+	EpisodeLabel   OptString   `json:"episodeLabel"`
+	AirDate        string      `json:"airDate"`
+	AirTimestamp   OptDateTime `json:"airTimestamp"`
+	Overview       OptString   `json:"overview"`
+	Rating         OptFloat64  `json:"rating"`
+	PosterUrl      OptString   `json:"posterUrl"`
+	BackdropUrl    OptString   `json:"backdropUrl"`
+	ExternalIds    ExternalIds `json:"externalIds"`
+	SourceProvider string      `json:"sourceProvider"`
+	SourceName     string      `json:"sourceName"`
+	InLibrary      bool        `json:"inLibrary"`
+	LocalMediaId   OptUUID     `json:"localMediaId"`
+	HasLocalFile   bool        `json:"hasLocalFile"`
+}
+
+// GetID returns the value of ID.
+func (s *CalendarEntry) GetID() string {
+	return s.ID
+}
+
+// GetKind returns the value of Kind.
+func (s *CalendarEntry) GetKind() MediaKind {
+	return s.Kind
+}
+
+// GetTitle returns the value of Title.
+func (s *CalendarEntry) GetTitle() string {
+	return s.Title
+}
+
+// GetEpisodeLabel returns the value of EpisodeLabel.
+func (s *CalendarEntry) GetEpisodeLabel() OptString {
+	return s.EpisodeLabel
+}
+
+// GetAirDate returns the value of AirDate.
+func (s *CalendarEntry) GetAirDate() string {
+	return s.AirDate
+}
+
+// GetAirTimestamp returns the value of AirTimestamp.
+func (s *CalendarEntry) GetAirTimestamp() OptDateTime {
+	return s.AirTimestamp
+}
+
+// GetOverview returns the value of Overview.
+func (s *CalendarEntry) GetOverview() OptString {
+	return s.Overview
+}
+
+// GetRating returns the value of Rating.
+func (s *CalendarEntry) GetRating() OptFloat64 {
+	return s.Rating
+}
+
+// GetPosterUrl returns the value of PosterUrl.
+func (s *CalendarEntry) GetPosterUrl() OptString {
+	return s.PosterUrl
+}
+
+// GetBackdropUrl returns the value of BackdropUrl.
+func (s *CalendarEntry) GetBackdropUrl() OptString {
+	return s.BackdropUrl
+}
+
+// GetExternalIds returns the value of ExternalIds.
+func (s *CalendarEntry) GetExternalIds() ExternalIds {
+	return s.ExternalIds
+}
+
+// GetSourceProvider returns the value of SourceProvider.
+func (s *CalendarEntry) GetSourceProvider() string {
+	return s.SourceProvider
+}
+
+// GetSourceName returns the value of SourceName.
+func (s *CalendarEntry) GetSourceName() string {
+	return s.SourceName
+}
+
+// GetInLibrary returns the value of InLibrary.
+func (s *CalendarEntry) GetInLibrary() bool {
+	return s.InLibrary
+}
+
+// GetLocalMediaId returns the value of LocalMediaId.
+func (s *CalendarEntry) GetLocalMediaId() OptUUID {
+	return s.LocalMediaId
+}
+
+// GetHasLocalFile returns the value of HasLocalFile.
+func (s *CalendarEntry) GetHasLocalFile() bool {
+	return s.HasLocalFile
+}
+
+// SetID sets the value of ID.
+func (s *CalendarEntry) SetID(val string) {
+	s.ID = val
+}
+
+// SetKind sets the value of Kind.
+func (s *CalendarEntry) SetKind(val MediaKind) {
+	s.Kind = val
+}
+
+// SetTitle sets the value of Title.
+func (s *CalendarEntry) SetTitle(val string) {
+	s.Title = val
+}
+
+// SetEpisodeLabel sets the value of EpisodeLabel.
+func (s *CalendarEntry) SetEpisodeLabel(val OptString) {
+	s.EpisodeLabel = val
+}
+
+// SetAirDate sets the value of AirDate.
+func (s *CalendarEntry) SetAirDate(val string) {
+	s.AirDate = val
+}
+
+// SetAirTimestamp sets the value of AirTimestamp.
+func (s *CalendarEntry) SetAirTimestamp(val OptDateTime) {
+	s.AirTimestamp = val
+}
+
+// SetOverview sets the value of Overview.
+func (s *CalendarEntry) SetOverview(val OptString) {
+	s.Overview = val
+}
+
+// SetRating sets the value of Rating.
+func (s *CalendarEntry) SetRating(val OptFloat64) {
+	s.Rating = val
+}
+
+// SetPosterUrl sets the value of PosterUrl.
+func (s *CalendarEntry) SetPosterUrl(val OptString) {
+	s.PosterUrl = val
+}
+
+// SetBackdropUrl sets the value of BackdropUrl.
+func (s *CalendarEntry) SetBackdropUrl(val OptString) {
+	s.BackdropUrl = val
+}
+
+// SetExternalIds sets the value of ExternalIds.
+func (s *CalendarEntry) SetExternalIds(val ExternalIds) {
+	s.ExternalIds = val
+}
+
+// SetSourceProvider sets the value of SourceProvider.
+func (s *CalendarEntry) SetSourceProvider(val string) {
+	s.SourceProvider = val
+}
+
+// SetSourceName sets the value of SourceName.
+func (s *CalendarEntry) SetSourceName(val string) {
+	s.SourceName = val
+}
+
+// SetInLibrary sets the value of InLibrary.
+func (s *CalendarEntry) SetInLibrary(val bool) {
+	s.InLibrary = val
+}
+
+// SetLocalMediaId sets the value of LocalMediaId.
+func (s *CalendarEntry) SetLocalMediaId(val OptUUID) {
+	s.LocalMediaId = val
+}
+
+// SetHasLocalFile sets the value of HasLocalFile.
+func (s *CalendarEntry) SetHasLocalFile(val bool) {
+	s.HasLocalFile = val
+}
+
 // Ref: #/components/schemas/CatalogBrowseResponse
 type CatalogBrowseResponse struct {
 	Items    []CatalogItem          `json:"items"`
@@ -1203,6 +1383,92 @@ type CreateCollectionUnauthorized ErrorEnvelope
 
 func (*CreateCollectionUnauthorized) createCollectionRes() {}
 
+type CreateCuratedListBadRequest ErrorEnvelope
+
+func (*CreateCuratedListBadRequest) createCuratedListRes() {}
+
+type CreateCuratedListForbidden ErrorEnvelope
+
+func (*CreateCuratedListForbidden) createCuratedListRes() {}
+
+type CreateCuratedListInternalServerError ErrorEnvelope
+
+func (*CreateCuratedListInternalServerError) createCuratedListRes() {}
+
+// Ref: #/components/schemas/CreateCuratedListRequest
+type CreateCuratedListRequest struct {
+	Provider    CuratedListProvider `json:"provider"`
+	Name        string              `json:"name"`
+	ExternalRef string              `json:"externalRef"`
+	Kind        OptCuratedListKind  `json:"kind"`
+	Priority    OptInt32            `json:"priority"`
+	Enabled     OptBool             `json:"enabled"`
+}
+
+// GetProvider returns the value of Provider.
+func (s *CreateCuratedListRequest) GetProvider() CuratedListProvider {
+	return s.Provider
+}
+
+// GetName returns the value of Name.
+func (s *CreateCuratedListRequest) GetName() string {
+	return s.Name
+}
+
+// GetExternalRef returns the value of ExternalRef.
+func (s *CreateCuratedListRequest) GetExternalRef() string {
+	return s.ExternalRef
+}
+
+// GetKind returns the value of Kind.
+func (s *CreateCuratedListRequest) GetKind() OptCuratedListKind {
+	return s.Kind
+}
+
+// GetPriority returns the value of Priority.
+func (s *CreateCuratedListRequest) GetPriority() OptInt32 {
+	return s.Priority
+}
+
+// GetEnabled returns the value of Enabled.
+func (s *CreateCuratedListRequest) GetEnabled() OptBool {
+	return s.Enabled
+}
+
+// SetProvider sets the value of Provider.
+func (s *CreateCuratedListRequest) SetProvider(val CuratedListProvider) {
+	s.Provider = val
+}
+
+// SetName sets the value of Name.
+func (s *CreateCuratedListRequest) SetName(val string) {
+	s.Name = val
+}
+
+// SetExternalRef sets the value of ExternalRef.
+func (s *CreateCuratedListRequest) SetExternalRef(val string) {
+	s.ExternalRef = val
+}
+
+// SetKind sets the value of Kind.
+func (s *CreateCuratedListRequest) SetKind(val OptCuratedListKind) {
+	s.Kind = val
+}
+
+// SetPriority sets the value of Priority.
+func (s *CreateCuratedListRequest) SetPriority(val OptInt32) {
+	s.Priority = val
+}
+
+// SetEnabled sets the value of Enabled.
+func (s *CreateCuratedListRequest) SetEnabled(val OptBool) {
+	s.Enabled = val
+}
+
+type CreateCuratedListUnauthorized ErrorEnvelope
+
+func (*CreateCuratedListUnauthorized) createCuratedListRes() {}
+
 type CreateDebridAccountBadRequest ErrorEnvelope
 
 func (*CreateDebridAccountBadRequest) createDebridAccountRes() {}
@@ -1454,6 +1720,209 @@ func (s *CreateWatchPartyRequest) SetEpisodeId(val OptUUID) {
 type CreateWatchPartyUnauthorized ErrorEnvelope
 
 func (*CreateWatchPartyUnauthorized) createWatchPartyRes() {}
+
+// Ref: #/components/schemas/CuratedList
+type CuratedList struct {
+	ID          UUID                `json:"id"`
+	Provider    CuratedListProvider `json:"provider"`
+	Name        string              `json:"name"`
+	ExternalRef string              `json:"externalRef"`
+	Kind        CuratedListKind     `json:"kind"`
+	Enabled     bool                `json:"enabled"`
+	Priority    int32               `json:"priority"`
+	CreatedAt   time.Time           `json:"createdAt"`
+}
+
+// GetID returns the value of ID.
+func (s *CuratedList) GetID() UUID {
+	return s.ID
+}
+
+// GetProvider returns the value of Provider.
+func (s *CuratedList) GetProvider() CuratedListProvider {
+	return s.Provider
+}
+
+// GetName returns the value of Name.
+func (s *CuratedList) GetName() string {
+	return s.Name
+}
+
+// GetExternalRef returns the value of ExternalRef.
+func (s *CuratedList) GetExternalRef() string {
+	return s.ExternalRef
+}
+
+// GetKind returns the value of Kind.
+func (s *CuratedList) GetKind() CuratedListKind {
+	return s.Kind
+}
+
+// GetEnabled returns the value of Enabled.
+func (s *CuratedList) GetEnabled() bool {
+	return s.Enabled
+}
+
+// GetPriority returns the value of Priority.
+func (s *CuratedList) GetPriority() int32 {
+	return s.Priority
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *CuratedList) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// SetID sets the value of ID.
+func (s *CuratedList) SetID(val UUID) {
+	s.ID = val
+}
+
+// SetProvider sets the value of Provider.
+func (s *CuratedList) SetProvider(val CuratedListProvider) {
+	s.Provider = val
+}
+
+// SetName sets the value of Name.
+func (s *CuratedList) SetName(val string) {
+	s.Name = val
+}
+
+// SetExternalRef sets the value of ExternalRef.
+func (s *CuratedList) SetExternalRef(val string) {
+	s.ExternalRef = val
+}
+
+// SetKind sets the value of Kind.
+func (s *CuratedList) SetKind(val CuratedListKind) {
+	s.Kind = val
+}
+
+// SetEnabled sets the value of Enabled.
+func (s *CuratedList) SetEnabled(val bool) {
+	s.Enabled = val
+}
+
+// SetPriority sets the value of Priority.
+func (s *CuratedList) SetPriority(val int32) {
+	s.Priority = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *CuratedList) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+func (*CuratedList) createCuratedListRes() {}
+func (*CuratedList) updateCuratedListRes() {}
+
+// Ref: #/components/schemas/CuratedListKind
+type CuratedListKind string
+
+const (
+	CuratedListKindMovie  CuratedListKind = "movie"
+	CuratedListKindSeries CuratedListKind = "series"
+	CuratedListKindMixed  CuratedListKind = "mixed"
+)
+
+// AllValues returns all CuratedListKind values.
+func (CuratedListKind) AllValues() []CuratedListKind {
+	return []CuratedListKind{
+		CuratedListKindMovie,
+		CuratedListKindSeries,
+		CuratedListKindMixed,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CuratedListKind) MarshalText() ([]byte, error) {
+	switch s {
+	case CuratedListKindMovie:
+		return []byte(s), nil
+	case CuratedListKindSeries:
+		return []byte(s), nil
+	case CuratedListKindMixed:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CuratedListKind) UnmarshalText(data []byte) error {
+	switch CuratedListKind(data) {
+	case CuratedListKindMovie:
+		*s = CuratedListKindMovie
+		return nil
+	case CuratedListKindSeries:
+		*s = CuratedListKindSeries
+		return nil
+	case CuratedListKindMixed:
+		*s = CuratedListKindMixed
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/CuratedListProvider
+type CuratedListProvider string
+
+const (
+	CuratedListProviderMdblist CuratedListProvider = "mdblist"
+	CuratedListProviderTrakt   CuratedListProvider = "trakt"
+)
+
+// AllValues returns all CuratedListProvider values.
+func (CuratedListProvider) AllValues() []CuratedListProvider {
+	return []CuratedListProvider{
+		CuratedListProviderMdblist,
+		CuratedListProviderTrakt,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CuratedListProvider) MarshalText() ([]byte, error) {
+	switch s {
+	case CuratedListProviderMdblist:
+		return []byte(s), nil
+	case CuratedListProviderTrakt:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CuratedListProvider) UnmarshalText(data []byte) error {
+	switch CuratedListProvider(data) {
+	case CuratedListProviderMdblist:
+		*s = CuratedListProviderMdblist
+		return nil
+	case CuratedListProviderTrakt:
+		*s = CuratedListProviderTrakt
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/CuratedListResponse
+type CuratedListResponse struct {
+	Items []CuratedList `json:"items"`
+}
+
+// GetItems returns the value of Items.
+func (s *CuratedListResponse) GetItems() []CuratedList {
+	return s.Items
+}
+
+// SetItems sets the value of Items.
+func (s *CuratedListResponse) SetItems(val []CuratedList) {
+	s.Items = val
+}
+
+func (*CuratedListResponse) listCuratedListsRes() {}
 
 // Ref: #/components/schemas/DebridAccount
 type DebridAccount struct {
@@ -1780,6 +2249,27 @@ type DeleteCollectionUnauthorized ErrorEnvelope
 
 func (*DeleteCollectionUnauthorized) deleteCollectionRes() {}
 
+type DeleteCuratedListForbidden ErrorEnvelope
+
+func (*DeleteCuratedListForbidden) deleteCuratedListRes() {}
+
+type DeleteCuratedListInternalServerError ErrorEnvelope
+
+func (*DeleteCuratedListInternalServerError) deleteCuratedListRes() {}
+
+// DeleteCuratedListNoContent is response for DeleteCuratedList operation.
+type DeleteCuratedListNoContent struct{}
+
+func (*DeleteCuratedListNoContent) deleteCuratedListRes() {}
+
+type DeleteCuratedListNotFound ErrorEnvelope
+
+func (*DeleteCuratedListNotFound) deleteCuratedListRes() {}
+
+type DeleteCuratedListUnauthorized ErrorEnvelope
+
+func (*DeleteCuratedListUnauthorized) deleteCuratedListRes() {}
+
 type DeleteDebridAccountForbidden ErrorEnvelope
 
 func (*DeleteDebridAccountForbidden) deleteDebridAccountRes() {}
@@ -2072,6 +2562,479 @@ func (s *DeviceCodeStatus) UnmarshalText(data []byte) error {
 	}
 }
 
+// Ref: #/components/schemas/DiscoveryExploreResponse
+type DiscoveryExploreResponse struct {
+	Shelves      []DiscoveryShelf          `json:"shelves"`
+	Providers    []DiscoveryProviderConfig `json:"providers"`
+	CuratedLists []CuratedList             `json:"curatedLists"`
+}
+
+// GetShelves returns the value of Shelves.
+func (s *DiscoveryExploreResponse) GetShelves() []DiscoveryShelf {
+	return s.Shelves
+}
+
+// GetProviders returns the value of Providers.
+func (s *DiscoveryExploreResponse) GetProviders() []DiscoveryProviderConfig {
+	return s.Providers
+}
+
+// GetCuratedLists returns the value of CuratedLists.
+func (s *DiscoveryExploreResponse) GetCuratedLists() []CuratedList {
+	return s.CuratedLists
+}
+
+// SetShelves sets the value of Shelves.
+func (s *DiscoveryExploreResponse) SetShelves(val []DiscoveryShelf) {
+	s.Shelves = val
+}
+
+// SetProviders sets the value of Providers.
+func (s *DiscoveryExploreResponse) SetProviders(val []DiscoveryProviderConfig) {
+	s.Providers = val
+}
+
+// SetCuratedLists sets the value of CuratedLists.
+func (s *DiscoveryExploreResponse) SetCuratedLists(val []CuratedList) {
+	s.CuratedLists = val
+}
+
+func (*DiscoveryExploreResponse) exploreDiscoveryRes() {}
+
+// Ref: #/components/schemas/DiscoveryItem
+type DiscoveryItem struct {
+	ID             string      `json:"id"`
+	Kind           MediaKind   `json:"kind"`
+	Title          string      `json:"title"`
+	Overview       OptString   `json:"overview"`
+	ReleaseYear    OptInt32    `json:"releaseYear"`
+	Rating         OptFloat64  `json:"rating"`
+	Genres         []string    `json:"genres"`
+	PosterUrl      OptString   `json:"posterUrl"`
+	BackdropUrl    OptString   `json:"backdropUrl"`
+	ExternalIds    ExternalIds `json:"externalIds"`
+	SourceProvider string      `json:"sourceProvider"`
+	SourceName     string      `json:"sourceName"`
+	LocalMediaId   OptUUID     `json:"localMediaId"`
+	HasLocalFile   bool        `json:"hasLocalFile"`
+	Reason         OptString   `json:"reason"`
+}
+
+// GetID returns the value of ID.
+func (s *DiscoveryItem) GetID() string {
+	return s.ID
+}
+
+// GetKind returns the value of Kind.
+func (s *DiscoveryItem) GetKind() MediaKind {
+	return s.Kind
+}
+
+// GetTitle returns the value of Title.
+func (s *DiscoveryItem) GetTitle() string {
+	return s.Title
+}
+
+// GetOverview returns the value of Overview.
+func (s *DiscoveryItem) GetOverview() OptString {
+	return s.Overview
+}
+
+// GetReleaseYear returns the value of ReleaseYear.
+func (s *DiscoveryItem) GetReleaseYear() OptInt32 {
+	return s.ReleaseYear
+}
+
+// GetRating returns the value of Rating.
+func (s *DiscoveryItem) GetRating() OptFloat64 {
+	return s.Rating
+}
+
+// GetGenres returns the value of Genres.
+func (s *DiscoveryItem) GetGenres() []string {
+	return s.Genres
+}
+
+// GetPosterUrl returns the value of PosterUrl.
+func (s *DiscoveryItem) GetPosterUrl() OptString {
+	return s.PosterUrl
+}
+
+// GetBackdropUrl returns the value of BackdropUrl.
+func (s *DiscoveryItem) GetBackdropUrl() OptString {
+	return s.BackdropUrl
+}
+
+// GetExternalIds returns the value of ExternalIds.
+func (s *DiscoveryItem) GetExternalIds() ExternalIds {
+	return s.ExternalIds
+}
+
+// GetSourceProvider returns the value of SourceProvider.
+func (s *DiscoveryItem) GetSourceProvider() string {
+	return s.SourceProvider
+}
+
+// GetSourceName returns the value of SourceName.
+func (s *DiscoveryItem) GetSourceName() string {
+	return s.SourceName
+}
+
+// GetLocalMediaId returns the value of LocalMediaId.
+func (s *DiscoveryItem) GetLocalMediaId() OptUUID {
+	return s.LocalMediaId
+}
+
+// GetHasLocalFile returns the value of HasLocalFile.
+func (s *DiscoveryItem) GetHasLocalFile() bool {
+	return s.HasLocalFile
+}
+
+// GetReason returns the value of Reason.
+func (s *DiscoveryItem) GetReason() OptString {
+	return s.Reason
+}
+
+// SetID sets the value of ID.
+func (s *DiscoveryItem) SetID(val string) {
+	s.ID = val
+}
+
+// SetKind sets the value of Kind.
+func (s *DiscoveryItem) SetKind(val MediaKind) {
+	s.Kind = val
+}
+
+// SetTitle sets the value of Title.
+func (s *DiscoveryItem) SetTitle(val string) {
+	s.Title = val
+}
+
+// SetOverview sets the value of Overview.
+func (s *DiscoveryItem) SetOverview(val OptString) {
+	s.Overview = val
+}
+
+// SetReleaseYear sets the value of ReleaseYear.
+func (s *DiscoveryItem) SetReleaseYear(val OptInt32) {
+	s.ReleaseYear = val
+}
+
+// SetRating sets the value of Rating.
+func (s *DiscoveryItem) SetRating(val OptFloat64) {
+	s.Rating = val
+}
+
+// SetGenres sets the value of Genres.
+func (s *DiscoveryItem) SetGenres(val []string) {
+	s.Genres = val
+}
+
+// SetPosterUrl sets the value of PosterUrl.
+func (s *DiscoveryItem) SetPosterUrl(val OptString) {
+	s.PosterUrl = val
+}
+
+// SetBackdropUrl sets the value of BackdropUrl.
+func (s *DiscoveryItem) SetBackdropUrl(val OptString) {
+	s.BackdropUrl = val
+}
+
+// SetExternalIds sets the value of ExternalIds.
+func (s *DiscoveryItem) SetExternalIds(val ExternalIds) {
+	s.ExternalIds = val
+}
+
+// SetSourceProvider sets the value of SourceProvider.
+func (s *DiscoveryItem) SetSourceProvider(val string) {
+	s.SourceProvider = val
+}
+
+// SetSourceName sets the value of SourceName.
+func (s *DiscoveryItem) SetSourceName(val string) {
+	s.SourceName = val
+}
+
+// SetLocalMediaId sets the value of LocalMediaId.
+func (s *DiscoveryItem) SetLocalMediaId(val OptUUID) {
+	s.LocalMediaId = val
+}
+
+// SetHasLocalFile sets the value of HasLocalFile.
+func (s *DiscoveryItem) SetHasLocalFile(val bool) {
+	s.HasLocalFile = val
+}
+
+// SetReason sets the value of Reason.
+func (s *DiscoveryItem) SetReason(val OptString) {
+	s.Reason = val
+}
+
+// Ref: #/components/schemas/DiscoveryProviderConfig
+type DiscoveryProviderConfig struct {
+	Provider    DiscoveryProviderKind `json:"provider"`
+	Configured  bool                  `json:"configured"`
+	Enabled     bool                  `json:"enabled"`
+	RequiresKey bool                  `json:"requiresKey"`
+	KeyPreview  OptString             `json:"keyPreview"`
+	FromEnv     bool                  `json:"fromEnv"`
+	UpdatedAt   OptDateTime           `json:"updatedAt"`
+}
+
+// GetProvider returns the value of Provider.
+func (s *DiscoveryProviderConfig) GetProvider() DiscoveryProviderKind {
+	return s.Provider
+}
+
+// GetConfigured returns the value of Configured.
+func (s *DiscoveryProviderConfig) GetConfigured() bool {
+	return s.Configured
+}
+
+// GetEnabled returns the value of Enabled.
+func (s *DiscoveryProviderConfig) GetEnabled() bool {
+	return s.Enabled
+}
+
+// GetRequiresKey returns the value of RequiresKey.
+func (s *DiscoveryProviderConfig) GetRequiresKey() bool {
+	return s.RequiresKey
+}
+
+// GetKeyPreview returns the value of KeyPreview.
+func (s *DiscoveryProviderConfig) GetKeyPreview() OptString {
+	return s.KeyPreview
+}
+
+// GetFromEnv returns the value of FromEnv.
+func (s *DiscoveryProviderConfig) GetFromEnv() bool {
+	return s.FromEnv
+}
+
+// GetUpdatedAt returns the value of UpdatedAt.
+func (s *DiscoveryProviderConfig) GetUpdatedAt() OptDateTime {
+	return s.UpdatedAt
+}
+
+// SetProvider sets the value of Provider.
+func (s *DiscoveryProviderConfig) SetProvider(val DiscoveryProviderKind) {
+	s.Provider = val
+}
+
+// SetConfigured sets the value of Configured.
+func (s *DiscoveryProviderConfig) SetConfigured(val bool) {
+	s.Configured = val
+}
+
+// SetEnabled sets the value of Enabled.
+func (s *DiscoveryProviderConfig) SetEnabled(val bool) {
+	s.Enabled = val
+}
+
+// SetRequiresKey sets the value of RequiresKey.
+func (s *DiscoveryProviderConfig) SetRequiresKey(val bool) {
+	s.RequiresKey = val
+}
+
+// SetKeyPreview sets the value of KeyPreview.
+func (s *DiscoveryProviderConfig) SetKeyPreview(val OptString) {
+	s.KeyPreview = val
+}
+
+// SetFromEnv sets the value of FromEnv.
+func (s *DiscoveryProviderConfig) SetFromEnv(val bool) {
+	s.FromEnv = val
+}
+
+// SetUpdatedAt sets the value of UpdatedAt.
+func (s *DiscoveryProviderConfig) SetUpdatedAt(val OptDateTime) {
+	s.UpdatedAt = val
+}
+
+func (*DiscoveryProviderConfig) upsertDiscoveryProviderRes() {}
+
+// Ref: #/components/schemas/DiscoveryProviderKind
+type DiscoveryProviderKind string
+
+const (
+	DiscoveryProviderKindTmdb    DiscoveryProviderKind = "tmdb"
+	DiscoveryProviderKindAnilist DiscoveryProviderKind = "anilist"
+	DiscoveryProviderKindMdblist DiscoveryProviderKind = "mdblist"
+	DiscoveryProviderKindTrakt   DiscoveryProviderKind = "trakt"
+)
+
+// AllValues returns all DiscoveryProviderKind values.
+func (DiscoveryProviderKind) AllValues() []DiscoveryProviderKind {
+	return []DiscoveryProviderKind{
+		DiscoveryProviderKindTmdb,
+		DiscoveryProviderKindAnilist,
+		DiscoveryProviderKindMdblist,
+		DiscoveryProviderKindTrakt,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s DiscoveryProviderKind) MarshalText() ([]byte, error) {
+	switch s {
+	case DiscoveryProviderKindTmdb:
+		return []byte(s), nil
+	case DiscoveryProviderKindAnilist:
+		return []byte(s), nil
+	case DiscoveryProviderKindMdblist:
+		return []byte(s), nil
+	case DiscoveryProviderKindTrakt:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *DiscoveryProviderKind) UnmarshalText(data []byte) error {
+	switch DiscoveryProviderKind(data) {
+	case DiscoveryProviderKindTmdb:
+		*s = DiscoveryProviderKindTmdb
+		return nil
+	case DiscoveryProviderKindAnilist:
+		*s = DiscoveryProviderKindAnilist
+		return nil
+	case DiscoveryProviderKindMdblist:
+		*s = DiscoveryProviderKindMdblist
+		return nil
+	case DiscoveryProviderKindTrakt:
+		*s = DiscoveryProviderKindTrakt
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/DiscoveryProviderListResponse
+type DiscoveryProviderListResponse struct {
+	Items []DiscoveryProviderConfig `json:"items"`
+}
+
+// GetItems returns the value of Items.
+func (s *DiscoveryProviderListResponse) GetItems() []DiscoveryProviderConfig {
+	return s.Items
+}
+
+// SetItems sets the value of Items.
+func (s *DiscoveryProviderListResponse) SetItems(val []DiscoveryProviderConfig) {
+	s.Items = val
+}
+
+func (*DiscoveryProviderListResponse) listDiscoveryProvidersRes() {}
+
+// Ref: #/components/schemas/DiscoveryProviderTestResponse
+type DiscoveryProviderTestResponse struct {
+	Ok      bool      `json:"ok"`
+	Status  string    `json:"status"`
+	Message OptString `json:"message"`
+}
+
+// GetOk returns the value of Ok.
+func (s *DiscoveryProviderTestResponse) GetOk() bool {
+	return s.Ok
+}
+
+// GetStatus returns the value of Status.
+func (s *DiscoveryProviderTestResponse) GetStatus() string {
+	return s.Status
+}
+
+// GetMessage returns the value of Message.
+func (s *DiscoveryProviderTestResponse) GetMessage() OptString {
+	return s.Message
+}
+
+// SetOk sets the value of Ok.
+func (s *DiscoveryProviderTestResponse) SetOk(val bool) {
+	s.Ok = val
+}
+
+// SetStatus sets the value of Status.
+func (s *DiscoveryProviderTestResponse) SetStatus(val string) {
+	s.Status = val
+}
+
+// SetMessage sets the value of Message.
+func (s *DiscoveryProviderTestResponse) SetMessage(val OptString) {
+	s.Message = val
+}
+
+func (*DiscoveryProviderTestResponse) testDiscoveryProviderRes() {}
+
+// Ref: #/components/schemas/DiscoveryShelf
+type DiscoveryShelf struct {
+	ID       string          `json:"id"`
+	Title    string          `json:"title"`
+	Subtitle OptString       `json:"subtitle"`
+	Provider string          `json:"provider"`
+	Kind     string          `json:"kind"`
+	Items    []DiscoveryItem `json:"items"`
+}
+
+// GetID returns the value of ID.
+func (s *DiscoveryShelf) GetID() string {
+	return s.ID
+}
+
+// GetTitle returns the value of Title.
+func (s *DiscoveryShelf) GetTitle() string {
+	return s.Title
+}
+
+// GetSubtitle returns the value of Subtitle.
+func (s *DiscoveryShelf) GetSubtitle() OptString {
+	return s.Subtitle
+}
+
+// GetProvider returns the value of Provider.
+func (s *DiscoveryShelf) GetProvider() string {
+	return s.Provider
+}
+
+// GetKind returns the value of Kind.
+func (s *DiscoveryShelf) GetKind() string {
+	return s.Kind
+}
+
+// GetItems returns the value of Items.
+func (s *DiscoveryShelf) GetItems() []DiscoveryItem {
+	return s.Items
+}
+
+// SetID sets the value of ID.
+func (s *DiscoveryShelf) SetID(val string) {
+	s.ID = val
+}
+
+// SetTitle sets the value of Title.
+func (s *DiscoveryShelf) SetTitle(val string) {
+	s.Title = val
+}
+
+// SetSubtitle sets the value of Subtitle.
+func (s *DiscoveryShelf) SetSubtitle(val OptString) {
+	s.Subtitle = val
+}
+
+// SetProvider sets the value of Provider.
+func (s *DiscoveryShelf) SetProvider(val string) {
+	s.Provider = val
+}
+
+// SetKind sets the value of Kind.
+func (s *DiscoveryShelf) SetKind(val string) {
+	s.Kind = val
+}
+
+// SetItems sets the value of Items.
+func (s *DiscoveryShelf) SetItems(val []DiscoveryItem) {
+	s.Items = val
+}
+
 // Ref: #/components/schemas/Episode
 type Episode struct {
 	ID             UUID        `json:"id"`
@@ -2239,6 +3202,14 @@ func (s *ErrorEnvelope) SetError(val ErrorDetail) {
 }
 
 func (*ErrorEnvelope) getHealthRes() {}
+
+type ExploreDiscoveryInternalServerError ErrorEnvelope
+
+func (*ExploreDiscoveryInternalServerError) exploreDiscoveryRes() {}
+
+type ExploreDiscoveryUnauthorized ErrorEnvelope
+
+func (*ExploreDiscoveryUnauthorized) exploreDiscoveryRes() {}
 
 // Ref: #/components/schemas/ExternalIds
 type ExternalIds struct {
@@ -2425,6 +3396,14 @@ func (*GetPlaybackInfoNotFound) getPlaybackInfoRes() {}
 type GetPlaybackInfoUnauthorized ErrorEnvelope
 
 func (*GetPlaybackInfoUnauthorized) getPlaybackInfoRes() {}
+
+type GetReleaseCalendarInternalServerError ErrorEnvelope
+
+func (*GetReleaseCalendarInternalServerError) getReleaseCalendarRes() {}
+
+type GetReleaseCalendarUnauthorized ErrorEnvelope
+
+func (*GetReleaseCalendarUnauthorized) getReleaseCalendarRes() {}
 
 type GetServerTelemetryInternalServerError ErrorEnvelope
 
@@ -2872,6 +3851,14 @@ type ListCollectionsUnauthorized ErrorEnvelope
 
 func (*ListCollectionsUnauthorized) listCollectionsRes() {}
 
+type ListCuratedListsInternalServerError ErrorEnvelope
+
+func (*ListCuratedListsInternalServerError) listCuratedListsRes() {}
+
+type ListCuratedListsUnauthorized ErrorEnvelope
+
+func (*ListCuratedListsUnauthorized) listCuratedListsRes() {}
+
 type ListDebridAccountsInternalServerError ErrorEnvelope
 
 func (*ListDebridAccountsInternalServerError) listDebridAccountsRes() {}
@@ -2879,6 +3866,14 @@ func (*ListDebridAccountsInternalServerError) listDebridAccountsRes() {}
 type ListDebridAccountsUnauthorized ErrorEnvelope
 
 func (*ListDebridAccountsUnauthorized) listDebridAccountsRes() {}
+
+type ListDiscoveryProvidersInternalServerError ErrorEnvelope
+
+func (*ListDiscoveryProvidersInternalServerError) listDiscoveryProvidersRes() {}
+
+type ListDiscoveryProvidersUnauthorized ErrorEnvelope
+
+func (*ListDiscoveryProvidersUnauthorized) listDiscoveryProvidersRes() {}
 
 type ListGenresInternalServerError ErrorEnvelope
 
@@ -3117,16 +4112,17 @@ func (*MaterializeCatalogItemUnauthorized) materializeCatalogItemRes() {}
 
 // Ref: #/components/schemas/MaterializeCatalogRequest
 type MaterializeCatalogRequest struct {
-	Kind        MediaKind  `json:"kind"`
-	ExternalId  string     `json:"externalId"`
-	AddonId     OptUUID    `json:"addonId"`
-	Title       OptString  `json:"title"`
-	Overview    OptString  `json:"overview"`
-	ReleaseYear OptInt32   `json:"releaseYear"`
-	Rating      OptFloat64 `json:"rating"`
-	Genres      []string   `json:"genres"`
-	PosterUrl   OptString  `json:"posterUrl"`
-	BackdropUrl OptString  `json:"backdropUrl"`
+	Kind        MediaKind      `json:"kind"`
+	ExternalId  string         `json:"externalId"`
+	ExternalIds OptExternalIds `json:"externalIds"`
+	AddonId     OptUUID        `json:"addonId"`
+	Title       OptString      `json:"title"`
+	Overview    OptString      `json:"overview"`
+	ReleaseYear OptInt32       `json:"releaseYear"`
+	Rating      OptFloat64     `json:"rating"`
+	Genres      []string       `json:"genres"`
+	PosterUrl   OptString      `json:"posterUrl"`
+	BackdropUrl OptString      `json:"backdropUrl"`
 }
 
 // GetKind returns the value of Kind.
@@ -3137,6 +4133,11 @@ func (s *MaterializeCatalogRequest) GetKind() MediaKind {
 // GetExternalId returns the value of ExternalId.
 func (s *MaterializeCatalogRequest) GetExternalId() string {
 	return s.ExternalId
+}
+
+// GetExternalIds returns the value of ExternalIds.
+func (s *MaterializeCatalogRequest) GetExternalIds() OptExternalIds {
+	return s.ExternalIds
 }
 
 // GetAddonId returns the value of AddonId.
@@ -3187,6 +4188,11 @@ func (s *MaterializeCatalogRequest) SetKind(val MediaKind) {
 // SetExternalId sets the value of ExternalId.
 func (s *MaterializeCatalogRequest) SetExternalId(val string) {
 	s.ExternalId = val
+}
+
+// SetExternalIds sets the value of ExternalIds.
+func (s *MaterializeCatalogRequest) SetExternalIds(val OptExternalIds) {
+	s.ExternalIds = val
 }
 
 // SetAddonId sets the value of AddonId.
@@ -4148,6 +5154,52 @@ func (o OptBool) Or(d bool) bool {
 	return d
 }
 
+// NewOptCuratedListKind returns new OptCuratedListKind with value set to v.
+func NewOptCuratedListKind(v CuratedListKind) OptCuratedListKind {
+	return OptCuratedListKind{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptCuratedListKind is optional CuratedListKind.
+type OptCuratedListKind struct {
+	Value CuratedListKind
+	Set   bool
+}
+
+// IsSet returns true if OptCuratedListKind was set.
+func (o OptCuratedListKind) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptCuratedListKind) Reset() {
+	var v CuratedListKind
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptCuratedListKind) SetTo(v CuratedListKind) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptCuratedListKind) Get() (v CuratedListKind, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptCuratedListKind) Or(d CuratedListKind) CuratedListKind {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptDateTime returns new OptDateTime with value set to v.
 func NewOptDateTime(v time.Time) OptDateTime {
 	return OptDateTime{
@@ -4188,6 +5240,52 @@ func (o OptDateTime) Get() (v time.Time, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptDateTime) Or(d time.Time) time.Time {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptDiscoveryProviderKind returns new OptDiscoveryProviderKind with value set to v.
+func NewOptDiscoveryProviderKind(v DiscoveryProviderKind) OptDiscoveryProviderKind {
+	return OptDiscoveryProviderKind{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptDiscoveryProviderKind is optional DiscoveryProviderKind.
+type OptDiscoveryProviderKind struct {
+	Value DiscoveryProviderKind
+	Set   bool
+}
+
+// IsSet returns true if OptDiscoveryProviderKind was set.
+func (o OptDiscoveryProviderKind) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptDiscoveryProviderKind) Reset() {
+	var v DiscoveryProviderKind
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptDiscoveryProviderKind) SetTo(v DiscoveryProviderKind) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptDiscoveryProviderKind) Get() (v DiscoveryProviderKind, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptDiscoveryProviderKind) Or(d DiscoveryProviderKind) DiscoveryProviderKind {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -5646,6 +6744,34 @@ type RegisterUserInternalServerError ErrorEnvelope
 
 func (*RegisterUserInternalServerError) registerUserRes() {}
 
+// Ref: #/components/schemas/ReleaseCalendarResponse
+type ReleaseCalendarResponse struct {
+	Days  int32           `json:"days"`
+	Items []CalendarEntry `json:"items"`
+}
+
+// GetDays returns the value of Days.
+func (s *ReleaseCalendarResponse) GetDays() int32 {
+	return s.Days
+}
+
+// GetItems returns the value of Items.
+func (s *ReleaseCalendarResponse) GetItems() []CalendarEntry {
+	return s.Items
+}
+
+// SetDays sets the value of Days.
+func (s *ReleaseCalendarResponse) SetDays(val int32) {
+	s.Days = val
+}
+
+// SetItems sets the value of Items.
+func (s *ReleaseCalendarResponse) SetItems(val []CalendarEntry) {
+	s.Items = val
+}
+
+func (*ReleaseCalendarResponse) getReleaseCalendarRes() {}
+
 type RemoveCollectionItemInternalServerError ErrorEnvelope
 
 func (*RemoveCollectionItemInternalServerError) removeCollectionItemRes() {}
@@ -6695,6 +7821,18 @@ type TestDebridAccountUnauthorized ErrorEnvelope
 
 func (*TestDebridAccountUnauthorized) testDebridAccountRes() {}
 
+type TestDiscoveryProviderForbidden ErrorEnvelope
+
+func (*TestDiscoveryProviderForbidden) testDiscoveryProviderRes() {}
+
+type TestDiscoveryProviderInternalServerError ErrorEnvelope
+
+func (*TestDiscoveryProviderInternalServerError) testDiscoveryProviderRes() {}
+
+type TestDiscoveryProviderUnauthorized ErrorEnvelope
+
+func (*TestDiscoveryProviderUnauthorized) testDiscoveryProviderRes() {}
+
 type TriggerLibraryScanForbidden ErrorEnvelope
 
 func (*TriggerLibraryScanForbidden) triggerLibraryScanRes() {}
@@ -6822,6 +7960,85 @@ func (s *UpdateCollectionRequest) SetRules(val OptSmartCollectionRules) {
 type UpdateCollectionUnauthorized ErrorEnvelope
 
 func (*UpdateCollectionUnauthorized) updateCollectionRes() {}
+
+type UpdateCuratedListBadRequest ErrorEnvelope
+
+func (*UpdateCuratedListBadRequest) updateCuratedListRes() {}
+
+type UpdateCuratedListForbidden ErrorEnvelope
+
+func (*UpdateCuratedListForbidden) updateCuratedListRes() {}
+
+type UpdateCuratedListInternalServerError ErrorEnvelope
+
+func (*UpdateCuratedListInternalServerError) updateCuratedListRes() {}
+
+type UpdateCuratedListNotFound ErrorEnvelope
+
+func (*UpdateCuratedListNotFound) updateCuratedListRes() {}
+
+// Ref: #/components/schemas/UpdateCuratedListRequest
+type UpdateCuratedListRequest struct {
+	Name        OptString          `json:"name"`
+	ExternalRef OptString          `json:"externalRef"`
+	Kind        OptCuratedListKind `json:"kind"`
+	Priority    OptInt32           `json:"priority"`
+	Enabled     OptBool            `json:"enabled"`
+}
+
+// GetName returns the value of Name.
+func (s *UpdateCuratedListRequest) GetName() OptString {
+	return s.Name
+}
+
+// GetExternalRef returns the value of ExternalRef.
+func (s *UpdateCuratedListRequest) GetExternalRef() OptString {
+	return s.ExternalRef
+}
+
+// GetKind returns the value of Kind.
+func (s *UpdateCuratedListRequest) GetKind() OptCuratedListKind {
+	return s.Kind
+}
+
+// GetPriority returns the value of Priority.
+func (s *UpdateCuratedListRequest) GetPriority() OptInt32 {
+	return s.Priority
+}
+
+// GetEnabled returns the value of Enabled.
+func (s *UpdateCuratedListRequest) GetEnabled() OptBool {
+	return s.Enabled
+}
+
+// SetName sets the value of Name.
+func (s *UpdateCuratedListRequest) SetName(val OptString) {
+	s.Name = val
+}
+
+// SetExternalRef sets the value of ExternalRef.
+func (s *UpdateCuratedListRequest) SetExternalRef(val OptString) {
+	s.ExternalRef = val
+}
+
+// SetKind sets the value of Kind.
+func (s *UpdateCuratedListRequest) SetKind(val OptCuratedListKind) {
+	s.Kind = val
+}
+
+// SetPriority sets the value of Priority.
+func (s *UpdateCuratedListRequest) SetPriority(val OptInt32) {
+	s.Priority = val
+}
+
+// SetEnabled sets the value of Enabled.
+func (s *UpdateCuratedListRequest) SetEnabled(val OptBool) {
+	s.Enabled = val
+}
+
+type UpdateCuratedListUnauthorized ErrorEnvelope
+
+func (*UpdateCuratedListUnauthorized) updateCuratedListRes() {}
 
 type UpdateDebridAccountBadRequest ErrorEnvelope
 
@@ -7359,6 +8576,48 @@ func (s *UpdateWatchPartyStateRequest) SetPlaybackRate(val OptFloat64) {
 type UpdateWatchPartyStateUnauthorized ErrorEnvelope
 
 func (*UpdateWatchPartyStateUnauthorized) updateWatchPartyStateRes() {}
+
+type UpsertDiscoveryProviderBadRequest ErrorEnvelope
+
+func (*UpsertDiscoveryProviderBadRequest) upsertDiscoveryProviderRes() {}
+
+type UpsertDiscoveryProviderForbidden ErrorEnvelope
+
+func (*UpsertDiscoveryProviderForbidden) upsertDiscoveryProviderRes() {}
+
+type UpsertDiscoveryProviderInternalServerError ErrorEnvelope
+
+func (*UpsertDiscoveryProviderInternalServerError) upsertDiscoveryProviderRes() {}
+
+// Ref: #/components/schemas/UpsertDiscoveryProviderRequest
+type UpsertDiscoveryProviderRequest struct {
+	ApiKey  OptString `json:"apiKey"`
+	Enabled OptBool   `json:"enabled"`
+}
+
+// GetApiKey returns the value of ApiKey.
+func (s *UpsertDiscoveryProviderRequest) GetApiKey() OptString {
+	return s.ApiKey
+}
+
+// GetEnabled returns the value of Enabled.
+func (s *UpsertDiscoveryProviderRequest) GetEnabled() OptBool {
+	return s.Enabled
+}
+
+// SetApiKey sets the value of ApiKey.
+func (s *UpsertDiscoveryProviderRequest) SetApiKey(val OptString) {
+	s.ApiKey = val
+}
+
+// SetEnabled sets the value of Enabled.
+func (s *UpsertDiscoveryProviderRequest) SetEnabled(val OptBool) {
+	s.Enabled = val
+}
+
+type UpsertDiscoveryProviderUnauthorized ErrorEnvelope
+
+func (*UpsertDiscoveryProviderUnauthorized) upsertDiscoveryProviderRes() {}
 
 // Ref: #/components/schemas/UpsertSegmentInput
 type UpsertSegmentInput struct {

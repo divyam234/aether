@@ -324,6 +324,118 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/discover/calendar": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["getReleaseCalendar"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/discover/explore": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["exploreDiscovery"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/discovery/lists": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["listCuratedLists"];
+    put?: never;
+    post: operations["createCuratedList"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/discovery/lists/{listId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete: operations["deleteCuratedList"];
+    options?: never;
+    head?: never;
+    patch: operations["updateCuratedList"];
+    trace?: never;
+  };
+  "/discovery/providers": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["listDiscoveryProviders"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/discovery/providers/{provider}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put: operations["upsertDiscoveryProvider"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/discovery/providers/{provider}/test": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["testDiscoveryProvider"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/genres": {
     parameters: {
       query?: never;
@@ -946,6 +1058,26 @@ export interface components {
       user: components["schemas"]["User"];
       activeProfile?: components["schemas"]["Profile"];
     };
+    CalendarEntry: {
+      id: string;
+      kind: components["schemas"]["MediaKind"];
+      title: string;
+      episodeLabel?: string;
+      airDate: string;
+      /** Format: date-time */
+      airTimestamp?: string;
+      overview?: string;
+      /** Format: double */
+      rating?: number;
+      posterUrl?: string;
+      backdropUrl?: string;
+      externalIds: components["schemas"]["ExternalIds"];
+      sourceProvider: string;
+      sourceName: string;
+      inLibrary: boolean;
+      localMediaId?: components["schemas"]["Uuid"];
+      hasLocalFile: boolean;
+    };
     CatalogBrowseResponse: {
       items: components["schemas"]["CatalogItem"][];
       catalogs: components["schemas"]["CatalogSourceSummary"][];
@@ -1022,6 +1154,15 @@ export interface components {
       description?: string;
       rules?: components["schemas"]["SmartCollectionRules"];
     };
+    CreateCuratedListRequest: {
+      provider: components["schemas"]["CuratedListProvider"];
+      name: string;
+      externalRef: string;
+      kind?: components["schemas"]["CuratedListKind"];
+      /** Format: int32 */
+      priority?: number;
+      enabled?: boolean;
+    };
     CreateDebridAccountRequest: {
       provider: components["schemas"]["DebridProvider"];
       label?: string;
@@ -1046,6 +1187,25 @@ export interface components {
     CreateWatchPartyRequest: {
       mediaItemId: components["schemas"]["Uuid"];
       episodeId?: components["schemas"]["Uuid"];
+    };
+    CuratedList: {
+      id: components["schemas"]["Uuid"];
+      provider: components["schemas"]["CuratedListProvider"];
+      name: string;
+      externalRef: string;
+      kind: components["schemas"]["CuratedListKind"];
+      enabled: boolean;
+      /** Format: int32 */
+      priority: number;
+      /** Format: date-time */
+      createdAt: string;
+    };
+    /** @enum {string} */
+    CuratedListKind: "movie" | "series" | "mixed";
+    /** @enum {string} */
+    CuratedListProvider: "mdblist" | "trakt";
+    CuratedListResponse: {
+      items: components["schemas"]["CuratedList"][];
     };
     DebridAccount: {
       id: components["schemas"]["Uuid"];
@@ -1108,6 +1268,58 @@ export interface components {
     };
     /** @enum {string} */
     DeviceCodeStatus: "pending" | "authorized" | "expired";
+    DiscoveryExploreResponse: {
+      shelves: components["schemas"]["DiscoveryShelf"][];
+      providers: components["schemas"]["DiscoveryProviderConfig"][];
+      curatedLists: components["schemas"]["CuratedList"][];
+    };
+    DiscoveryItem: {
+      id: string;
+      kind: components["schemas"]["MediaKind"];
+      title: string;
+      overview?: string;
+      /** Format: int32 */
+      releaseYear?: number;
+      /** Format: double */
+      rating?: number;
+      genres: string[];
+      posterUrl?: string;
+      backdropUrl?: string;
+      externalIds: components["schemas"]["ExternalIds"];
+      sourceProvider: string;
+      sourceName: string;
+      localMediaId?: components["schemas"]["Uuid"];
+      hasLocalFile: boolean;
+      reason?: string;
+    };
+    DiscoveryProviderConfig: {
+      provider: components["schemas"]["DiscoveryProviderKind"];
+      configured: boolean;
+      enabled: boolean;
+      requiresKey: boolean;
+      keyPreview?: string;
+      fromEnv: boolean;
+      /** Format: date-time */
+      updatedAt?: string;
+    };
+    /** @enum {string} */
+    DiscoveryProviderKind: "tmdb" | "anilist" | "mdblist" | "trakt";
+    DiscoveryProviderListResponse: {
+      items: components["schemas"]["DiscoveryProviderConfig"][];
+    };
+    DiscoveryProviderTestResponse: {
+      ok: boolean;
+      status: string;
+      message?: string;
+    };
+    DiscoveryShelf: {
+      id: string;
+      title: string;
+      subtitle?: string;
+      provider: string;
+      kind: string;
+      items: components["schemas"]["DiscoveryItem"][];
+    };
     Episode: {
       id: components["schemas"]["Uuid"];
       seasonId: components["schemas"]["Uuid"];
@@ -1204,6 +1416,7 @@ export interface components {
     MaterializeCatalogRequest: {
       kind: components["schemas"]["MediaKind"];
       externalId: string;
+      externalIds?: components["schemas"]["ExternalIds"];
       addonId?: components["schemas"]["Uuid"];
       title?: string;
       overview?: string;
@@ -1409,6 +1622,11 @@ export interface components {
       email: string;
       password: string;
     };
+    ReleaseCalendarResponse: {
+      /** Format: int32 */
+      days: number;
+      items: components["schemas"]["CalendarEntry"][];
+    };
     ScanTriggerResponse: {
       libraryId: components["schemas"]["Uuid"];
       /** Format: int64 */
@@ -1540,6 +1758,14 @@ export interface components {
       description?: string;
       rules?: components["schemas"]["SmartCollectionRules"];
     };
+    UpdateCuratedListRequest: {
+      name?: string;
+      externalRef?: string;
+      kind?: components["schemas"]["CuratedListKind"];
+      /** Format: int32 */
+      priority?: number;
+      enabled?: boolean;
+    };
     UpdateDebridAccountRequest: {
       label?: string;
       apiKey?: string;
@@ -1595,6 +1821,10 @@ export interface components {
       positionSeconds: number;
       /** Format: double */
       playbackRate?: number;
+    };
+    UpsertDiscoveryProviderRequest: {
+      apiKey?: string;
+      enabled?: boolean;
     };
     UpsertSegmentInput: {
       kind: components["schemas"]["SegmentKind"];
@@ -3058,6 +3288,470 @@ export interface operations {
       };
       /** @description The server cannot find the requested resource. */
       404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Server error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  getReleaseCalendar: {
+    parameters: {
+      query?: {
+        days?: number;
+        kind?: components["schemas"]["MediaKind"];
+        trackedOnly?: boolean;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The request has succeeded. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReleaseCalendarResponse"];
+        };
+      };
+      /** @description Access is unauthorized. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Server error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  exploreDiscovery: {
+    parameters: {
+      query?: {
+        kind?: components["schemas"]["MediaKind"];
+        provider?: components["schemas"]["DiscoveryProviderKind"];
+        genre?: string;
+        yearMin?: number;
+        yearMax?: number;
+        minRating?: number;
+        season?: string;
+        seasonYear?: number;
+        sort?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The request has succeeded. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DiscoveryExploreResponse"];
+        };
+      };
+      /** @description Access is unauthorized. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Server error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  listCuratedLists: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The request has succeeded. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CuratedListResponse"];
+        };
+      };
+      /** @description Access is unauthorized. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Server error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  createCuratedList: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateCuratedListRequest"];
+      };
+    };
+    responses: {
+      /** @description The request has succeeded and a new resource has been created as a result. */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CuratedList"];
+        };
+      };
+      /** @description The server could not understand the request due to invalid syntax. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Access is unauthorized. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Access is forbidden. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Server error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  deleteCuratedList: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        listId: components["schemas"]["Uuid"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description There is no content to send for this request, but the headers may be useful. */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Access is unauthorized. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Access is forbidden. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description The server cannot find the requested resource. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Server error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  updateCuratedList: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        listId: components["schemas"]["Uuid"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UpdateCuratedListRequest"];
+      };
+    };
+    responses: {
+      /** @description The request has succeeded. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CuratedList"];
+        };
+      };
+      /** @description The server could not understand the request due to invalid syntax. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Access is unauthorized. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Access is forbidden. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description The server cannot find the requested resource. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Server error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  listDiscoveryProviders: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The request has succeeded. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DiscoveryProviderListResponse"];
+        };
+      };
+      /** @description Access is unauthorized. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Server error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  upsertDiscoveryProvider: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        provider: components["schemas"]["DiscoveryProviderKind"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UpsertDiscoveryProviderRequest"];
+      };
+    };
+    responses: {
+      /** @description The request has succeeded. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DiscoveryProviderConfig"];
+        };
+      };
+      /** @description The server could not understand the request due to invalid syntax. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Access is unauthorized. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Access is forbidden. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Server error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  testDiscoveryProvider: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        provider: components["schemas"]["DiscoveryProviderKind"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The request has succeeded. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DiscoveryProviderTestResponse"];
+        };
+      };
+      /** @description Access is unauthorized. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Access is forbidden. */
+      403: {
         headers: {
           [name: string]: unknown;
         };

@@ -170,6 +170,7 @@ model CatalogBrowseResponse {
 model MaterializeCatalogRequest {
   kind: MediaKind;
   externalId: string;
+  externalIds?: ExternalIds;
   addonId?: Uuid;
   title?: string;
   overview?: string;

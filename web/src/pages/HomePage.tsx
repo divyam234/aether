@@ -9,9 +9,11 @@ import {
   Sparkles,
 } from "@gravity-ui/icons";
 import { api } from "@/api/client";
+import { useMaterializeCatalog } from "@/hooks/useMaterializeCatalog";
 import { useOpenMedia } from "@/hooks/useOpenMedia";
 import { usePlaybackLauncher } from "@/hooks/usePlaybackLauncher";
 import { useWatchlist } from "@/hooks/useWatchlist";
+import { DiscoveryPosterCard } from "@/components/media/DiscoveryPosterCard";
 import { MediaArt } from "@/components/media/MediaArt";
 import { PosterCard } from "@/components/media/PosterCard";
 import {
@@ -27,6 +29,7 @@ import { surfaceVariants } from "@/components/ui/variants";
 export function HomePage() {
   const navigate = useNavigate();
   const openMedia = useOpenMedia();
+  const { openCatalogItem, materializingId } = useMaterializeCatalog();
   const { launchMedia } = usePlaybackLauncher();
   const { watchlistIds, toggleWatchlist } = useWatchlist();
 
@@ -54,6 +57,19 @@ export function HomePage() {
     recentMovies.length === 0 &&
     recentSeries.length === 0 &&
     topRated.length === 0;
+
+  const { data: exploreData } = useQuery({
+    queryKey: ["discover-explore", "home"],
+    queryFn: async () => {
+      const { data } = await api.GET("/discover/explore");
+      return data ?? null;
+    },
+    staleTime: 60_000,
+    enabled: !isEmpty && !isLoading,
+  });
+
+  const forYouShelf =
+    exploreData?.shelves.find((s) => s.id === "for-you") ?? null;
 
   if (isLoading) {
     return (
@@ -92,6 +108,12 @@ export function HomePage() {
               onClick={() => void navigate({ to: "/library-mgmt" })}
             >
               <FolderPlus className="w-4 h-4" /> Add Media Library
+            </Button>
+            <Button
+              variant="glass"
+              onClick={() => void navigate({ to: "/discover" })}
+            >
+              Explore Discover
             </Button>
             <Button
               variant="glass"
@@ -409,6 +431,42 @@ export function HomePage() {
                   item={item}
                   onOpen={openMedia}
                   onPlay={(m) => void launchMedia(m)}
+                />
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* FOR YOU */}
+        {forYouShelf && forYouShelf.items.length > 0 && (
+          <section className="space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="space-y-0.5">
+                <h2 className="text-sm font-semibold tracking-tight">
+                  {forYouShelf.title}
+                </h2>
+                {forYouShelf.subtitle && (
+                  <p className="text-[11px] text-ink-subtle">
+                    {forYouShelf.subtitle}
+                  </p>
+                )}
+              </div>
+              <BaseButton
+                type="button"
+                onClick={() => void navigate({ to: "/discover" })}
+                className="group text-xs text-ink-subtle hover:text-ink flex items-center gap-1 transition-colors duration-150 aether-press cursor-pointer"
+              >
+                Explore More{" "}
+                <ChevronRight className="w-3.5 h-3.5 aether-nudge-right" />
+              </BaseButton>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+              {forYouShelf.items.slice(0, 12).map((item) => (
+                <DiscoveryPosterCard
+                  key={item.id}
+                  item={item}
+                  busy={materializingId === item.id}
+                  onOpen={(di) => void openCatalogItem(di)}
                 />
               ))}
             </div>

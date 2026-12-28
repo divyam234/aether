@@ -53,6 +53,7 @@ test.describe.serial("AETHER Silky Rail E2E", () => {
     // 4. Navigate across core screens & verify clean rendering
     const routes = [
       { label: "Discover", heading: "Discover" },
+      { label: "Calendar", heading: "Release Calendar" },
       { label: "Movies", heading: "Movies" },
       { label: "TV & Anime", heading: "TV & Anime" },
       { label: "Library", heading: "Library" },
@@ -119,6 +120,29 @@ test.describe.serial("AETHER Silky Rail E2E", () => {
     });
     await debridSwitch.click();
     await expect(debridSwitch).toHaveAttribute("aria-checked", "false");
+
+    // 6d. Live Discovery Provider Key & Curated List CRUD
+    await page.getByTestId("configure-provider-tmdb").click();
+    await page
+      .getByTestId("discovery-key-input")
+      .fill("aether-tmdb-secret-4321");
+    await page.getByTestId("discovery-key-save-btn").click();
+    await expect(page.getByText(/••••4321/)).toBeVisible();
+    const afterKeyBodyText = await page.locator("body").innerText();
+    expect(afterKeyBodyText).not.toContain("aether-tmdb-secret-4321");
+
+    await page.getByTestId("add-curated-list-btn").click();
+    await page.getByTestId("curated-list-name-input").fill("E2E Sci-Fi Shelf");
+    await page.getByTestId("curated-list-ref-input").fill("trending/movies");
+    await page.getByTestId("curated-list-save-btn").click();
+    await expect(
+      page.getByText("E2E Sci-Fi Shelf", { exact: true }),
+    ).toBeVisible();
+    const curatedSwitch = page.getByRole("switch", {
+      name: "Toggle E2E Sci-Fi Shelf",
+    });
+    await curatedSwitch.click();
+    await expect(curatedSwitch).toHaveAttribute("aria-checked", "false");
 
     // 7. Live Collection Creation on Watchlist
     await rail.getByRole("button", { name: "Watchlist", exact: true }).click();

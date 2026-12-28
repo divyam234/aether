@@ -2,7 +2,27 @@ import { useCallback, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { api, extractErrorMessage, type CatalogItem } from "@/api/client";
+import { api, extractErrorMessage } from "@/api/client";
+
+export interface MaterializableItem {
+  id: string;
+  kind: "movie" | "series";
+  title: string;
+  overview?: string;
+  releaseYear?: number;
+  rating?: number;
+  genres?: string[];
+  posterUrl?: string;
+  backdropUrl?: string;
+  externalIds: {
+    imdb?: string;
+    tmdb?: string;
+    tvdb?: string;
+    anilist?: string;
+  };
+  sourceAddonId?: string;
+  localMediaId?: string;
+}
 
 export function useMaterializeCatalog() {
   const navigate = useNavigate();
@@ -11,7 +31,7 @@ export function useMaterializeCatalog() {
   const [materializingId, setMaterializingId] = useState<string | null>(null);
 
   const openCatalogItem = useCallback(
-    async (item: CatalogItem) => {
+    async (item: MaterializableItem) => {
       if (item.localMediaId) {
         void navigate({
           to: item.kind === "series" ? "/series/$mediaId" : "/movie/$mediaId",
@@ -26,11 +46,16 @@ export function useMaterializeCatalog() {
       try {
         const externalId =
           item.externalIds.imdb ||
-          (item.externalIds.tmdb ? `tmdb:${item.externalIds.tmdb}` : item.id);
+          (item.externalIds.tmdb
+            ? `tmdb:${item.externalIds.tmdb}`
+            : item.externalIds.anilist
+              ? `anilist:${item.externalIds.anilist}`
+              : item.id);
         const { data, error } = await api.POST("/catalog/materialize", {
           body: {
             kind: item.kind,
             externalId,
+            externalIds: item.externalIds,
             addonId: item.sourceAddonId,
             title: item.title,
             overview: item.overview,
@@ -49,6 +74,8 @@ export function useMaterializeCatalog() {
         }
         void queryClient.invalidateQueries({ queryKey: ["media"] });
         void queryClient.invalidateQueries({ queryKey: ["discover"] });
+        void queryClient.invalidateQueries({ queryKey: ["discover-explore"] });
+        void queryClient.invalidateQueries({ queryKey: ["release-calendar"] });
         void queryClient.invalidateQueries({ queryKey: ["catalog-browse"] });
         void navigate({
           to: data.kind === "series" ? "/series/$mediaId" : "/movie/$mediaId",

@@ -218,3 +218,135 @@ model ServerJobListResponse {
   activeCount: int64;
   pendingCount: int64;
 }
+
+enum DiscoveryProviderKind {
+  tmdb: "tmdb",
+  anilist: "anilist",
+  mdblist: "mdblist",
+  trakt: "trakt",
+}
+
+enum CuratedListProvider {
+  mdblist: "mdblist",
+  trakt: "trakt",
+}
+
+enum CuratedListKind {
+  movie: "movie",
+  series: "series",
+  mixed: "mixed",
+}
+
+model DiscoveryProviderConfig {
+  provider: DiscoveryProviderKind;
+  configured: boolean;
+  enabled: boolean;
+  requiresKey: boolean;
+  keyPreview?: string;
+  fromEnv: boolean;
+  updatedAt?: utcDateTime;
+}
+
+model DiscoveryProviderListResponse {
+  items: DiscoveryProviderConfig[];
+}
+
+model UpsertDiscoveryProviderRequest {
+  apiKey?: string;
+  enabled?: boolean;
+}
+
+model DiscoveryProviderTestResponse {
+  ok: boolean;
+  status: string;
+  message?: string;
+}
+
+model CuratedList {
+  id: Uuid;
+  provider: CuratedListProvider;
+  name: string;
+  externalRef: string;
+  kind: CuratedListKind;
+  enabled: boolean;
+  priority: int32;
+  createdAt: utcDateTime;
+}
+
+model CuratedListResponse {
+  items: CuratedList[];
+}
+
+model CreateCuratedListRequest {
+  provider: CuratedListProvider;
+  name: string;
+  externalRef: string;
+  kind?: CuratedListKind;
+  priority?: int32;
+  enabled?: boolean;
+}
+
+model UpdateCuratedListRequest {
+  name?: string;
+  externalRef?: string;
+  kind?: CuratedListKind;
+  priority?: int32;
+  enabled?: boolean;
+}
+
+model DiscoveryItem {
+  id: string;
+  kind: MediaKind;
+  title: string;
+  overview?: string;
+  releaseYear?: int32;
+  rating?: float64;
+  genres: string[];
+  posterUrl?: string;
+  backdropUrl?: string;
+  externalIds: ExternalIds;
+  sourceProvider: string;
+  sourceName: string;
+  localMediaId?: Uuid;
+  hasLocalFile: boolean;
+  reason?: string;
+}
+
+model DiscoveryShelf {
+  id: string;
+  title: string;
+  subtitle?: string;
+  provider: string;
+  kind: string;
+  items: DiscoveryItem[];
+}
+
+model DiscoveryExploreResponse {
+  shelves: DiscoveryShelf[];
+  providers: DiscoveryProviderConfig[];
+  curatedLists: CuratedList[];
+}
+
+model CalendarEntry {
+  id: string;
+  kind: MediaKind;
+  title: string;
+  episodeLabel?: string;
+  airDate: string;
+  airTimestamp?: utcDateTime;
+  overview?: string;
+  rating?: float64;
+  posterUrl?: string;
+  backdropUrl?: string;
+  externalIds: ExternalIds;
+  sourceProvider: string;
+  sourceName: string;
+  inLibrary: boolean;
+  localMediaId?: Uuid;
+  hasLocalFile: boolean;
+}
+
+model ReleaseCalendarResponse {
+  days: int32;
+  items: CalendarEntry[];
+}
