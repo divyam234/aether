@@ -37,10 +37,10 @@ import {
   type PlayerLaunchState,
 } from "@/state/store";
 import {
-  AmoledTooltip,
   Badge,
   Button,
   Surface,
+  Tooltip,
   TooltipProvider,
 } from "@/components/ui/primitives";
 import { PlayerPopovers, type PlayerPopoverKind } from "./PlayerPopovers";
@@ -505,7 +505,7 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
           className="aether-player-hud aether-player-hud-top relative z-30 p-5 sm:p-7 flex items-center justify-between gap-3 bg-gradient-to-b from-canvas/90 to-transparent"
         >
           <div className="flex items-center gap-3 min-w-0">
-            <AmoledTooltip
+            <Tooltip
               content="Close (Esc)"
               side="bottom"
               container={containerRef}
@@ -518,7 +518,7 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
               >
                 <ArrowLeft className="w-4 h-4" />
               </Button>
-            </AmoledTooltip>
+            </Tooltip>
             <div className="min-w-0">
               <div className="text-sm sm:text-base font-bold truncate">
                 {player.media.title}
@@ -580,7 +580,7 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
             {/* Playback Controls + Base UI Popovers */}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">
-                <AmoledTooltip content="Back 10s" container={containerRef}>
+                <Tooltip content="Back 10s" container={containerRef}>
                   <Button
                     variant="iconGhost"
                     size="icon"
@@ -589,8 +589,8 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
                   >
                     <ArrowRotateLeft className="w-4 h-4" />
                   </Button>
-                </AmoledTooltip>
-                <AmoledTooltip
+                </Tooltip>
+                <Tooltip
                   content={paused ? "Play (Space)" : "Pause (Space)"}
                   container={containerRef}
                 >
@@ -607,8 +607,8 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
                       <PauseFill className="w-4 h-4" />
                     )}
                   </Button>
-                </AmoledTooltip>
-                <AmoledTooltip content="Forward 10s" container={containerRef}>
+                </Tooltip>
+                <Tooltip content="Forward 10s" container={containerRef}>
                   <Button
                     variant="iconGhost"
                     size="icon"
@@ -617,8 +617,8 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
                   >
                     <ArrowRotateRight className="w-4 h-4" />
                   </Button>
-                </AmoledTooltip>
-                <AmoledTooltip
+                </Tooltip>
+                <Tooltip
                   content={muted ? "Unmute" : "Mute"}
                   container={containerRef}
                 >
@@ -640,7 +640,7 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
                       <Volume className="w-4 h-4" />
                     )}
                   </Button>
-                </AmoledTooltip>
+                </Tooltip>
               </div>
 
               <div className="flex items-center gap-2">
@@ -670,7 +670,7 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
                   subtitleSettings={subtitleSettings}
                 />
 
-                <AmoledTooltip content="Fullscreen" container={containerRef}>
+                <Tooltip content="Fullscreen" container={containerRef}>
                   <Button
                     variant="iconSubtle"
                     size="none"
@@ -680,7 +680,7 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
                   >
                     <ArrowsExpand className="w-4 h-4" />
                   </Button>
-                </AmoledTooltip>
+                </Tooltip>
               </div>
             </div>
           </Surface>

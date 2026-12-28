@@ -4,7 +4,7 @@ const TEST_USER = `e2e_${Date.now()}`;
 const TEST_EMAIL = `${TEST_USER}@local.aether`;
 const TEST_PASS = "AetherE2EPass!2026";
 
-test.describe.serial("AETHER Silky Rail AMOLED E2E", () => {
+test.describe.serial("AETHER Silky Rail E2E", () => {
   test("full end-to-end flow: auth, silky rail animations, ⌘K, all screens, live CRUD", async ({
     page,
   }) => {
@@ -117,7 +117,7 @@ test.describe.serial("AETHER Silky Rail AMOLED E2E", () => {
     expect(pageErrors).toEqual([]);
   });
 
-  test("mobile viewport: floating AMOLED bottom capsule dock and More drawer", async ({
+  test("mobile viewport: floating bottom capsule dock and More drawer", async ({
     page,
   }) => {
     const pageErrors: string[] = [];

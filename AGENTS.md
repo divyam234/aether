@@ -21,7 +21,7 @@ Authoritative rules for all contributions to **AETHER** (`/home/bhunter/repos/gi
 ## 3. Base UI First + `tailwind-variants` + `cn` Rule
 - **Always use `@base-ui/react/*` primitives instead of raw native HTML interactive/form elements.**
   - Outside `web/src/components/ui/`, **never** render raw `<button>`, `<input>`, `<select>`, `<textarea>`, `<form>`, or `<label>`.
-  - Use our wrappers exported from `web/src/components/ui/primitives.tsx`: `Button`, `BaseButton`, `FilterPill`, `Input`, `Textarea`, `Form`, `FormField`, `Select`, `AmoledSwitch`, `AmoledSlider`, `ProgressBar`, `Divider`, `ProfileAvatar`, `AmoledDialog`, `AmoledSheet`, `TooltipProvider`, `AmoledTooltip`, `SegmentedTabs`, `HoldToConfirmButton`, `Surface`, `Badge`, `StatusPill`, `Skeleton`, `PosterGridSkeleton`, `EmptyState`, `PageHeader`.
+  - Use our wrappers exported from `web/src/components/ui/primitives.tsx`: `Button`, `BaseButton`, `FilterPill`, `Input`, `Textarea`, `Form`, `FormField`, `Select`, `Switch`, `Slider`, `ProgressBar`, `Divider`, `ProfileAvatar`, `Dialog`, `Sheet`, `TooltipProvider`, `Tooltip`, `SegmentedTabs`, `HoldToConfirmButton`, `Surface`, `Badge`, `StatusPill`, `Skeleton`, `PosterGridSkeleton`, `EmptyState`, `PageHeader`.
 - **Always style & extend primitives with `tailwind-variants` (`tv`) and `cn` (`clsx` + `twMerge`).**
   - Define reusable single- and multi-slot `tv()` recipes in `web/src/components/ui/variants.ts`.
   - Import `cn`, `clsx`, `twMerge`, `tv`, and `type VariantProps` from `web/src/lib/cn.ts` (backed by `tailwind-variants`).

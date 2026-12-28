@@ -4,17 +4,16 @@ import { Cloud, Plus, Server, TrashBin } from "@gravity-ui/icons";
 import { toast } from "sonner";
 import { api, extractErrorMessage } from "@/api/client";
 import {
-  AmoledDialog,
-  AmoledSwitch,
   Badge,
   Button,
+  Dialog,
   EmptyState,
   FormField,
   HoldToConfirmButton,
   Input,
   PageHeader,
-  Skeleton,
   Surface,
+  Switch,
 } from "@/components/ui/primitives";
 
 function InstallAddonDialog({ onClose }: { onClose: () => void }) {
@@ -45,7 +44,7 @@ function InstallAddonDialog({ onClose }: { onClose: () => void }) {
   });
 
   return (
-    <AmoledDialog
+    <Dialog
       open
       onOpenChange={(open) => {
         if (!open) onClose();
@@ -96,7 +95,7 @@ function InstallAddonDialog({ onClose }: { onClose: () => void }) {
           </Button>
         </div>
       </div>
-    </AmoledDialog>
+    </Dialog>
   );
 }
 
@@ -157,7 +156,33 @@ export function SourcesPage() {
       />
 
       {isLoading ? (
-        <Skeleton shape="card" />
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {(["src-sk-1", "src-sk-2"] as const).map((key) => (
+            <Surface
+              key={key}
+              variant="card"
+              radius="2xl"
+              padding="md"
+              className="space-y-4"
+            >
+              <div className="flex items-start justify-between gap-4">
+                <div className="space-y-1.5 flex-1">
+                  <div className="h-5 w-36 rounded aether-skeleton" />
+                  <div className="h-[15px] w-56 rounded aether-skeleton" />
+                </div>
+                <div className="w-11 h-6 rounded-full aether-skeleton shrink-0" />
+              </div>
+              <div className="space-y-1.5">
+                <div className="h-4 w-full rounded aether-skeleton" />
+                <div className="h-4 w-2/3 rounded aether-skeleton" />
+              </div>
+              <div className="pt-2 border-t border-line-subtle flex items-center justify-between">
+                <div className="h-[15px] w-40 rounded aether-skeleton" />
+                <div className="h-6 w-28 rounded-xl aether-skeleton" />
+              </div>
+            </Surface>
+          ))}
+        </div>
       ) : addons.length === 0 ? (
         <EmptyState
           icon={Cloud}
@@ -187,7 +212,7 @@ export function SourcesPage() {
                     {addon.manifestUrl}
                   </div>
                 </div>
-                <AmoledSwitch
+                <Switch
                   checked={addon.enabled}
                   ariaLabel={`Toggle ${addon.name}`}
                   onCheckedChange={(enabled) =>

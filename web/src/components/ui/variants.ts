@@ -48,7 +48,7 @@ export const buttonVariants = tv({
 });
 
 export const filterPillVariants = tv({
-  base: "inline-flex items-center justify-center rounded-full font-semibold border transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-silky)] aether-press cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
+  base: "inline-flex items-center justify-center shrink-0 whitespace-nowrap rounded-full font-semibold border transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-silky)] aether-press cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
   variants: {
     active: {
       true: "bg-accent text-on-accent border-transparent",
@@ -441,7 +441,7 @@ export const segmentedTabsVariants = tv({
 
 export const holdButtonVariants = tv({
   slots: {
-    root: "aether-hold-btn relative overflow-hidden inline-flex items-center justify-center gap-2 rounded-xl bg-danger-soft border border-danger-border text-danger hover:bg-danger-hover font-semibold cursor-pointer disabled:opacity-45 disabled:pointer-events-none select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger focus-visible:ring-offset-2 focus-visible:ring-offset-canvas",
+    root: "aether-hold-btn relative overflow-hidden inline-flex items-center justify-center shrink-0 whitespace-nowrap gap-2 rounded-xl bg-danger-soft border border-danger-border text-danger hover:bg-danger-hover font-semibold cursor-pointer disabled:opacity-45 disabled:pointer-events-none select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger focus-visible:ring-offset-2 focus-visible:ring-offset-canvas",
     label: "relative z-0 inline-flex items-center gap-1.5",
     fill: "aether-hold-fill pointer-events-none absolute inset-0 z-10 inline-flex items-center justify-center gap-1.5 bg-danger-solid text-ink",
   },

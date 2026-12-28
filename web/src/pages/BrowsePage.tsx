@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Filmstrip, Tv } from "@gravity-ui/icons";
 import { api } from "@/api/client";
+import { cn } from "@/lib/cn";
 import { useOpenMedia } from "@/hooks/useOpenMedia";
 import { usePlaybackLauncher } from "@/hooks/usePlaybackLauncher";
 import { PosterCard } from "@/components/media/PosterCard";
@@ -28,7 +29,7 @@ export function BrowsePage({ kind }: { kind: "movie" | "series" }) {
   const [genre, setGenre] = useState("");
   const [sort, setSort] = useState<BrowseSort>("newest");
 
-  const { data: genres = [] } = useQuery({
+  const { data: genres = [], isLoading: genresLoading } = useQuery({
     queryKey: ["genres"],
     queryFn: async () => {
       const { data } = await api.GET("/genres");
@@ -36,7 +37,11 @@ export function BrowsePage({ kind }: { kind: "movie" | "series" }) {
     },
   });
 
-  const { data: mediaData, isLoading } = useQuery({
+  const {
+    data: mediaData,
+    isLoading,
+    isPlaceholderData,
+  } = useQuery({
     queryKey: ["browse", kind, genre, sort],
     queryFn: async () => {
       const { data } = await api.GET("/media", {
@@ -49,8 +54,13 @@ export function BrowsePage({ kind }: { kind: "movie" | "series" }) {
           },
         },
       });
-      return data;
+      return {
+        items: data?.items ?? [],
+        total: data?.total ?? 0,
+        resultKey: `${kind}:${genre}:${sort}`,
+      };
     },
+    placeholderData: keepPreviousData,
   });
 
   const items = mediaData?.items ?? [];
@@ -69,27 +79,33 @@ export function BrowsePage({ kind }: { kind: "movie" | "series" }) {
             value={sort}
             onValueChange={setSort}
             options={SORT_OPTIONS}
+            className="w-[164px]"
           />
         }
       />
 
-      {genres.length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          <FilterPill size="sm" active={!genre} onClick={() => setGenre("")}>
-            All
-          </FilterPill>
-          {genres.slice(0, 14).map((g) => (
-            <FilterPill
-              key={g.name}
-              size="sm"
-              active={genre === g.name}
-              onClick={() => setGenre(g.name)}
-            >
-              {g.name}
-            </FilterPill>
-          ))}
-        </div>
-      )}
+      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar h-9">
+        <FilterPill size="sm" active={!genre} onClick={() => setGenre("")}>
+          All
+        </FilterPill>
+        {genresLoading
+          ? (["bg-1", "bg-2", "bg-3", "bg-4", "bg-5"] as const).map((key) => (
+              <div
+                key={key}
+                className="h-7 w-20 rounded-full shrink-0 aether-skeleton"
+              />
+            ))
+          : genres.slice(0, 14).map((g) => (
+              <FilterPill
+                key={g.name}
+                size="sm"
+                active={genre === g.name}
+                onClick={() => setGenre(g.name)}
+              >
+                {g.name}
+              </FilterPill>
+            ))}
+      </div>
 
       {isLoading ? (
         <PosterGridSkeleton count={12} />
@@ -98,7 +114,13 @@ export function BrowsePage({ kind }: { kind: "movie" | "series" }) {
           message={`No ${kind === "movie" ? "movies" : "series"} indexed yet.`}
         />
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+        <div
+          key={mediaData?.resultKey}
+          className={cn(
+            "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 transition-opacity duration-150 ease-[var(--ease-silky)]",
+            isPlaceholderData ? "opacity-60" : "opacity-100",
+          )}
+        >
           {items.map((item) => (
             <PosterCard
               key={item.id}

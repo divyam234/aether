@@ -30,16 +30,16 @@ import { useWatchlist } from "@/hooks/useWatchlist";
 import { MediaArt } from "@/components/media/MediaArt";
 import { PosterCard } from "@/components/media/PosterCard";
 import {
-  AmoledDialog,
-  AmoledTooltip,
   Badge,
   BaseButton,
   Button,
+  Dialog,
   FormField,
   Input,
-  Skeleton,
   Surface,
+  SwapLabel,
   Textarea,
+  Tooltip,
   TooltipProvider,
 } from "@/components/ui/primitives";
 import { buttonVariants } from "@/components/ui/variants";
@@ -97,7 +97,7 @@ function EditMediaDialog({
   });
 
   return (
-    <AmoledDialog
+    <Dialog
       open
       onOpenChange={(open) => {
         if (!open) onClose();
@@ -135,7 +135,7 @@ function EditMediaDialog({
           </Button>
         </div>
       </div>
-    </AmoledDialog>
+    </Dialog>
   );
 }
 
@@ -177,7 +177,7 @@ function IdentifyMediaDialog({
   });
 
   return (
-    <AmoledDialog
+    <Dialog
       open
       onOpenChange={(open) => {
         if (!open) onClose();
@@ -239,7 +239,7 @@ function IdentifyMediaDialog({
           </Button>
         </div>
       </div>
-    </AmoledDialog>
+    </Dialog>
   );
 }
 
@@ -263,7 +263,7 @@ function PersonFilmographyDialog({
   });
 
   return (
-    <AmoledDialog
+    <Dialog
       open
       onOpenChange={(open) => {
         if (!open) onClose();
@@ -272,11 +272,16 @@ function PersonFilmographyDialog({
       description={personDetail?.person.bio ?? "Filmography in your library"}
     >
       {isLoading ? (
-        <div className="py-6 text-xs text-ink-subtle font-mono">
-          Loading filmography…
+        <div className="min-h-[260px] grid grid-cols-2 sm:grid-cols-3 gap-3 pt-1">
+          {(["p-sk-1", "p-sk-2", "p-sk-3"] as const).map((key) => (
+            <div key={key} className="space-y-2">
+              <div className="aspect-[2/3] rounded-2xl aether-skeleton" />
+              <div className="h-4 w-3/4 rounded aether-skeleton" />
+            </div>
+          ))}
         </div>
       ) : personDetail && personDetail.credits.length > 0 ? (
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 max-h-80 overflow-y-auto pt-1">
+        <div className="min-h-[260px] grid grid-cols-2 sm:grid-cols-3 gap-3 max-h-80 overflow-y-auto pt-1">
           {personDetail.credits.map((creditItem) => (
             <PosterCard
               key={creditItem.id}
@@ -289,11 +294,11 @@ function PersonFilmographyDialog({
           ))}
         </div>
       ) : (
-        <div className="py-4 text-xs text-ink-subtle">
+        <div className="min-h-[260px] py-4 text-xs text-ink-subtle">
           No other titles found in your library for this person.
         </div>
       )}
-    </AmoledDialog>
+    </Dialog>
   );
 }
 
@@ -325,7 +330,7 @@ function DeleteMediaDialog({
   });
 
   return (
-    <AmoledDialog
+    <Dialog
       open
       onOpenChange={(open) => {
         if (!open) onClose();
@@ -346,7 +351,7 @@ function DeleteMediaDialog({
           Delete Item
         </Button>
       </div>
-    </AmoledDialog>
+    </Dialog>
   );
 }
 
@@ -370,7 +375,7 @@ export function MovieDetailPage({ mediaId }: { mediaId: string }) {
     },
   });
 
-  const { data: streamsData } = useQuery({
+  const { data: streamsData, isLoading: loadingStreams } = useQuery({
     queryKey: ["media", mediaId, "streams"],
     queryFn: async () => {
       const { data } = await api.GET("/media/{mediaId}/streams", {
@@ -422,9 +427,15 @@ export function MovieDetailPage({ mediaId }: { mediaId: string }) {
 
   if (isLoading || !detail) {
     return (
-      <div className="p-8 space-y-6">
-        <Skeleton shape="hero" />
-        <Skeleton shape="card" />
+      <div className="pb-20">
+        <div className="aether-skeleton min-h-[420px] sm:min-h-[480px] w-full" />
+        <div className="px-6 sm:px-10 lg:px-12 space-y-6 mt-6">
+          <div className="h-5 w-36 rounded aether-skeleton" />
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div className="h-[66px] rounded-2xl aether-skeleton" />
+            <div className="h-[66px] rounded-2xl aether-skeleton" />
+          </div>
+        </div>
       </div>
     );
   }
@@ -552,7 +563,10 @@ export function MovieDetailPage({ mediaId }: { mediaId: string }) {
                     ) : (
                       <Bookmark className="w-4 h-4" />
                     )}
-                    {inWatchlist ? "In Watchlist" : "Watchlist"}
+                    <SwapLabel
+                      active={inWatchlist ? "In Watchlist" : "Watchlist"}
+                      options={["Watchlist", "In Watchlist"]}
+                    />
                   </Button>
 
                   <Button
@@ -560,12 +574,15 @@ export function MovieDetailPage({ mediaId }: { mediaId: string }) {
                     onClick={() => markPlayed.mutate(!progress?.completed)}
                   >
                     <Check className="w-4 h-4" />
-                    {progress?.completed ? "Watched" : "Mark Watched"}
+                    <SwapLabel
+                      active={progress?.completed ? "Watched" : "Mark Watched"}
+                      options={["Mark Watched", "Watched"]}
+                    />
                   </Button>
 
                   {user?.role === "admin" && (
                     <>
-                      <AmoledTooltip content="Queue metadata refresh from providers">
+                      <Tooltip content="Queue metadata refresh from providers">
                         <Button
                           variant="ghost"
                           size="sm"
@@ -573,7 +590,7 @@ export function MovieDetailPage({ mediaId }: { mediaId: string }) {
                         >
                           <ArrowsRotateRight className="w-3.5 h-3.5" /> Refresh
                         </Button>
-                      </AmoledTooltip>
+                      </Tooltip>
                       <Button
                         variant="ghost"
                         size="sm"
@@ -613,7 +630,12 @@ export function MovieDetailPage({ mediaId }: { mediaId: string }) {
                 {streams.length} sources
               </span>
             </div>
-            {streams.length === 0 ? (
+            {loadingStreams ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="h-[66px] rounded-2xl aether-skeleton" />
+                <div className="h-[66px] rounded-2xl aether-skeleton" />
+              </div>
+            ) : streams.length === 0 ? (
               <Surface
                 variant="card"
                 radius="2xl"

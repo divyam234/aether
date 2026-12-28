@@ -20,7 +20,6 @@ import {
   Button,
   PosterGridSkeleton,
   ProgressBar,
-  Skeleton,
   Surface,
 } from "@/components/ui/primitives";
 import { surfaceVariants } from "@/components/ui/variants";
@@ -58,16 +57,18 @@ export function HomePage() {
 
   if (isLoading) {
     return (
-      <div className="p-6 md:p-10 space-y-8">
-        <Skeleton shape="hero" />
-        <PosterGridSkeleton count={6} />
+      <div className="pb-20">
+        <div className="aether-skeleton h-[380px] sm:h-[460px] lg:h-[520px] w-full" />
+        <div className="px-6 sm:px-10 lg:px-12 space-y-10 mt-6">
+          <PosterGridSkeleton count={6} />
+        </div>
       </div>
     );
   }
 
   if (isEmpty) {
     return (
-      <div className="min-h-[75vh] flex items-center justify-center p-6 md:p-10">
+      <div className="min-h-[75svh] flex items-center justify-center p-6 md:p-10">
         <Surface
           variant="card"
           radius="3xl"
@@ -82,7 +83,7 @@ export function HomePage() {
             <p className="text-xs text-ink-muted leading-relaxed">
               Add a local media folder under Library Management or install a
               Stremio-compatible manifest add-on under Sources to start
-              streaming in pure OLED black.
+              streaming.
             </p>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-3">

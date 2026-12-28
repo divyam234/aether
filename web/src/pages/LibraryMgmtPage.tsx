@@ -12,19 +12,18 @@ import { toast } from "sonner";
 import { api, extractErrorMessage, type Library } from "@/api/client";
 import { appStore } from "@/state/store";
 import {
-  AmoledDialog,
-  AmoledSwitch,
   Badge,
   Button,
+  Dialog,
   EmptyState,
   FormField,
   HoldToConfirmButton,
   Input,
   PageHeader,
   Select,
-  Skeleton,
   StatusPill,
   Surface,
+  Switch,
   Textarea,
 } from "@/components/ui/primitives";
 
@@ -87,7 +86,7 @@ function LibraryFormDialog({
   });
 
   return (
-    <AmoledDialog
+    <Dialog
       open
       onOpenChange={(open) => {
         if (!open) onClose();
@@ -129,7 +128,7 @@ function LibraryFormDialog({
           <span className="text-xs text-ink-secondary">
             Auto-scan on changes
           </span>
-          <AmoledSwitch
+          <Switch
             checked={autoScan}
             onCheckedChange={setAutoScan}
             ariaLabel="Auto scan"
@@ -152,7 +151,7 @@ function LibraryFormDialog({
           </Button>
         </div>
       </div>
-    </AmoledDialog>
+    </Dialog>
   );
 }
 
@@ -217,13 +216,39 @@ export function LibraryMgmtPage() {
       />
 
       {activeScanMessage && (
-        <StatusPill status="info" fullWidth className="p-4 rounded-2xl text-xs">
-          {activeScanMessage}
-        </StatusPill>
+        <div className="fixed bottom-24 md:bottom-6 right-6 z-30 max-w-sm">
+          <StatusPill
+            status="info"
+            fullWidth
+            className="px-4 py-3 rounded-2xl text-xs shadow-popover backdrop-blur-xl"
+          >
+            {activeScanMessage}
+          </StatusPill>
+        </div>
       )}
 
       {isLoading ? (
-        <Skeleton shape="card" />
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {(["lib-sk-1", "lib-sk-2"] as const).map((key) => (
+            <Surface
+              key={key}
+              variant="card"
+              radius="3xl"
+              padding="md"
+              className="space-y-4"
+            >
+              <div className="space-y-1.5">
+                <div className="h-5 w-32 rounded aether-skeleton" />
+                <div className="h-[15px] w-48 rounded aether-skeleton" />
+              </div>
+              <div className="h-7 w-full rounded-xl aether-skeleton" />
+              <div className="pt-2 border-t border-line-subtle flex items-center justify-between">
+                <div className="h-6 w-20 rounded-full aether-skeleton" />
+                <div className="h-6 w-28 rounded-xl aether-skeleton" />
+              </div>
+            </Surface>
+          ))}
+        </div>
       ) : libraries.length === 0 ? (
         <EmptyState
           message="No media libraries configured yet."

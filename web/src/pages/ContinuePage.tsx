@@ -10,7 +10,6 @@ import {
   EmptyState,
   PageHeader,
   ProgressBar,
-  Skeleton,
   Surface,
 } from "@/components/ui/primitives";
 import { surfaceVariants } from "@/components/ui/variants";
@@ -68,7 +67,24 @@ export function ContinuePage() {
       <section className="space-y-4">
         <h2 className="text-sm font-semibold">In Progress</h2>
         {loadingCW ? (
-          <Skeleton shape="card" />
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {(["cw-sk-1", "cw-sk-2"] as const).map((key) => (
+              <Surface
+                key={key}
+                variant="card"
+                radius="2xl"
+                padding="none"
+                className="overflow-hidden flex flex-col"
+              >
+                <div className="aspect-[16/9] aether-skeleton" />
+                <div className="h-1 w-full bg-surface-active" />
+                <div className="p-3 flex items-center justify-between gap-2">
+                  <div className="h-6 w-20 rounded-full aether-skeleton" />
+                  <div className="h-6 w-24 rounded-xl aether-skeleton" />
+                </div>
+              </Surface>
+            ))}
+          </div>
         ) : continueList.length === 0 ? (
           <EmptyState
             className="p-10"
@@ -162,7 +178,25 @@ export function ContinuePage() {
       <section className="space-y-4">
         <h2 className="text-sm font-semibold">Next Up Episodes</h2>
         {loadingNext ? (
-          <Skeleton shape="row" />
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {(["nx-sk-1", "nx-sk-2", "nx-sk-3", "nx-sk-4"] as const).map(
+              (key) => (
+                <Surface
+                  key={key}
+                  variant="card"
+                  radius="2xl"
+                  padding="none"
+                  className="overflow-hidden"
+                >
+                  <div className="aspect-[16/9] aether-skeleton" />
+                  <div className="p-3 space-y-1.5">
+                    <div className="h-4 w-2/3 rounded aether-skeleton" />
+                    <div className="h-[15px] w-4/5 rounded aether-skeleton" />
+                  </div>
+                </Surface>
+              ),
+            )}
+          </div>
         ) : nextUpList.length === 0 ? (
           <EmptyState
             className="p-8"

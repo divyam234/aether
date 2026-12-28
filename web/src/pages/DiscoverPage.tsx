@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Sparkles } from "@gravity-ui/icons";
 import { api } from "@/api/client";
+import { cn } from "@/lib/cn";
 import { useOpenMedia } from "@/hooks/useOpenMedia";
 import { usePlaybackLauncher } from "@/hooks/usePlaybackLauncher";
 import { PosterCard } from "@/components/media/PosterCard";
@@ -28,7 +29,7 @@ export function DiscoverPage() {
   const [selectedGenre, setSelectedGenre] = useState("All");
   const [sort, setSort] = useState<DiscoverSort>("rating");
 
-  const { data: genres = [] } = useQuery({
+  const { data: genres = [], isLoading: genresLoading } = useQuery({
     queryKey: ["genres"],
     queryFn: async () => {
       const { data } = await api.GET("/genres");
@@ -36,7 +37,11 @@ export function DiscoverPage() {
     },
   });
 
-  const { data: mediaData, isLoading } = useQuery({
+  const {
+    data: mediaData,
+    isLoading,
+    isPlaceholderData,
+  } = useQuery({
     queryKey: ["discover", selectedGenre, sort],
     queryFn: async () => {
       const { data } = await api.GET("/media", {
@@ -48,8 +53,13 @@ export function DiscoverPage() {
           },
         },
       });
-      return data;
+      return {
+        items: data?.items ?? [],
+        total: data?.total ?? 0,
+        resultKey: `${selectedGenre}:${sort}`,
+      };
     },
+    placeholderData: keepPreviousData,
   });
 
   const items = mediaData?.items ?? [];
@@ -72,25 +82,32 @@ export function DiscoverPage() {
       />
 
       {/* Genre Pills */}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar h-9">
         <FilterPill
           active={selectedGenre === "All"}
           onClick={() => setSelectedGenre("All")}
         >
           All Genres
         </FilterPill>
-        {genres.map((g) => (
-          <FilterPill
-            key={g.name}
-            active={selectedGenre === g.name}
-            onClick={() => setSelectedGenre(g.name)}
-          >
-            {g.name}
-            <span className="font-mono tabular-nums text-[10px] opacity-60 ml-1">
-              {g.itemCount}
-            </span>
-          </FilterPill>
-        ))}
+        {genresLoading
+          ? (["g-1", "g-2", "g-3", "g-4", "g-5"] as const).map((key) => (
+              <div
+                key={key}
+                className="h-7 w-20 rounded-full shrink-0 aether-skeleton"
+              />
+            ))
+          : genres.map((g) => (
+              <FilterPill
+                key={g.name}
+                active={selectedGenre === g.name}
+                onClick={() => setSelectedGenre(g.name)}
+              >
+                {g.name}
+                <span className="font-mono tabular-nums text-[10px] opacity-60 ml-1">
+                  {g.itemCount}
+                </span>
+              </FilterPill>
+            ))}
       </div>
 
       {/* Grid */}
@@ -99,7 +116,13 @@ export function DiscoverPage() {
       ) : items.length === 0 ? (
         <EmptyState message="No indexed titles match this genre yet." />
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+        <div
+          key={mediaData?.resultKey}
+          className={cn(
+            "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 transition-opacity duration-150 ease-[var(--ease-silky)]",
+            isPlaceholderData ? "opacity-60" : "opacity-100",
+          )}
+        >
           {items.map((item) => (
             <PosterCard
               key={item.id}

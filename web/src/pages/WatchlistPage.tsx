@@ -1,5 +1,10 @@
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { Bookmark, Plus, TrashBin } from "@gravity-ui/icons";
 import { toast } from "sonner";
 import { api, extractErrorMessage, type Collection } from "@/api/client";
@@ -7,14 +12,15 @@ import { useOpenMedia } from "@/hooks/useOpenMedia";
 import { usePlaybackLauncher } from "@/hooks/usePlaybackLauncher";
 import { PosterCard } from "@/components/media/PosterCard";
 import {
-  AmoledDialog,
   Button,
+  Dialog,
   EmptyState,
   FilterPill,
   FormField,
   HoldToConfirmButton,
   Input,
   PageHeader,
+  PosterGridSkeleton,
   Select,
   Skeleton,
   Surface,
@@ -63,7 +69,7 @@ function CreateCollectionDialog({
   });
 
   return (
-    <AmoledDialog
+    <Dialog
       open
       onOpenChange={(open) => {
         if (!open) onClose();
@@ -113,7 +119,7 @@ function CreateCollectionDialog({
           </Button>
         </div>
       </div>
-    </AmoledDialog>
+    </Dialog>
   );
 }
 
@@ -136,7 +142,7 @@ export function WatchlistPage() {
   const activeCol =
     collections.find((c) => c.id === selectedId) ?? collections[0] ?? null;
 
-  const { data: detail } = useQuery({
+  const { data: detail, isFetching: isFetchingDetail } = useQuery({
     queryKey: ["collections", activeCol?.id],
     queryFn: async () => {
       if (!activeCol) return null;
@@ -146,7 +152,9 @@ export function WatchlistPage() {
       return data ?? null;
     },
     enabled: !!activeCol?.id,
+    placeholderData: keepPreviousData,
   });
+  const loadingDetail = !detail && isFetchingDetail;
 
   const deleteCollection = useMutation({
     mutationFn: async (id: string) => {
@@ -182,20 +190,27 @@ export function WatchlistPage() {
       />
 
       {/* Collection Tabs */}
-      <div className="flex flex-wrap items-center gap-2">
-        {collections.map((col) => (
-          <FilterPill
-            key={col.id}
-            active={activeCol?.id === col.id}
-            onClick={() => setSelectedId(col.id)}
-            className="px-4"
-          >
-            {col.name}
-            <span className="font-mono tabular-nums text-[10px] opacity-60 ml-1">
-              {col.itemCount}
-            </span>
-          </FilterPill>
-        ))}
+      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar h-9">
+        {isLoading
+          ? (["col-sk-1", "col-sk-2", "col-sk-3"] as const).map((key) => (
+              <div
+                key={key}
+                className="h-7 w-28 rounded-full shrink-0 aether-skeleton"
+              />
+            ))
+          : collections.map((col) => (
+              <FilterPill
+                key={col.id}
+                active={activeCol?.id === col.id}
+                onClick={() => setSelectedId(col.id)}
+                className="px-4"
+              >
+                {col.name}
+                <span className="font-mono tabular-nums text-[10px] opacity-60 ml-1">
+                  {col.itemCount}
+                </span>
+              </FilterPill>
+            ))}
       </div>
 
       {isLoading ? (
@@ -221,9 +236,11 @@ export function WatchlistPage() {
             padding="none"
             className="p-4 flex items-center justify-between gap-4"
           >
-            <div>
-              <div className="text-sm font-semibold">{activeCol.name}</div>
-              <div className="font-mono tabular-nums text-[10px] text-ink-subtle uppercase">
+            <div className="min-w-0 flex-1">
+              <div className="text-sm font-semibold truncate">
+                {activeCol.name}
+              </div>
+              <div className="font-mono tabular-nums text-[10px] text-ink-subtle uppercase truncate">
                 {activeCol.kind} · {detail?.items.length ?? activeCol.itemCount}{" "}
                 items
                 {activeCol.description ? ` · ${activeCol.description}` : ""}
@@ -238,7 +255,9 @@ export function WatchlistPage() {
             </HoldToConfirmButton>
           </Surface>
 
-          {(detail?.items ?? []).length === 0 ? (
+          {loadingDetail ? (
+            <PosterGridSkeleton count={6} />
+          ) : (detail?.items ?? []).length === 0 ? (
             <EmptyState
               className="p-10"
               message="This collection is empty. Bookmark titles from Home or Media Details to add them here."

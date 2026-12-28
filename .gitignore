@@ -14,6 +14,7 @@ web/dist/*
 web/test-results/
 web/playwright-report/
 web/blob-report/
+out/
 
 # Nix & direnv
 .direnv/

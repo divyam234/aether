@@ -118,7 +118,7 @@ func (c *Cache) PurgeOrphans(referencedKeys map[string]struct{}) (int, error) {
 }
 
 // ExtractAccentColor computes a dominant vibrant hex color from raw JPEG/PNG image bytes
-// to drive the Silky Rail AMOLED localized card underglow.
+// to drive the Silky Rail localized card underglow.
 func ExtractAccentColor(imgBytes []byte) string {
 	img, _, err := image.Decode(bytes.NewReader(imgBytes))
 	if err != nil {
@@ -156,7 +156,7 @@ func ExtractAccentColor(imgBytes []byte) string {
 				sat = delta / (1.0 - math.Abs(2.0*lum-1.0))
 			}
 
-			// Prefer vibrant, mid-bright colors that glow nicely on pure #000000 OLED.
+			// Prefer vibrant, mid-bright colors that glow nicely on a pure black canvas.
 			if lum < 0.18 || lum > 0.88 {
 				continue
 			}

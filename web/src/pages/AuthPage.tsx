@@ -18,6 +18,7 @@ import {
   Input,
   SegmentedTabs,
   Surface,
+  SwapLabel,
 } from "@/components/ui/primitives";
 
 type AuthMode = "login" | "register" | "device";
@@ -152,7 +153,7 @@ export function AuthPage() {
   };
 
   return (
-    <div className="min-h-screen w-full bg-canvas text-ink flex items-center justify-center p-6">
+    <div className="min-h-svh w-full bg-canvas text-ink flex items-start justify-center px-6 pt-[9svh] sm:pt-[12svh] pb-10">
       <div className="aether-enter w-full max-w-md space-y-6">
         <div className="flex flex-col items-center text-center space-y-3">
           <div className="w-12 h-12 rounded-2xl bg-accent text-on-accent font-extrabold text-lg flex items-center justify-center shadow-accent-glow">
@@ -161,7 +162,7 @@ export function AuthPage() {
           <div>
             <h1 className="text-2xl font-bold tracking-[0.22em]">AETHER</h1>
             <p className="text-xs text-ink-subtle mt-1">
-              Self-hosted AMOLED media server &amp; streaming platform
+              Self-hosted media server &amp; streaming platform
             </p>
           </div>
         </div>
@@ -215,7 +216,10 @@ export function AuthPage() {
                 data-testid="auth-submit"
               >
                 <Lock className="w-3.5 h-3.5" />{" "}
-                {submitting ? "Signing in…" : "Sign In"}
+                <SwapLabel
+                  active={submitting ? "Signing in…" : "Sign In"}
+                  options={["Sign In", "Signing in…"]}
+                />
               </Button>
             </Form>
           )}
@@ -276,7 +280,10 @@ export function AuthPage() {
                 data-testid="auth-submit"
               >
                 <Sparkles className="w-3.5 h-3.5" />{" "}
-                {submitting ? "Creating account…" : "Create Account"}
+                <SwapLabel
+                  active={submitting ? "Creating account…" : "Create Account"}
+                  options={["Create Account", "Creating account…"]}
+                />
               </Button>
             </Form>
           )}
@@ -288,40 +295,60 @@ export function AuthPage() {
                 signed-in AETHER session under{" "}
                 <span className="text-ink font-semibold">Profiles</span>.
               </p>
-              {userCode && (
-                <Surface
-                  variant="inset"
-                  radius="2xl"
-                  padding="md"
-                  className="border-line-strong space-y-2.5"
-                >
-                  <div className="flex items-center justify-center gap-3">
-                    <div className="font-mono tabular-nums text-3xl font-bold tracking-[0.35em] text-ink pl-[0.35em]">
-                      {userCode}
-                    </div>
-                    <Button
-                      variant="subtle"
-                      size="iconSm"
-                      onClick={() => void handleCopyCode()}
-                      aria-label={
-                        copiedCode ? "Copied TV code" : "Copy TV code"
-                      }
-                      className="p-2 rounded-xl"
-                    >
-                      {copiedCode ? (
-                        <Check className="w-4 h-4 text-success" />
-                      ) : (
-                        <Copy className="w-4 h-4" />
-                      )}
-                    </Button>
+              <Surface
+                variant="inset"
+                radius="2xl"
+                padding="md"
+                className="h-[108px] flex flex-col items-center justify-center border-line-strong space-y-2.5"
+              >
+                <div className="flex items-center justify-center gap-3">
+                  <div
+                    className={
+                      userCode
+                        ? "font-mono tabular-nums text-3xl font-bold tracking-[0.35em] text-ink pl-[0.35em]"
+                        : "font-mono tabular-nums text-3xl font-bold tracking-[0.35em] text-ink-faint pl-[0.35em]"
+                    }
+                  >
+                    {userCode ?? "————"}
                   </div>
-                  <div className="font-mono text-[11px] text-ink-subtle">
-                    {!deviceExpired
-                      ? "Waiting for authorization…"
-                      : "Code expired — generate a new one"}
-                  </div>
-                </Surface>
-              )}
+                  <Button
+                    variant="subtle"
+                    size="iconSm"
+                    disabled={!userCode}
+                    tabIndex={userCode ? undefined : -1}
+                    aria-hidden={userCode ? undefined : true}
+                    onClick={() => void handleCopyCode()}
+                    aria-label={copiedCode ? "Copied TV code" : "Copy TV code"}
+                    className={
+                      userCode
+                        ? "p-2 rounded-xl"
+                        : "p-2 rounded-xl invisible pointer-events-none"
+                    }
+                  >
+                    {copiedCode ? (
+                      <Check className="w-4 h-4 text-success" />
+                    ) : (
+                      <Copy className="w-4 h-4" />
+                    )}
+                  </Button>
+                </div>
+                <div className="font-mono text-[11px] text-ink-subtle truncate max-w-full">
+                  <SwapLabel
+                    active={
+                      !userCode
+                        ? "Ready to pair TV client"
+                        : !deviceExpired
+                          ? "Waiting for authorization…"
+                          : "Code expired — generate a new one"
+                    }
+                    options={[
+                      "Ready to pair TV client",
+                      "Waiting for authorization…",
+                      "Code expired — generate a new one",
+                    ]}
+                  />
+                </div>
+              </Surface>
               <Button
                 variant="accent"
                 fullWidth
@@ -329,7 +356,10 @@ export function AuthPage() {
                 disabled={submitting}
               >
                 <Display className="w-3.5 h-3.5" />{" "}
-                {userCode ? "Generate New Code" : "Generate TV Code"}
+                <SwapLabel
+                  active={userCode ? "Generate New Code" : "Generate TV Code"}
+                  options={["Generate TV Code", "Generate New Code"]}
+                />
               </Button>
             </div>
           )}

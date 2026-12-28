@@ -24,11 +24,11 @@ import { cn } from "@/lib/cn";
 import { appStore, setCmdOpen, toggleRailPinned } from "@/state/store";
 import { toSafeCssColor } from "@/styles/color";
 import {
-  AmoledSheet,
-  AmoledTooltip,
   BaseButton,
   Divider,
   ProfileAvatar,
+  Sheet,
+  Tooltip,
   TooltipProvider,
 } from "@/components/ui/primitives";
 import { navItemVariants, statusPillVariants } from "@/components/ui/variants";
@@ -128,17 +128,17 @@ export function SilkyRailShell({ children }: { children: React.ReactNode }) {
 
   return (
     <TooltipProvider>
-      <div className="relative flex w-full h-screen bg-canvas text-ink overflow-hidden">
+      <div className="relative flex w-full h-svh bg-canvas text-ink overflow-hidden">
         {/* DESKTOP & TV 10-FT: FLOATING LEFT SILKY RAIL */}
         <aside
           data-testid="silky-rail"
           data-pinned={railPinned ? "true" : "false"}
           data-expanded={expanded ? "true" : "false"}
-          className="hidden md:flex z-30 my-3.5 ml-3.5 p-2.5 rounded-[22px] aether-rail-glass aether-rail border border-line flex-col justify-between overflow-hidden shrink-0"
+          className="hidden md:flex md:fixed md:left-3.5 md:top-3.5 md:bottom-3.5 z-30 p-2.5 rounded-[22px] aether-rail-glass aether-rail border border-line flex-col justify-between overflow-hidden"
         >
           <div className="space-y-3 overflow-y-auto no-scrollbar">
             {/* Top: Logo + Pin + ⌘K Search */}
-            <div className="flex items-center justify-between px-2 pt-1">
+            <div className="relative flex items-center px-2 pt-1">
               <BaseButton
                 type="button"
                 onClick={() => void navigate({ to: "/" })}
@@ -152,7 +152,7 @@ export function SilkyRailShell({ children }: { children: React.ReactNode }) {
                 </span>
               </BaseButton>
               {!tvMode && (
-                <AmoledTooltip
+                <Tooltip
                   content={railPinned ? "Unpin rail" : "Pin rail expanded"}
                   side="right"
                 >
@@ -161,7 +161,7 @@ export function SilkyRailShell({ children }: { children: React.ReactNode }) {
                     data-testid="rail-pin-btn"
                     onClick={toggleRailPinned}
                     className={cn(
-                      "p-1 rounded-lg text-ink-subtle hover:text-ink hover:bg-surface-hover transition-[color,background-color,opacity,transform] duration-150 ease-[var(--ease-silky)] aether-press cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
+                      "absolute left-[184px] p-1 rounded-lg text-ink-subtle hover:text-ink hover:bg-surface-hover transition-[color,background-color,opacity,transform] duration-150 ease-[var(--ease-silky)] aether-press cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
                       railPinned ? "opacity-100" : "aether-rail-label",
                     )}
                     aria-label={railPinned ? "Unpin Rail" : "Pin Rail Expanded"}
@@ -172,7 +172,7 @@ export function SilkyRailShell({ children }: { children: React.ReactNode }) {
                       <Pin className="w-3.5 h-3.5" />
                     )}
                   </BaseButton>
-                </AmoledTooltip>
+                </Tooltip>
               )}
             </div>
 
@@ -180,13 +180,13 @@ export function SilkyRailShell({ children }: { children: React.ReactNode }) {
               type="button"
               data-testid="rail-search-btn"
               onClick={() => setCmdOpen(true)}
-              className="w-full flex items-center gap-3 px-2.5 py-2 rounded-xl bg-canvas/70 border border-line hover:border-line-hover text-ink-muted hover:text-ink whitespace-nowrap transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-silky)] aether-press cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+              className="relative overflow-hidden w-full flex items-center gap-3 px-2.5 py-2 rounded-xl bg-canvas/70 border border-line hover:border-line-hover text-ink-muted hover:text-ink whitespace-nowrap transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-silky)] aether-press cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
             >
               <Magnifier className="w-4 h-4 shrink-0" />
-              <span className="aether-rail-label text-xs flex-1 text-left">
+              <span className="aether-rail-label text-xs text-left">
                 Search
               </span>
-              <span className="aether-rail-label font-mono text-[10px] text-ink-faint">
+              <span className="aether-rail-label absolute left-[178px] font-mono text-[10px] text-ink-faint">
                 ⌘K
               </span>
             </BaseButton>
@@ -287,7 +287,12 @@ export function SilkyRailShell({ children }: { children: React.ReactNode }) {
         </aside>
 
         {/* MAIN SCROLLABLE CONTENT AREA */}
-        <div className="flex-1 flex flex-col min-w-0 min-h-0">
+        <div
+          className={cn(
+            "flex-1 flex flex-col min-w-0 min-h-0",
+            expanded ? "md:pl-[246px]" : "md:pl-[82px]",
+          )}
+        >
           {/* Mobile Header */}
           <header className="md:hidden shrink-0 px-4 py-3 flex items-center justify-between bg-canvas/90 backdrop-blur-xl border-b border-line-subtle">
             <BaseButton
@@ -321,7 +326,7 @@ export function SilkyRailShell({ children }: { children: React.ReactNode }) {
           </main>
         </div>
 
-        {/* MOBILE OLED: FLOATING AMOLED BOTTOM CAPSULE DOCK */}
+        {/* MOBILE: FLOATING BOTTOM CAPSULE DOCK */}
         <div className="md:hidden fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] inset-x-3 z-30 flex justify-center">
           <nav
             data-testid="mobile-capsule-dock"
@@ -364,7 +369,7 @@ export function SilkyRailShell({ children }: { children: React.ReactNode }) {
         </div>
 
         {/* MOBILE MORE SHEET */}
-        <AmoledSheet
+        <Sheet
           open={mobileMoreOpen}
           onOpenChange={setMobileMoreOpen}
           title="More screens"
@@ -394,7 +399,7 @@ export function SilkyRailShell({ children }: { children: React.ReactNode }) {
               );
             })}
           </div>
-        </AmoledSheet>
+        </Sheet>
       </div>
     </TooltipProvider>
   );

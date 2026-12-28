@@ -22,15 +22,15 @@ import {
   setTvMode,
 } from "@/state/store";
 import {
-  AmoledSlider,
-  AmoledSwitch,
   Badge,
   BaseButton,
   Button,
   HoldToConfirmButton,
   Input,
   PageHeader,
+  Slider,
   Surface,
+  Switch,
 } from "@/components/ui/primitives";
 
 export function SettingsPage() {
@@ -162,7 +162,7 @@ export function SettingsPage() {
       <PageHeader
         icon={Gear}
         title="Settings"
-        subtitle="AMOLED appearance, playback preferences, subtitle styling, and account security"
+        subtitle="Appearance, playback preferences, subtitle styling, and account security"
         actions={
           <Button
             variant="danger"
@@ -174,11 +174,9 @@ export function SettingsPage() {
         }
       />
 
-      {/* AMOLED APPEARANCE */}
+      {/* APPEARANCE */}
       <Surface variant="card" radius="3xl" padding="lg" className="space-y-6">
-        <h2 className="text-sm font-semibold">
-          AMOLED Appearance &amp; Navigation
-        </h2>
+        <h2 className="text-sm font-semibold">Appearance &amp; Navigation</h2>
 
         <div className="space-y-2">
           <div className="text-xs text-ink-muted">Accent Color</div>
@@ -215,11 +213,11 @@ export function SettingsPage() {
             <span className="text-ink-secondary">
               Poster Underglow Intensity
             </span>
-            <span className="font-mono tabular-nums text-ink-muted">
+            <span className="font-mono tabular-nums text-ink-muted min-w-[4ch] text-right">
               {glowIntensity}%
             </span>
           </div>
-          <AmoledSlider
+          <Slider
             value={glowIntensity}
             min={0}
             max={100}
@@ -236,7 +234,7 @@ export function SettingsPage() {
               auto-collapsing
             </div>
           </div>
-          <AmoledSwitch
+          <Switch
             checked={railPinned}
             onCheckedChange={setRailPinned}
             ariaLabel="Pin Silky Rail"
@@ -251,7 +249,7 @@ export function SettingsPage() {
               / remote control
             </div>
           </div>
-          <AmoledSwitch
+          <Switch
             checked={tvMode}
             onCheckedChange={setTvMode}
             ariaLabel="TV Mode"
@@ -298,7 +296,7 @@ export function SettingsPage() {
               <div className="text-xs font-medium">{item.label}</div>
               <div className="text-[11px] text-ink-subtle">{item.desc}</div>
             </div>
-            <AmoledSwitch
+            <Switch
               checked={item.val}
               ariaLabel={item.label}
               onCheckedChange={(checked) =>
@@ -312,7 +310,7 @@ export function SettingsPage() {
       {/* SUBTITLES LIVE PREVIEW */}
       <Surface variant="card" radius="3xl" padding="lg" className="space-y-4">
         <h2 className="text-sm font-semibold">Subtitles Appearance</h2>
-        <div className="aether-subtitle-preview relative overflow-hidden p-8 rounded-2xl border border-line flex items-end justify-center min-h-[112px]">
+        <div className="aether-subtitle-preview relative overflow-hidden h-[128px] px-6 py-4 rounded-2xl border border-line flex items-end justify-center">
           <span
             style={{
               fontSize: `${subtitleSettings.size}px`,
@@ -327,11 +325,11 @@ export function SettingsPage() {
           <div>
             <div className="flex justify-between text-xs mb-1">
               <span className="text-ink-muted">Font Size</span>
-              <span className="font-mono tabular-nums text-ink-subtle">
+              <span className="font-mono tabular-nums text-ink-subtle min-w-[4ch] text-right">
                 {subtitleSettings.size}px
               </span>
             </div>
-            <AmoledSlider
+            <Slider
               value={subtitleSettings.size}
               min={12}
               max={32}
@@ -342,11 +340,11 @@ export function SettingsPage() {
           <div>
             <div className="flex justify-between text-xs mb-1">
               <span className="text-ink-muted">Backdrop Opacity</span>
-              <span className="font-mono tabular-nums text-ink-subtle">
+              <span className="font-mono tabular-nums text-ink-subtle min-w-[4ch] text-right">
                 {subtitleSettings.bgOpacity}%
               </span>
             </div>
-            <AmoledSlider
+            <Slider
               value={subtitleSettings.bgOpacity}
               min={0}
               max={100}

@@ -7,7 +7,7 @@ import React, {
 } from "react";
 import { Avatar } from "@base-ui/react/avatar";
 import { Button as BaseButton } from "@base-ui/react/button";
-import { Dialog } from "@base-ui/react/dialog";
+import { Dialog as BaseDialog } from "@base-ui/react/dialog";
 import { Field } from "@base-ui/react/field";
 import { Form as BaseForm } from "@base-ui/react/form";
 import { Input as BaseInput } from "@base-ui/react/input";
@@ -17,7 +17,7 @@ import { Separator } from "@base-ui/react/separator";
 import { Slider as BaseSlider } from "@base-ui/react/slider";
 import { Switch as BaseSwitch } from "@base-ui/react/switch";
 import { Tabs } from "@base-ui/react/tabs";
-import { Tooltip } from "@base-ui/react/tooltip";
+import { Tooltip as BaseTooltip } from "@base-ui/react/tooltip";
 import { Check, ChevronDown, Xmark } from "@gravity-ui/icons";
 import { toast } from "sonner";
 import { cn, type VariantProps } from "@/lib/cn";
@@ -241,7 +241,7 @@ export function Select<T extends string>({
   );
 }
 
-export function AmoledSwitch({
+export function Switch({
   checked,
   onCheckedChange,
   ariaLabel,
@@ -263,7 +263,7 @@ export function AmoledSwitch({
   );
 }
 
-export function AmoledSlider({
+export function Slider({
   value,
   min,
   max,
@@ -297,7 +297,10 @@ export function AmoledSlider({
         <BaseSlider.Track className={styles.track()}>
           <BaseSlider.Indicator className={styles.indicator()} />
         </BaseSlider.Track>
-        <BaseSlider.Thumb className={styles.thumb()} />
+        <BaseSlider.Thumb
+          getAriaLabel={ariaLabel ? () => ariaLabel : undefined}
+          className={styles.thumb()}
+        />
       </BaseSlider.Control>
     </BaseSlider.Root>
   );
@@ -433,7 +436,7 @@ export function StatusPill({
   );
 }
 
-export function AmoledDialog({
+export function Dialog({
   open,
   onOpenChange,
   title,
@@ -450,31 +453,33 @@ export function AmoledDialog({
 }) {
   const styles = dialogVariants({ variant: "modal" });
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Portal>
-        <Dialog.Backdrop className={styles.backdrop()} />
-        <Dialog.Popup className={cn(styles.popup(), maxWidth)}>
+    <BaseDialog.Root open={open} onOpenChange={onOpenChange}>
+      <BaseDialog.Portal>
+        <BaseDialog.Backdrop className={styles.backdrop()} />
+        <BaseDialog.Popup className={cn(styles.popup(), maxWidth)}>
           <div className={styles.header()}>
             <div>
-              <Dialog.Title className={styles.title()}>{title}</Dialog.Title>
+              <BaseDialog.Title className={styles.title()}>
+                {title}
+              </BaseDialog.Title>
               {description && (
-                <Dialog.Description className={styles.description()}>
+                <BaseDialog.Description className={styles.description()}>
                   {description}
-                </Dialog.Description>
+                </BaseDialog.Description>
               )}
             </div>
-            <Dialog.Close className={styles.close()}>
+            <BaseDialog.Close className={styles.close()}>
               <Xmark className="w-4 h-4" />
-            </Dialog.Close>
+            </BaseDialog.Close>
           </div>
           {children}
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
+        </BaseDialog.Popup>
+      </BaseDialog.Portal>
+    </BaseDialog.Root>
   );
 }
 
-export function AmoledSheet({
+export function Sheet({
   open,
   onOpenChange,
   title,
@@ -489,15 +494,15 @@ export function AmoledSheet({
 }) {
   const styles = dialogVariants({ variant: "sheet" });
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Portal>
-        <Dialog.Backdrop className={styles.backdrop()} />
-        <Dialog.Popup className={cn(styles.popup(), className)}>
-          <Dialog.Title className="sr-only">{title}</Dialog.Title>
+    <BaseDialog.Root open={open} onOpenChange={onOpenChange}>
+      <BaseDialog.Portal>
+        <BaseDialog.Backdrop className={styles.backdrop()} />
+        <BaseDialog.Popup className={cn(styles.popup(), className)}>
+          <BaseDialog.Title className="sr-only">{title}</BaseDialog.Title>
           {children}
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
+        </BaseDialog.Popup>
+      </BaseDialog.Portal>
+    </BaseDialog.Root>
   );
 }
 
@@ -513,13 +518,17 @@ export function TooltipProvider({
   children: React.ReactNode;
 }) {
   return (
-    <Tooltip.Provider delay={delay} closeDelay={closeDelay} timeout={timeout}>
+    <BaseTooltip.Provider
+      delay={delay}
+      closeDelay={closeDelay}
+      timeout={timeout}
+    >
       {children}
-    </Tooltip.Provider>
+    </BaseTooltip.Provider>
   );
 }
 
-export function AmoledTooltip({
+export function Tooltip({
   content,
   side = "top",
   sideOffset = 8,
@@ -534,18 +543,20 @@ export function AmoledTooltip({
 }) {
   const styles = tooltipVariants();
   return (
-    <Tooltip.Root>
-      <Tooltip.Trigger render={children} />
-      <Tooltip.Portal container={container}>
-        <Tooltip.Positioner
+    <BaseTooltip.Root>
+      <BaseTooltip.Trigger render={children} />
+      <BaseTooltip.Portal container={container}>
+        <BaseTooltip.Positioner
           side={side}
           sideOffset={sideOffset}
           className="z-[60]"
         >
-          <Tooltip.Popup className={styles.popup()}>{content}</Tooltip.Popup>
-        </Tooltip.Positioner>
-      </Tooltip.Portal>
-    </Tooltip.Root>
+          <BaseTooltip.Popup className={styles.popup()}>
+            {content}
+          </BaseTooltip.Popup>
+        </BaseTooltip.Positioner>
+      </BaseTooltip.Portal>
+    </BaseTooltip.Root>
   );
 }
 
@@ -853,11 +864,49 @@ const SKELETON_KEYS = [
   "sk-12",
 ] as const;
 
+export function SwapLabel({
+  active,
+  options,
+  className,
+}: {
+  active: string;
+  options: readonly string[];
+  className?: string;
+}) {
+  return (
+    <span className={cn("aether-swap-label", className)}>
+      {options.map((opt) => {
+        const isActive = opt === active;
+        return (
+          <span
+            key={opt}
+            aria-hidden={isActive ? undefined : true}
+            className={
+              isActive ? undefined : "invisible select-none pointer-events-none"
+            }
+          >
+            {opt}
+          </span>
+        );
+      })}
+      <span className="sr-only" aria-live="polite">
+        {active}
+      </span>
+    </span>
+  );
+}
+
 export function PosterGridSkeleton({ count = 12 }: { count?: number }) {
   return (
     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
       {SKELETON_KEYS.slice(0, count).map((key) => (
-        <Skeleton key={key} shape="poster" />
+        <div key={key} className="space-y-2">
+          <Skeleton shape="poster" />
+          <div className="px-0.5 space-y-1">
+            <div className="h-4 w-3/4 rounded aether-skeleton" />
+            <div className="h-[15px] w-1/2 rounded aether-skeleton" />
+          </div>
+        </div>
       ))}
     </div>
   );

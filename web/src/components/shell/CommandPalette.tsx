@@ -58,7 +58,7 @@ function CommandPaletteDialog() {
       aria-modal="true"
       aria-label="Command palette"
       data-testid="command-palette"
-      className="fixed inset-0 z-50 flex items-start justify-center pt-[10vh] px-4 bg-scrim backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-start justify-center pt-[10svh] px-4 bg-scrim backdrop-blur-md"
       onClick={() => setCmdOpen(false)}
     >
       <Command
@@ -91,7 +91,7 @@ function CommandPaletteDialog() {
           </Button>
         </div>
 
-        <Command.List className="p-3 max-h-[60vh] overflow-y-auto space-y-4">
+        <Command.List className="p-3 max-h-[60svh] overflow-y-auto space-y-4">
           <div className="flex flex-wrap gap-1.5 px-1">
             {QUICK_SCREENS.map((sc) => (
               <Button

@@ -11,7 +11,6 @@ import {
   Button,
   EmptyState,
   FilterPill,
-  Skeleton,
   Surface,
 } from "@/components/ui/primitives";
 
@@ -57,9 +56,19 @@ export function SeriesDetailPage({ mediaId }: { mediaId: string }) {
 
   if (isLoading || !detail) {
     return (
-      <div className="p-8 space-y-6">
-        <Skeleton shape="hero" />
-        <Skeleton shape="card" className="h-60" />
+      <div className="pb-20">
+        <div className="aether-skeleton min-h-[380px] sm:min-h-[440px] w-full" />
+        <div className="px-6 sm:px-10 lg:px-12 space-y-6 mt-6">
+          <div className="flex items-center gap-2 h-9">
+            <div className="h-8 w-24 rounded-full aether-skeleton" />
+            <div className="h-8 w-24 rounded-full aether-skeleton" />
+          </div>
+          <div className="space-y-3">
+            <div className="h-[116px] rounded-2xl aether-skeleton" />
+            <div className="h-[116px] rounded-2xl aether-skeleton" />
+            <div className="h-[116px] rounded-2xl aether-skeleton" />
+          </div>
+        </div>
       </div>
     );
   }
@@ -137,7 +146,7 @@ export function SeriesDetailPage({ mediaId }: { mediaId: string }) {
       {/* SEASONS & EPISODES */}
       <div className="px-6 sm:px-10 lg:px-12 space-y-6 mt-6">
         {seasons.length > 0 && (
-          <div className="flex flex-wrap gap-2">
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar h-9">
             {seasons.map((s) => (
               <FilterPill
                 key={s.id}

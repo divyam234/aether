@@ -11,6 +11,7 @@ import {
   PageHeader,
   StatusPill,
   Surface,
+  SwapLabel,
 } from "@/components/ui/primitives";
 
 function Sparkline({
@@ -38,6 +39,8 @@ function Sparkline({
   return (
     <svg
       viewBox={`0 0 ${width} ${height}`}
+      width={width}
+      height={height}
       className="w-full h-11 overflow-visible"
     >
       <defs>
@@ -79,7 +82,7 @@ export function ServerDashboardPage() {
   const telemetryHistory = useStore(appStore, (s) => s.telemetryHistory);
   const serverLogs = useStore(appStore, (s) => s.serverLogs);
 
-  const { data: telemetry } = useQuery({
+  const { data: telemetry, isLoading: loadingTelemetry } = useQuery({
     queryKey: ["server", "telemetry"],
     queryFn: async () => {
       const { data } = await api.GET("/server/telemetry");
@@ -88,7 +91,7 @@ export function ServerDashboardPage() {
     refetchInterval: 5_000,
   });
 
-  const { data: jobsData } = useQuery({
+  const { data: jobsData, isLoading: loadingJobs } = useQuery({
     queryKey: ["server", "jobs"],
     queryFn: async () => {
       const { data } = await api.GET("/server/jobs");
@@ -127,7 +130,10 @@ export function ServerDashboardPage() {
         subtitleMono
         actions={
           <StatusPill status={sseConnected ? "online" : "warning"}>
-            {sseConnected ? "SSE Live" : "Reconnecting"}
+            <SwapLabel
+              active={sseConnected ? "SSE Live" : "Reconnecting"}
+              options={["SSE Live", "Reconnecting"]}
+            />
           </StatusPill>
         }
       />
@@ -139,9 +145,13 @@ export function ServerDashboardPage() {
             <span className="flex items-center gap-2">
               <Cpu className="w-4 h-4 text-info" /> CPU Usage
             </span>
-            <span className="font-mono tabular-nums text-lg font-bold text-ink">
-              {(telemetry?.cpuPercent ?? 0).toFixed(1)}%
-            </span>
+            {loadingTelemetry ? (
+              <div className="h-7 w-[6ch] rounded aether-skeleton" />
+            ) : (
+              <span className="font-mono tabular-nums text-lg font-bold text-ink min-w-[6ch] text-right">
+                {(telemetry?.cpuPercent ?? 0).toFixed(1)}%
+              </span>
+            )}
           </div>
           <Sparkline values={cpuSeries} color="var(--color-info)" max={100} />
         </Surface>
@@ -149,19 +159,27 @@ export function ServerDashboardPage() {
         <Surface variant="card" radius="3xl" padding="md" className="space-y-3">
           <div className="flex items-center justify-between text-xs text-ink-muted">
             <span>Memory</span>
-            <span className="font-mono tabular-nums text-lg font-bold text-ink">
-              {(telemetry?.memoryPercent ?? 0).toFixed(1)}%
-            </span>
+            {loadingTelemetry ? (
+              <div className="h-7 w-[6ch] rounded aether-skeleton" />
+            ) : (
+              <span className="font-mono tabular-nums text-lg font-bold text-ink min-w-[6ch] text-right">
+                {(telemetry?.memoryPercent ?? 0).toFixed(1)}%
+              </span>
+            )}
           </div>
           <Sparkline
             values={memSeries}
             color="var(--color-success-solid)"
             max={100}
           />
-          <div className="font-mono tabular-nums text-[10px] text-ink-faint">
-            {formatBytes(telemetry?.memoryUsedBytes ?? 0)} /{" "}
-            {formatBytes(telemetry?.memoryTotalBytes ?? 0)}
-          </div>
+          {loadingTelemetry ? (
+            <div className="h-[15px] w-28 rounded aether-skeleton" />
+          ) : (
+            <div className="font-mono tabular-nums text-[10px] text-ink-faint">
+              {formatBytes(telemetry?.memoryUsedBytes ?? 0)} /{" "}
+              {formatBytes(telemetry?.memoryTotalBytes ?? 0)}
+            </div>
+          )}
         </Surface>
 
         <Surface variant="card" radius="3xl" padding="md" className="space-y-3">
@@ -169,19 +187,27 @@ export function ServerDashboardPage() {
             <span className="flex items-center gap-2">
               <Signal className="w-4 h-4 text-warning-solid" /> Active Streams
             </span>
-            <span className="font-mono tabular-nums text-lg font-bold text-ink">
-              {activeStreams.length}
-            </span>
+            {loadingTelemetry ? (
+              <div className="h-7 w-[3ch] rounded aether-skeleton" />
+            ) : (
+              <span className="font-mono tabular-nums text-lg font-bold text-ink min-w-[3ch] text-right">
+                {activeStreams.length}
+              </span>
+            )}
           </div>
           <Sparkline
             values={streamSeries}
             color="var(--color-warning-solid)"
             max={Math.max(4, ...streamSeries)}
           />
-          <div className="font-mono tabular-nums text-[10px] text-ink-faint">
-            Jobs: {jobsData?.activeCount ?? 0} active ·{" "}
-            {jobsData?.pendingCount ?? 0} pending
-          </div>
+          {loadingJobs ? (
+            <div className="h-[15px] w-36 rounded aether-skeleton" />
+          ) : (
+            <div className="font-mono tabular-nums text-[10px] text-ink-faint">
+              Jobs: {jobsData?.activeCount ?? 0} active ·{" "}
+              {jobsData?.pendingCount ?? 0} pending
+            </div>
+          )}
         </Surface>
       </div>
 

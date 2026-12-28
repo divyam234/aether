@@ -4,12 +4,7 @@ import { FileText, Persons, Sliders } from "@gravity-ui/icons";
 import type { StreamSource, WatchPartyState } from "@/api/client";
 import { cn } from "@/lib/cn";
 import type { SubtitleSettings } from "@/state/store";
-import {
-  AmoledTooltip,
-  BaseButton,
-  Button,
-  Input,
-} from "@/components/ui/primitives";
+import { BaseButton, Button, Input, Tooltip } from "@/components/ui/primitives";
 import { buttonVariants, popoverVariants } from "@/components/ui/variants";
 import { formatBitrate } from "./PlayerStatsOverlay";
 
@@ -73,19 +68,19 @@ export function PlayerPopovers({
         open={popover === "party"}
         onOpenChange={(open) => setPopover(open ? "party" : null)}
       >
-        <AmoledTooltip content="Watch Party" container={containerRef}>
+        <Tooltip content="Watch Party" container={containerRef}>
           <Popover.Trigger
             className={cn(
               buttonVariants({ variant: "iconSubtle", size: "none" }),
-              "px-2.5 py-1.5 font-mono text-[11px] gap-1.5",
+              "border border-transparent px-2.5 py-1.5 font-mono text-[11px] gap-1.5",
               partyState &&
-                "bg-success-soft border border-success-border text-success hover:bg-success-soft",
+                "bg-success-soft border-success-border text-success hover:bg-success-soft",
             )}
           >
             <Persons className="w-3.5 h-3.5" />{" "}
             {partyState ? partyState.code : "Party"}
           </Popover.Trigger>
-        </AmoledTooltip>
+        </Tooltip>
         <Popover.Portal container={containerRef}>
           <Popover.Positioner
             side="top"
@@ -154,16 +149,16 @@ export function PlayerPopovers({
         open={popover === "speed"}
         onOpenChange={(open) => setPopover(open ? "speed" : null)}
       >
-        <AmoledTooltip content="Playback speed" container={containerRef}>
+        <Tooltip content="Playback speed" container={containerRef}>
           <Popover.Trigger
             className={cn(
               buttonVariants({ variant: "iconSubtle", size: "none" }),
-              "px-2.5 py-1.5 font-mono tabular-nums text-[11px]",
+              "min-w-[5.5ch] justify-center px-2.5 py-1.5 font-mono tabular-nums text-[11px]",
             )}
           >
             {speed.toFixed(2).replace(/\.00$/, ".0")}x
           </Popover.Trigger>
-        </AmoledTooltip>
+        </Tooltip>
         <Popover.Portal container={containerRef}>
           <Popover.Positioner
             side="top"
@@ -198,7 +193,7 @@ export function PlayerPopovers({
         open={popover === "stream"}
         onOpenChange={(open) => setPopover(open ? "stream" : null)}
       >
-        <AmoledTooltip content="Stream source" container={containerRef}>
+        <Tooltip content="Stream source" container={containerRef}>
           <Popover.Trigger
             className={cn(
               buttonVariants({ variant: "iconSubtle", size: "none" }),
@@ -208,7 +203,7 @@ export function PlayerPopovers({
             <Sliders className="w-3.5 h-3.5" />{" "}
             {activeStream.resolution || "Stream"}
           </Popover.Trigger>
-        </AmoledTooltip>
+        </Tooltip>
         <Popover.Portal container={containerRef}>
           <Popover.Positioner
             side="top"
@@ -249,7 +244,7 @@ export function PlayerPopovers({
         open={popover === "audio"}
         onOpenChange={(open) => setPopover(open ? "audio" : null)}
       >
-        <AmoledTooltip content="Subtitles" container={containerRef}>
+        <Tooltip content="Subtitles" container={containerRef}>
           <Popover.Trigger
             aria-label="Subtitles"
             className={cn(
@@ -259,7 +254,7 @@ export function PlayerPopovers({
           >
             <FileText className="w-4 h-4" />
           </Popover.Trigger>
-        </AmoledTooltip>
+        </Tooltip>
         <Popover.Portal container={containerRef}>
           <Popover.Positioner
             side="top"

@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { LayoutCellsLarge, ListUl, PlayFill } from "@gravity-ui/icons";
 import { api } from "@/api/client";
+import { cn } from "@/lib/cn";
 import { useOpenMedia } from "@/hooks/useOpenMedia";
 import { usePlaybackLauncher } from "@/hooks/usePlaybackLauncher";
 import { MediaArt } from "@/components/media/MediaArt";
@@ -73,7 +74,11 @@ export function LibraryPage() {
     [libraries],
   );
 
-  const { data: mediaData, isLoading } = useQuery({
+  const {
+    data: mediaData,
+    isLoading,
+    isPlaceholderData,
+  } = useQuery({
     queryKey: ["media", { libraryId, kind, sort }],
     queryFn: async () => {
       const { data } = await api.GET("/media", {
@@ -86,8 +91,13 @@ export function LibraryPage() {
           },
         },
       });
-      return data;
+      return {
+        items: data?.items ?? [],
+        total: data?.total ?? 0,
+        resultKey: `${libraryId}:${kind}:${sort}`,
+      };
     },
+    placeholderData: keepPreviousData,
   });
 
   const items = mediaData?.items ?? [];
@@ -106,6 +116,7 @@ export function LibraryPage() {
               value={libraryId}
               onValueChange={setLibraryId}
               options={libraryOptions}
+              className="w-[172px]"
             />
 
             <Select
@@ -113,6 +124,7 @@ export function LibraryPage() {
               value={kind}
               onValueChange={setKind}
               options={KIND_OPTIONS}
+              className="w-[152px]"
             />
 
             <Select
@@ -120,6 +132,7 @@ export function LibraryPage() {
               value={sort}
               onValueChange={setSort}
               options={SORT_OPTIONS}
+              className="w-[184px]"
             />
 
             <SegmentedTabs
@@ -137,7 +150,13 @@ export function LibraryPage() {
       ) : items.length === 0 ? (
         <EmptyState message="No media found for the selected filters." />
       ) : viewMode === "grid" ? (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+        <div
+          key={`grid:${mediaData?.resultKey}`}
+          className={cn(
+            "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 transition-opacity duration-150 ease-[var(--ease-silky)]",
+            isPlaceholderData ? "opacity-60" : "opacity-100",
+          )}
+        >
           {items.map((item) => (
             <PosterCard
               key={item.id}
@@ -148,7 +167,13 @@ export function LibraryPage() {
           ))}
         </div>
       ) : (
-        <div className="space-y-2">
+        <div
+          key={`list:${mediaData?.resultKey}`}
+          className={cn(
+            "space-y-2 transition-opacity duration-150 ease-[var(--ease-silky)]",
+            isPlaceholderData ? "opacity-60" : "opacity-100",
+          )}
+        >
           {items.map((item) => (
             <Surface
               key={item.id}

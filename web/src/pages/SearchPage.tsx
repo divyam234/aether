@@ -40,7 +40,7 @@ export function SearchPage() {
   const [minRatingStr, setMinRatingStr] = useState("0");
   const minRating = Number(minRatingStr);
 
-  const { data, isFetching, isLoading } = useQuery({
+  const { data, isFetching, isLoading, isPlaceholderData } = useQuery({
     queryKey: ["search", debouncedQuery, kind],
     queryFn: async () => {
       if (!debouncedQuery) {
@@ -49,14 +49,22 @@ export function SearchPage() {
             query: { kind: kind || undefined, sort: "newest", limit: 24 },
           },
         });
-        return { items: recent?.items ?? [], total: recent?.total ?? 0 };
+        return {
+          items: recent?.items ?? [],
+          total: recent?.total ?? 0,
+          resultKey: `:${kind}`,
+        };
       }
       const { data: res } = await api.GET("/search", {
         params: {
           query: { q: debouncedQuery, kind: kind || undefined, limit: 48 },
         },
       });
-      return { items: res?.items ?? [], total: res?.total ?? 0 };
+      return {
+        items: res?.items ?? [],
+        total: res?.total ?? 0,
+        resultKey: `${debouncedQuery}:${kind}`,
+      };
     },
     placeholderData: (prev) => prev,
   });
@@ -73,35 +81,40 @@ export function SearchPage() {
         icon={Magnifier}
         title="Search"
         subtitle="Full-text search across movies, TV series, anime, genres, and metadata"
-        actions={
-          isFetching && !isLoading ? (
-            <span className="font-mono text-[11px] text-ink-subtle">
-              Updating…
-            </span>
-          ) : undefined
-        }
       />
 
       <div className="flex flex-wrap items-center gap-3">
-        <div className="flex-1 min-w-[220px]">
+        <div className="relative flex-1 min-w-[220px]">
           <Input
             data-testid="search-page-input"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search titles, directors, genres..."
+            className="pr-20"
           />
+          <span
+            aria-live="polite"
+            className={cn(
+              "pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-mono text-[10px] text-ink-subtle transition-opacity duration-150 ease-[var(--ease-silky)]",
+              isFetching && !isLoading ? "opacity-100" : "opacity-0",
+            )}
+          >
+            Updating…
+          </span>
         </div>
         <Select
           ariaLabel="Filter media type"
           value={kind}
           onValueChange={setKind}
           options={KIND_OPTIONS}
+          className="w-[136px]"
         />
         <Select
           ariaLabel="Minimum rating"
           value={minRatingStr}
           onValueChange={setMinRatingStr}
           options={RATING_OPTIONS}
+          className="w-[136px]"
         />
       </div>
 
@@ -111,9 +124,10 @@ export function SearchPage() {
         <EmptyState message="No matching titles found." />
       ) : (
         <div
+          key={data?.resultKey}
           className={cn(
             "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 transition-opacity duration-150 ease-[var(--ease-silky)]",
-            isFetching ? "opacity-60" : "opacity-100",
+            isPlaceholderData ? "opacity-60" : "opacity-100",
           )}
         >
           {filtered.map((item) => (

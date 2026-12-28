@@ -3,8 +3,6 @@ import ReactDOM from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "@tanstack/react-router";
 import { Toaster } from "sonner";
-import "@fontsource-variable/inter";
-import "@fontsource-variable/jetbrains-mono";
 import "./styles/tokens.css";
 import { router } from "./router";
 

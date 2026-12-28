@@ -58,7 +58,7 @@ export interface AppState {
   user: User | null;
   activeProfile: Profile | null;
 
-  // AMOLED Appearance & Navigation
+  // Appearance & Navigation
   accent: string;
   glowIntensity: number;
   railPinned: boolean;

@@ -2,10 +2,32 @@
 @import "@fontsource-variable/inter";
 @import "@fontsource-variable/jetbrains-mono";
 
+@font-face {
+  font-family: "Inter Fallback";
+  src: local("Arial"), local("Liberation Sans"), local("Helvetica Neue");
+  size-adjust: 104.39%;
+  ascent-override: 92.92%;
+  descent-override: 22.99%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "JetBrains Mono Fallback";
+  src:
+    local("Courier New"), local("Liberation Mono"), local("DejaVu Sans Mono");
+  size-adjust: 99.98%;
+  ascent-override: 102.02%;
+  descent-override: 30%;
+  line-gap-override: 0%;
+}
+
 @theme {
-  --font-sans: "Inter Variable", "Inter", system-ui, -apple-system, sans-serif;
+  --font-sans:
+    "Inter Variable", "Inter", "Inter Fallback", system-ui, -apple-system,
+    sans-serif;
   --font-mono:
-    "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace;
+    "JetBrains Mono Variable", "JetBrains Mono", "JetBrains Mono Fallback",
+    ui-monospace, monospace;
   --ease-silky: cubic-bezier(0.22, 1, 0.36, 1);
 
   /* Canvas & Surfaces */
@@ -101,6 +123,10 @@
   --duration-drawer: 320ms;
 }
 
+html {
+  scrollbar-gutter: stable;
+}
+
 html,
 body,
 #root {
@@ -144,11 +170,22 @@ p {
 /* Subtle dark scrollbars on scrollable surfaces */
 main,
 [data-aether-scroll] {
+  scrollbar-gutter: stable;
   scrollbar-width: thin;
   scrollbar-color: oklch(1 0 0 / 0.16) transparent;
 }
 
-/* Silky Rail AMOLED Glass & Specular Surface Helpers */
+/* Fixed-footprint widest-label button/pill swap */
+.aether-swap-label {
+  display: inline-grid;
+  align-items: center;
+  justify-items: center;
+}
+.aether-swap-label > * {
+  grid-area: 1 / 1;
+}
+
+/* Silky Rail Glass & Specular Surface Helpers */
 .aether-rail-glass {
   background: oklch(0.165 0.007 285.8 / 0.75);
   backdrop-filter: blur(28px) saturate(180%);
@@ -470,7 +507,7 @@ main,
   }
 }
 
-/* Rare/first-time entrance, AMOLED skeleton, and live indicator */
+/* Rare/first-time entrance, skeleton, and live indicator */
 @keyframes aether-enter {
   from {
     opacity: 0;

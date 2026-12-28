@@ -15,19 +15,18 @@ import { cn } from "@/lib/cn";
 import { ACCENT_PRESETS, appStore, setSession } from "@/state/store";
 import { toSafeCssColor } from "@/styles/color";
 import {
-  AmoledDialog,
-  AmoledSwitch,
-  AmoledTooltip,
   Badge,
   BaseButton,
   Button,
+  Dialog,
   FormField,
   HoldToConfirmButton,
   Input,
   PageHeader,
   ProfileAvatar,
-  Skeleton,
   Surface,
+  Switch,
+  Tooltip,
   TooltipProvider,
 } from "@/components/ui/primitives";
 
@@ -60,7 +59,7 @@ function CreateProfileDialog({ onClose }: { onClose: () => void }) {
   });
 
   return (
-    <AmoledDialog
+    <Dialog
       open
       onOpenChange={(open) => {
         if (!open) onClose();
@@ -84,7 +83,7 @@ function CreateProfileDialog({ onClose }: { onClose: () => void }) {
           </div>
           <div className="flex items-center gap-2">
             {ACCENT_PRESETS.map((preset) => (
-              <AmoledTooltip key={preset.id} content={preset.name}>
+              <Tooltip key={preset.id} content={preset.name}>
                 <BaseButton
                   type="button"
                   aria-label={preset.name}
@@ -96,7 +95,7 @@ function CreateProfileDialog({ onClose }: { onClose: () => void }) {
                       "ring-2 ring-focus ring-offset-2 ring-offset-canvas scale-110",
                   )}
                 />
-              </AmoledTooltip>
+              </Tooltip>
             ))}
           </div>
         </div>
@@ -112,7 +111,7 @@ function CreateProfileDialog({ onClose }: { onClose: () => void }) {
         </FormField>
         <div className="flex items-center justify-between">
           <span className="text-xs text-ink-secondary">Kids Mode</span>
-          <AmoledSwitch
+          <Switch
             checked={isKids}
             onCheckedChange={setIsKids}
             ariaLabel="Kids Mode"
@@ -133,7 +132,7 @@ function CreateProfileDialog({ onClose }: { onClose: () => void }) {
           </Button>
         </div>
       </div>
-    </AmoledDialog>
+    </Dialog>
   );
 }
 
@@ -151,7 +150,7 @@ function UnlockProfileDialog({
   const [pinInput, setPinInput] = useState("");
 
   return (
-    <AmoledDialog
+    <Dialog
       open
       onOpenChange={(open) => {
         if (!open) onClose();
@@ -181,7 +180,7 @@ function UnlockProfileDialog({
           </Button>
         </div>
       </div>
-    </AmoledDialog>
+    </Dialog>
   );
 }
 
@@ -274,7 +273,7 @@ export function ProfilesPage() {
         <PageHeader
           icon={Persons}
           title="Profiles"
-          subtitle="Separate watch progress, collections, PIN locks, and AMOLED accent preferences"
+          subtitle="Separate watch progress, collections, PIN locks, and accent preferences"
           actions={
             <Button
               variant="accent"
@@ -289,8 +288,25 @@ export function ProfilesPage() {
 
         {isLoading ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {(["pf-1", "pf-2", "pf-3"] as const).map((key) => (
-              <Skeleton key={key} shape="card" className="h-36" />
+            {(["pf-1", "pf-2"] as const).map((key) => (
+              <Surface
+                key={key}
+                variant="card"
+                radius="3xl"
+                padding="md"
+                className="space-y-4"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="w-11 h-11 rounded-full aether-skeleton shrink-0" />
+                  <div className="space-y-1.5 flex-1">
+                    <div className="h-5 w-24 rounded aether-skeleton" />
+                    <div className="h-[15px] w-36 rounded aether-skeleton" />
+                  </div>
+                </div>
+                <div className="pt-2 border-t border-line-subtle min-h-[35px] flex items-center">
+                  <div className="h-[26px] w-28 rounded-xl aether-skeleton" />
+                </div>
+              </Surface>
             ))}
           </div>
         ) : (
@@ -344,7 +360,7 @@ export function ProfilesPage() {
                     )}
                   </div>
 
-                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-line-subtle">
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-line-subtle min-h-[35px]">
                     <Button
                       variant={isCurrent ? "surface" : "accent"}
                       size="xs"

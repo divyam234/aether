@@ -1,5 +1,6 @@
 import { type CSSProperties, useCallback, useId, useState } from "react";
 import { withStreamAuth } from "@/api/client";
+import { cn } from "@/lib/cn";
 import { toSafeCssColor } from "@/styles/color";
 
 interface MediaArtProps {
@@ -10,7 +11,15 @@ interface MediaArtProps {
   className?: string;
 }
 
-function MediaArtImage({ src, alt }: { src: string; alt: string }) {
+function MediaArtImage({
+  src,
+  alt,
+  isWide,
+}: {
+  src: string;
+  alt: string;
+  isWide: boolean;
+}) {
   const [status, setStatus] = useState<"loading" | "loaded" | "error">(
     "loading",
   );
@@ -28,6 +37,8 @@ function MediaArtImage({ src, alt }: { src: string; alt: string }) {
       ref={imgRef}
       src={src}
       alt={alt}
+      width={isWide ? 1280 : 600}
+      height={isWide ? 720 : 900}
       loading="lazy"
       onLoad={() => setStatus("loaded")}
       onError={() => setStatus("error")}
@@ -59,11 +70,16 @@ export function MediaArt({
 
   return (
     <div
-      className={`aether-media-art-bg relative overflow-hidden select-none bg-canvas ${className}`}
+      className={cn(
+        "aether-media-art-bg relative overflow-hidden select-none bg-canvas",
+        className,
+      )}
       style={artStyle}
     >
       <svg
         viewBox={isWide ? "0 0 640 360" : "0 0 320 480"}
+        width={isWide ? 640 : 320}
+        height={isWide ? 360 : 480}
         className="w-full h-full opacity-35"
         preserveAspectRatio="xMidYMid slice"
         aria-hidden="true"
@@ -94,7 +110,14 @@ export function MediaArt({
           fillOpacity="0.55"
         />
       </svg>
-      {resolved && <MediaArtImage key={resolved} src={resolved} alt={alt} />}
+      {resolved && (
+        <MediaArtImage
+          key={resolved}
+          src={resolved}
+          alt={alt}
+          isWide={isWide}
+        />
+      )}
     </div>
   );
 }
