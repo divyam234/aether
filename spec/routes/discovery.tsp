@@ -234,3 +234,29 @@ interface ServerAdminRoutes {
     | NotFoundError
     | InternalError;
 }
+
+@tag("Catalog")
+@route("/catalog")
+@useAuth(BearerAuth)
+interface CatalogRoutes {
+  @get
+  @route("/browse")
+  @operationId("browseCatalogs")
+  browse(
+    @query kind?: MediaKind,
+    @query addonId?: Uuid,
+    @query catalogId?: string,
+    @query genre?: string,
+    @query search?: string,
+    @query @minValue(0) skip?: int32 = 0,
+  ): JsonResponse<200, CatalogBrowseResponse> | UnauthorizedError | InternalError;
+
+  @post
+  @route("/materialize")
+  @operationId("materializeCatalogItem")
+  materialize(@body body: MaterializeCatalogRequest):
+    | JsonResponse<200, MediaItem>
+    | BadRequestError
+    | UnauthorizedError
+    | InternalError;
+}

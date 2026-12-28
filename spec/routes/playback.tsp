@@ -19,6 +19,20 @@ interface PlaybackRoutes {
     | NotFoundError
     | InternalError;
 
+  @get
+  @route("/media/{mediaId}/subtitles")
+  @operationId("listMediaSubtitles")
+  @useAuth(BearerAuth)
+  listSubtitles(
+    @path mediaId: Uuid,
+    @query episodeId?: Uuid,
+  ):
+    | JsonResponse<200, MediaSubtitleListResponse>
+    | UnauthorizedError
+    | ForbiddenError
+    | NotFoundError
+    | InternalError;
+
   @put
   @route("/playback/progress")
   @operationId("updatePlaybackProgress")

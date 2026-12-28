@@ -17,6 +17,7 @@ import (
 	"github.com/divyam234/aether/internal/auth"
 	"github.com/divyam234/aether/internal/config"
 	"github.com/divyam234/aether/internal/db"
+	"github.com/divyam234/aether/internal/debrid"
 	"github.com/divyam234/aether/internal/jobs"
 	"github.com/divyam234/aether/internal/media"
 	"github.com/divyam234/aether/internal/resolver"
@@ -66,7 +67,13 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*App, err
 	authSvc.SetAllowRegistration(cfg.AllowRegistration)
 	hub := telemetry.NewHub()
 	metaProvider := scanner.NewTMDBProvider(cfg.TMDBAPIKey)
-	streamResolver := resolver.New(store.Queries, cfg.AddonTimeout, cfg.StreamCacheTTL)
+	debridMgr, err := debrid.NewManager(store.Queries, cfg.JWTSecret)
+	if err != nil {
+		store.Close()
+		return nil, fmt.Errorf("init debrid manager: %w", err)
+	}
+	proxySigner := stream.NewTokenSigner(cfg.JWTSecret)
+	streamResolver := resolver.New(store.Queries, cfg.AddonTimeout, cfg.StreamCacheTTL).WithProxyAndDebrid(debridMgr, proxySigner)
 
 	jobsMgr, err := jobs.NewManager(jobs.Deps{
 		Pool:              store.Pool,
@@ -100,6 +107,7 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*App, err
 		Auth:       authSvc,
 		Jobs:       jobsMgr,
 		Resolver:   streamResolver,
+		Debrid:     debridMgr,
 		Watcher:    watcher,
 		Hub:        hub,
 		WatchParty: wpMgr,
@@ -112,7 +120,7 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*App, err
 		return nil, fmt.Errorf("init ogen server: %w", err)
 	}
 
-	streamHandler := stream.NewHandler(store.Queries, cache, hub, authSvc)
+	streamHandler := stream.NewHandler(store.Queries, cache, hub, authSvc).WithProxy(debridMgr, proxySigner)
 
 	// Strict route isolation:
 	//   /api/v1/* -> ogen zero-reflection router

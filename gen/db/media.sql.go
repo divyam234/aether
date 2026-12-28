@@ -210,6 +210,47 @@ func (q *Queries) DeleteMediaItem(ctx context.Context, id uuid.UUID) (int64, err
 	return result.RowsAffected(), nil
 }
 
+const findMediaItemByExternalID = `-- name: FindMediaItemByExternalID :one
+SELECT id, kind, title, original_title, overview, release_year, rating, runtime_seconds, genres, external_ids, poster_key, backdrop_key, accent_color, search_vector, created_at, updated_at, content_rating, content_rating_rank, tagline, studios, metadata_locked FROM media_items
+WHERE ($1::text IS NOT NULL AND external_ids->>'imdb' = $1::text)
+   OR ($2::text IS NOT NULL AND external_ids->>'tmdb' = $2::text)
+LIMIT 1
+`
+
+type FindMediaItemByExternalIDParams struct {
+	Imdb pgtype.Text `json:"imdb"`
+	Tmdb pgtype.Text `json:"tmdb"`
+}
+
+func (q *Queries) FindMediaItemByExternalID(ctx context.Context, arg FindMediaItemByExternalIDParams) (MediaItem, error) {
+	row := q.db.QueryRow(ctx, findMediaItemByExternalID, arg.Imdb, arg.Tmdb)
+	var i MediaItem
+	err := row.Scan(
+		&i.ID,
+		&i.Kind,
+		&i.Title,
+		&i.OriginalTitle,
+		&i.Overview,
+		&i.ReleaseYear,
+		&i.Rating,
+		&i.RuntimeSeconds,
+		&i.Genres,
+		&i.ExternalIds,
+		&i.PosterKey,
+		&i.BackdropKey,
+		&i.AccentColor,
+		&i.SearchVector,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.ContentRating,
+		&i.ContentRatingRank,
+		&i.Tagline,
+		&i.Studios,
+		&i.MetadataLocked,
+	)
+	return i, err
+}
+
 const findMediaItemByTitleAndKind = `-- name: FindMediaItemByTitleAndKind :one
 SELECT id, kind, title, original_title, overview, release_year, rating, runtime_seconds, genres, external_ids, poster_key, backdrop_key, accent_color, search_vector, created_at, updated_at, content_rating, content_rating_rank, tagline, studios, metadata_locked FROM media_items
 WHERE kind = $1 AND lower(title) = lower($2)
@@ -454,6 +495,44 @@ func (q *Queries) ListEpisodesByMediaItem(ctx context.Context, mediaItemID uuid.
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listMediaExternalIDPresence = `-- name: ListMediaExternalIDPresence :many
+SELECT
+    m.id,
+    m.external_ids,
+    EXISTS (
+        SELECT 1 FROM media_files mf
+        WHERE mf.media_item_id = m.id AND mf.missing_since IS NULL
+    ) AS has_local_file
+FROM media_items m
+WHERE m.external_ids <> '{}'::jsonb
+`
+
+type ListMediaExternalIDPresenceRow struct {
+	ID           uuid.UUID `json:"id"`
+	ExternalIds  []byte    `json:"external_ids"`
+	HasLocalFile bool      `json:"has_local_file"`
+}
+
+func (q *Queries) ListMediaExternalIDPresence(ctx context.Context) ([]ListMediaExternalIDPresenceRow, error) {
+	rows, err := q.db.Query(ctx, listMediaExternalIDPresence)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListMediaExternalIDPresenceRow{}
+	for rows.Next() {
+		var i ListMediaExternalIDPresenceRow
+		if err := rows.Scan(&i.ID, &i.ExternalIds, &i.HasLocalFile); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

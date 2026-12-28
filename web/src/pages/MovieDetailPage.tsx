@@ -5,6 +5,7 @@ import { useStore } from "@tanstack/react-store";
 import {
   ArrowLeft,
   ArrowsRotateRight,
+  ArrowUpRightFromSquare,
   Bookmark,
   BookmarkFill,
   Check,
@@ -13,6 +14,7 @@ import {
   Magnifier,
   Pencil,
   PlayFill,
+  Thunderbolt,
   TrashBin,
 } from "@gravity-ui/icons";
 import { toast } from "sonner";
@@ -647,35 +649,71 @@ export function MovieDetailPage({ mediaId }: { mediaId: string }) {
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {streams.map((st) => (
-                  <BaseButton
+                  <Surface
                     key={st.id}
-                    type="button"
-                    onClick={() =>
-                      void launchMedia(item, { preferredStream: st })
-                    }
-                    className={cn(
-                      buttonVariants({ variant: "cardAction", size: "none" }),
-                      "p-4 flex items-center justify-between gap-4 font-normal w-full",
-                    )}
+                    variant="card"
+                    radius="2xl"
+                    padding="none"
+                    interactive
+                    className="relative p-4 flex items-center justify-between gap-4"
                   >
-                    <div className="flex items-center gap-3 min-w-0">
+                    <BaseButton
+                      type="button"
+                      aria-label={`Play ${st.title}`}
+                      onClick={() =>
+                        void launchMedia(item, { preferredStream: st })
+                      }
+                      className="absolute inset-0 z-10 rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-focus cursor-pointer"
+                    />
+                    <div className="flex items-center gap-3 min-w-0 pointer-events-none">
                       <div
                         className={cn(
                           "w-9 h-9 rounded-xl flex items-center justify-center shrink-0",
                           st.origin === "local"
                             ? "bg-success-soft text-success"
-                            : "bg-info-soft text-info",
+                            : st.origin === "debrid"
+                              ? "bg-warning-soft text-warning"
+                              : st.playbackMode === "external"
+                                ? "bg-surface-hover text-ink-secondary"
+                                : "bg-info-soft text-info",
                         )}
                       >
                         {st.origin === "local" ? (
                           <HardDrive className="w-4 h-4" />
+                        ) : st.origin === "debrid" ? (
+                          <Thunderbolt className="w-4 h-4" />
+                        ) : st.playbackMode === "external" ? (
+                          <ArrowUpRightFromSquare className="w-4 h-4" />
                         ) : (
                           <Cloud className="w-4 h-4" />
                         )}
                       </div>
                       <div className="min-w-0">
-                        <div className="text-xs font-semibold truncate">
-                          {st.title}
+                        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                          <span className="text-xs font-semibold truncate">
+                            {st.title}
+                          </span>
+                          {st.origin === "debrid" && st.cached === true && (
+                            <Badge tone="success" shape="tag" mono>
+                              Cached
+                            </Badge>
+                          )}
+                          {st.origin === "debrid" && st.cached === false && (
+                            <Badge tone="warning" shape="tag" mono>
+                              Uncached
+                            </Badge>
+                          )}
+                          {st.origin === "debrid" &&
+                            st.cached === undefined && (
+                              <Badge tone="warning" shape="tag" mono>
+                                Debrid
+                              </Badge>
+                            )}
+                          {st.playbackMode === "remux" && (
+                            <Badge tone="info" shape="tag" mono>
+                              Remux
+                            </Badge>
+                          )}
                         </div>
                         <div className="font-mono tabular-nums text-[10px] text-ink-subtle truncate">
                           {st.providerName} · {st.resolution || "Auto"} ·{" "}
@@ -684,10 +722,34 @@ export function MovieDetailPage({ mediaId }: { mediaId: string }) {
                         </div>
                       </div>
                     </div>
-                    <Badge tone="glass" shape="pill" mono className="shrink-0">
-                      Play
-                    </Badge>
-                  </BaseButton>
+                    <div className="flex items-center gap-2 shrink-0">
+                      {st.remuxUrl &&
+                        st.playbackMode !== "remux" &&
+                        st.playbackMode !== "external" && (
+                          <Button
+                            variant="ghost"
+                            size="xs"
+                            className="relative z-20 shrink-0"
+                            onClick={() =>
+                              void launchMedia(item, {
+                                preferredStream: st,
+                                forceRemux: true,
+                              })
+                            }
+                          >
+                            Remux
+                          </Button>
+                        )}
+                      <Badge
+                        tone="glass"
+                        shape="pill"
+                        mono
+                        className="shrink-0 pointer-events-none"
+                      >
+                        {st.playbackMode === "external" ? "Open" : "Play"}
+                      </Badge>
+                    </div>
+                  </Surface>
                 ))}
               </div>
             )}

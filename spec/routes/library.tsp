@@ -203,3 +203,55 @@ interface AddonRoutes {
     | NotFoundError
     | InternalError;
 }
+
+@tag("Debrid")
+@route("/debrid")
+@useAuth(BearerAuth)
+interface DebridRoutes {
+  @get
+  @operationId("listDebridAccounts")
+  list(): JsonResponse<200, DebridAccountListResponse> | UnauthorizedError | InternalError;
+
+  @post
+  @operationId("createDebridAccount")
+  create(@body body: CreateDebridAccountRequest):
+    | JsonResponse<201, DebridAccount>
+    | BadRequestError
+    | UnauthorizedError
+    | ForbiddenError
+    | InternalError;
+
+  @patch(#{ implicitOptionality: false })
+  @route("/{accountId}")
+  @operationId("updateDebridAccount")
+  update(
+    @path accountId: Uuid,
+    @body body: UpdateDebridAccountRequest,
+  ):
+    | JsonResponse<200, DebridAccount>
+    | BadRequestError
+    | UnauthorizedError
+    | ForbiddenError
+    | NotFoundError
+    | InternalError;
+
+  @delete
+  @route("/{accountId}")
+  @operationId("deleteDebridAccount")
+  delete(@path accountId: Uuid):
+    | EmptyResponse<204>
+    | UnauthorizedError
+    | ForbiddenError
+    | NotFoundError
+    | InternalError;
+
+  @post
+  @route("/{accountId}/test")
+  @operationId("testDebridAccount")
+  test(@path accountId: Uuid):
+    | JsonResponse<200, DebridTestResponse>
+    | UnauthorizedError
+    | ForbiddenError
+    | NotFoundError
+    | InternalError;
+}

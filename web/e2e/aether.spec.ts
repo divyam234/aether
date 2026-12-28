@@ -98,6 +98,28 @@ test.describe.serial("AETHER Silky Rail E2E", () => {
     await page.getByTestId("library-save-btn").click();
     await expect(page.getByText("E2E Cinema", { exact: true })).toBeVisible();
 
+    // 6c. Live Multi-Debrid Account Creation & Toggle on Sources & Add-ons
+    await rail
+      .getByRole("button", { name: "Sources & Add-ons", exact: true })
+      .click();
+    await page.getByTestId("add-debrid-btn").click();
+    await page
+      .getByTestId("debrid-apikey-input")
+      .fill("aether-e2e-secret-key-9876");
+    await page.getByTestId("debrid-label-input").fill("E2E Real-Debrid");
+    await page.getByTestId("debrid-save-btn").click();
+    await expect(
+      page.getByText("E2E Real-Debrid", { exact: true }),
+    ).toBeVisible();
+    await expect(page.getByText(/••••9876/)).toBeVisible();
+    const bodyText = await page.locator("body").innerText();
+    expect(bodyText).not.toContain("aether-e2e-secret-key-9876");
+    const debridSwitch = page.getByRole("switch", {
+      name: "Toggle E2E Real-Debrid",
+    });
+    await debridSwitch.click();
+    await expect(debridSwitch).toHaveAttribute("aria-checked", "false");
+
     // 7. Live Collection Creation on Watchlist
     await rail.getByRole("button", { name: "Watchlist", exact: true }).click();
     await page.getByTestId("new-collection-btn").click();

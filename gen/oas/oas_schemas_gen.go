@@ -128,15 +128,20 @@ func (*AddCollectionItemUnauthorized) addCollectionItemRes() {}
 
 // Ref: #/components/schemas/Addon
 type Addon struct {
-	ID          UUID      `json:"id"`
-	Name        string    `json:"name"`
-	ManifestUrl string    `json:"manifestUrl"`
-	AddonId     string    `json:"addonId"`
-	Version     string    `json:"version"`
-	Description OptString `json:"description"`
-	Priority    int32     `json:"priority"`
-	Enabled     bool      `json:"enabled"`
-	CreatedAt   time.Time `json:"createdAt"`
+	ID           UUID              `json:"id"`
+	Name         string            `json:"name"`
+	ManifestUrl  string            `json:"manifestUrl"`
+	AddonId      string            `json:"addonId"`
+	Version      string            `json:"version"`
+	Description  OptString         `json:"description"`
+	Resources    []string          `json:"resources"`
+	Types        []string          `json:"types"`
+	Catalogs     []AddonCatalogRef `json:"catalogs"`
+	Configurable bool              `json:"configurable"`
+	ConfigureUrl OptString         `json:"configureUrl"`
+	Priority     int32             `json:"priority"`
+	Enabled      bool              `json:"enabled"`
+	CreatedAt    time.Time         `json:"createdAt"`
 }
 
 // GetID returns the value of ID.
@@ -167,6 +172,31 @@ func (s *Addon) GetVersion() string {
 // GetDescription returns the value of Description.
 func (s *Addon) GetDescription() OptString {
 	return s.Description
+}
+
+// GetResources returns the value of Resources.
+func (s *Addon) GetResources() []string {
+	return s.Resources
+}
+
+// GetTypes returns the value of Types.
+func (s *Addon) GetTypes() []string {
+	return s.Types
+}
+
+// GetCatalogs returns the value of Catalogs.
+func (s *Addon) GetCatalogs() []AddonCatalogRef {
+	return s.Catalogs
+}
+
+// GetConfigurable returns the value of Configurable.
+func (s *Addon) GetConfigurable() bool {
+	return s.Configurable
+}
+
+// GetConfigureUrl returns the value of ConfigureUrl.
+func (s *Addon) GetConfigureUrl() OptString {
+	return s.ConfigureUrl
 }
 
 // GetPriority returns the value of Priority.
@@ -214,6 +244,31 @@ func (s *Addon) SetDescription(val OptString) {
 	s.Description = val
 }
 
+// SetResources sets the value of Resources.
+func (s *Addon) SetResources(val []string) {
+	s.Resources = val
+}
+
+// SetTypes sets the value of Types.
+func (s *Addon) SetTypes(val []string) {
+	s.Types = val
+}
+
+// SetCatalogs sets the value of Catalogs.
+func (s *Addon) SetCatalogs(val []AddonCatalogRef) {
+	s.Catalogs = val
+}
+
+// SetConfigurable sets the value of Configurable.
+func (s *Addon) SetConfigurable(val bool) {
+	s.Configurable = val
+}
+
+// SetConfigureUrl sets the value of ConfigureUrl.
+func (s *Addon) SetConfigureUrl(val OptString) {
+	s.ConfigureUrl = val
+}
+
 // SetPriority sets the value of Priority.
 func (s *Addon) SetPriority(val int32) {
 	s.Priority = val
@@ -231,6 +286,54 @@ func (s *Addon) SetCreatedAt(val time.Time) {
 
 func (*Addon) createAddonRes() {}
 func (*Addon) updateAddonRes() {}
+
+// Ref: #/components/schemas/AddonCatalogRef
+type AddonCatalogRef struct {
+	Type   string    `json:"type"`
+	ID     string    `json:"id"`
+	Name   OptString `json:"name"`
+	Genres []string  `json:"genres"`
+}
+
+// GetType returns the value of Type.
+func (s *AddonCatalogRef) GetType() string {
+	return s.Type
+}
+
+// GetID returns the value of ID.
+func (s *AddonCatalogRef) GetID() string {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *AddonCatalogRef) GetName() OptString {
+	return s.Name
+}
+
+// GetGenres returns the value of Genres.
+func (s *AddonCatalogRef) GetGenres() []string {
+	return s.Genres
+}
+
+// SetType sets the value of Type.
+func (s *AddonCatalogRef) SetType(val string) {
+	s.Type = val
+}
+
+// SetID sets the value of ID.
+func (s *AddonCatalogRef) SetID(val string) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *AddonCatalogRef) SetName(val OptString) {
+	s.Name = val
+}
+
+// SetGenres sets the value of Genres.
+func (s *AddonCatalogRef) SetGenres(val []string) {
+	s.Genres = val
+}
 
 // Ref: #/components/schemas/AddonListResponse
 type AddonListResponse struct {
@@ -420,6 +523,270 @@ func (s *BearerAuth) SetToken(val string) {
 // SetRoles sets the value of Roles.
 func (s *BearerAuth) SetRoles(val []string) {
 	s.Roles = val
+}
+
+type BrowseCatalogsInternalServerError ErrorEnvelope
+
+func (*BrowseCatalogsInternalServerError) browseCatalogsRes() {}
+
+type BrowseCatalogsUnauthorized ErrorEnvelope
+
+func (*BrowseCatalogsUnauthorized) browseCatalogsRes() {}
+
+// Ref: #/components/schemas/CatalogBrowseResponse
+type CatalogBrowseResponse struct {
+	Items    []CatalogItem          `json:"items"`
+	Catalogs []CatalogSourceSummary `json:"catalogs"`
+}
+
+// GetItems returns the value of Items.
+func (s *CatalogBrowseResponse) GetItems() []CatalogItem {
+	return s.Items
+}
+
+// GetCatalogs returns the value of Catalogs.
+func (s *CatalogBrowseResponse) GetCatalogs() []CatalogSourceSummary {
+	return s.Catalogs
+}
+
+// SetItems sets the value of Items.
+func (s *CatalogBrowseResponse) SetItems(val []CatalogItem) {
+	s.Items = val
+}
+
+// SetCatalogs sets the value of Catalogs.
+func (s *CatalogBrowseResponse) SetCatalogs(val []CatalogSourceSummary) {
+	s.Catalogs = val
+}
+
+func (*CatalogBrowseResponse) browseCatalogsRes() {}
+
+// Ref: #/components/schemas/CatalogItem
+type CatalogItem struct {
+	ID              string      `json:"id"`
+	Kind            MediaKind   `json:"kind"`
+	Title           string      `json:"title"`
+	Overview        OptString   `json:"overview"`
+	ReleaseYear     OptInt32    `json:"releaseYear"`
+	Rating          OptFloat64  `json:"rating"`
+	Genres          []string    `json:"genres"`
+	PosterUrl       OptString   `json:"posterUrl"`
+	BackdropUrl     OptString   `json:"backdropUrl"`
+	ExternalIds     ExternalIds `json:"externalIds"`
+	SourceAddonId   OptUUID     `json:"sourceAddonId"`
+	SourceAddonName string      `json:"sourceAddonName"`
+	LocalMediaId    OptUUID     `json:"localMediaId"`
+	HasLocalFile    bool        `json:"hasLocalFile"`
+}
+
+// GetID returns the value of ID.
+func (s *CatalogItem) GetID() string {
+	return s.ID
+}
+
+// GetKind returns the value of Kind.
+func (s *CatalogItem) GetKind() MediaKind {
+	return s.Kind
+}
+
+// GetTitle returns the value of Title.
+func (s *CatalogItem) GetTitle() string {
+	return s.Title
+}
+
+// GetOverview returns the value of Overview.
+func (s *CatalogItem) GetOverview() OptString {
+	return s.Overview
+}
+
+// GetReleaseYear returns the value of ReleaseYear.
+func (s *CatalogItem) GetReleaseYear() OptInt32 {
+	return s.ReleaseYear
+}
+
+// GetRating returns the value of Rating.
+func (s *CatalogItem) GetRating() OptFloat64 {
+	return s.Rating
+}
+
+// GetGenres returns the value of Genres.
+func (s *CatalogItem) GetGenres() []string {
+	return s.Genres
+}
+
+// GetPosterUrl returns the value of PosterUrl.
+func (s *CatalogItem) GetPosterUrl() OptString {
+	return s.PosterUrl
+}
+
+// GetBackdropUrl returns the value of BackdropUrl.
+func (s *CatalogItem) GetBackdropUrl() OptString {
+	return s.BackdropUrl
+}
+
+// GetExternalIds returns the value of ExternalIds.
+func (s *CatalogItem) GetExternalIds() ExternalIds {
+	return s.ExternalIds
+}
+
+// GetSourceAddonId returns the value of SourceAddonId.
+func (s *CatalogItem) GetSourceAddonId() OptUUID {
+	return s.SourceAddonId
+}
+
+// GetSourceAddonName returns the value of SourceAddonName.
+func (s *CatalogItem) GetSourceAddonName() string {
+	return s.SourceAddonName
+}
+
+// GetLocalMediaId returns the value of LocalMediaId.
+func (s *CatalogItem) GetLocalMediaId() OptUUID {
+	return s.LocalMediaId
+}
+
+// GetHasLocalFile returns the value of HasLocalFile.
+func (s *CatalogItem) GetHasLocalFile() bool {
+	return s.HasLocalFile
+}
+
+// SetID sets the value of ID.
+func (s *CatalogItem) SetID(val string) {
+	s.ID = val
+}
+
+// SetKind sets the value of Kind.
+func (s *CatalogItem) SetKind(val MediaKind) {
+	s.Kind = val
+}
+
+// SetTitle sets the value of Title.
+func (s *CatalogItem) SetTitle(val string) {
+	s.Title = val
+}
+
+// SetOverview sets the value of Overview.
+func (s *CatalogItem) SetOverview(val OptString) {
+	s.Overview = val
+}
+
+// SetReleaseYear sets the value of ReleaseYear.
+func (s *CatalogItem) SetReleaseYear(val OptInt32) {
+	s.ReleaseYear = val
+}
+
+// SetRating sets the value of Rating.
+func (s *CatalogItem) SetRating(val OptFloat64) {
+	s.Rating = val
+}
+
+// SetGenres sets the value of Genres.
+func (s *CatalogItem) SetGenres(val []string) {
+	s.Genres = val
+}
+
+// SetPosterUrl sets the value of PosterUrl.
+func (s *CatalogItem) SetPosterUrl(val OptString) {
+	s.PosterUrl = val
+}
+
+// SetBackdropUrl sets the value of BackdropUrl.
+func (s *CatalogItem) SetBackdropUrl(val OptString) {
+	s.BackdropUrl = val
+}
+
+// SetExternalIds sets the value of ExternalIds.
+func (s *CatalogItem) SetExternalIds(val ExternalIds) {
+	s.ExternalIds = val
+}
+
+// SetSourceAddonId sets the value of SourceAddonId.
+func (s *CatalogItem) SetSourceAddonId(val OptUUID) {
+	s.SourceAddonId = val
+}
+
+// SetSourceAddonName sets the value of SourceAddonName.
+func (s *CatalogItem) SetSourceAddonName(val string) {
+	s.SourceAddonName = val
+}
+
+// SetLocalMediaId sets the value of LocalMediaId.
+func (s *CatalogItem) SetLocalMediaId(val OptUUID) {
+	s.LocalMediaId = val
+}
+
+// SetHasLocalFile sets the value of HasLocalFile.
+func (s *CatalogItem) SetHasLocalFile(val bool) {
+	s.HasLocalFile = val
+}
+
+// Ref: #/components/schemas/CatalogSourceSummary
+type CatalogSourceSummary struct {
+	AddonId   UUID     `json:"addonId"`
+	AddonName string   `json:"addonName"`
+	Type      string   `json:"type"`
+	CatalogId string   `json:"catalogId"`
+	Name      string   `json:"name"`
+	Genres    []string `json:"genres"`
+}
+
+// GetAddonId returns the value of AddonId.
+func (s *CatalogSourceSummary) GetAddonId() UUID {
+	return s.AddonId
+}
+
+// GetAddonName returns the value of AddonName.
+func (s *CatalogSourceSummary) GetAddonName() string {
+	return s.AddonName
+}
+
+// GetType returns the value of Type.
+func (s *CatalogSourceSummary) GetType() string {
+	return s.Type
+}
+
+// GetCatalogId returns the value of CatalogId.
+func (s *CatalogSourceSummary) GetCatalogId() string {
+	return s.CatalogId
+}
+
+// GetName returns the value of Name.
+func (s *CatalogSourceSummary) GetName() string {
+	return s.Name
+}
+
+// GetGenres returns the value of Genres.
+func (s *CatalogSourceSummary) GetGenres() []string {
+	return s.Genres
+}
+
+// SetAddonId sets the value of AddonId.
+func (s *CatalogSourceSummary) SetAddonId(val UUID) {
+	s.AddonId = val
+}
+
+// SetAddonName sets the value of AddonName.
+func (s *CatalogSourceSummary) SetAddonName(val string) {
+	s.AddonName = val
+}
+
+// SetType sets the value of Type.
+func (s *CatalogSourceSummary) SetType(val string) {
+	s.Type = val
+}
+
+// SetCatalogId sets the value of CatalogId.
+func (s *CatalogSourceSummary) SetCatalogId(val string) {
+	s.CatalogId = val
+}
+
+// SetName sets the value of Name.
+func (s *CatalogSourceSummary) SetName(val string) {
+	s.Name = val
+}
+
+// SetGenres sets the value of Genres.
+func (s *CatalogSourceSummary) SetGenres(val []string) {
+	s.Genres = val
 }
 
 type ChangePasswordBadRequest ErrorEnvelope
@@ -836,6 +1203,81 @@ type CreateCollectionUnauthorized ErrorEnvelope
 
 func (*CreateCollectionUnauthorized) createCollectionRes() {}
 
+type CreateDebridAccountBadRequest ErrorEnvelope
+
+func (*CreateDebridAccountBadRequest) createDebridAccountRes() {}
+
+type CreateDebridAccountForbidden ErrorEnvelope
+
+func (*CreateDebridAccountForbidden) createDebridAccountRes() {}
+
+type CreateDebridAccountInternalServerError ErrorEnvelope
+
+func (*CreateDebridAccountInternalServerError) createDebridAccountRes() {}
+
+// Ref: #/components/schemas/CreateDebridAccountRequest
+type CreateDebridAccountRequest struct {
+	Provider DebridProvider `json:"provider"`
+	Label    OptString      `json:"label"`
+	ApiKey   string         `json:"apiKey"`
+	Priority OptInt32       `json:"priority"`
+	Enabled  OptBool        `json:"enabled"`
+}
+
+// GetProvider returns the value of Provider.
+func (s *CreateDebridAccountRequest) GetProvider() DebridProvider {
+	return s.Provider
+}
+
+// GetLabel returns the value of Label.
+func (s *CreateDebridAccountRequest) GetLabel() OptString {
+	return s.Label
+}
+
+// GetApiKey returns the value of ApiKey.
+func (s *CreateDebridAccountRequest) GetApiKey() string {
+	return s.ApiKey
+}
+
+// GetPriority returns the value of Priority.
+func (s *CreateDebridAccountRequest) GetPriority() OptInt32 {
+	return s.Priority
+}
+
+// GetEnabled returns the value of Enabled.
+func (s *CreateDebridAccountRequest) GetEnabled() OptBool {
+	return s.Enabled
+}
+
+// SetProvider sets the value of Provider.
+func (s *CreateDebridAccountRequest) SetProvider(val DebridProvider) {
+	s.Provider = val
+}
+
+// SetLabel sets the value of Label.
+func (s *CreateDebridAccountRequest) SetLabel(val OptString) {
+	s.Label = val
+}
+
+// SetApiKey sets the value of ApiKey.
+func (s *CreateDebridAccountRequest) SetApiKey(val string) {
+	s.ApiKey = val
+}
+
+// SetPriority sets the value of Priority.
+func (s *CreateDebridAccountRequest) SetPriority(val OptInt32) {
+	s.Priority = val
+}
+
+// SetEnabled sets the value of Enabled.
+func (s *CreateDebridAccountRequest) SetEnabled(val OptBool) {
+	s.Enabled = val
+}
+
+type CreateDebridAccountUnauthorized ErrorEnvelope
+
+func (*CreateDebridAccountUnauthorized) createDebridAccountRes() {}
+
 type CreateLibraryBadRequest ErrorEnvelope
 
 func (*CreateLibraryBadRequest) createLibraryRes() {}
@@ -1013,6 +1455,289 @@ type CreateWatchPartyUnauthorized ErrorEnvelope
 
 func (*CreateWatchPartyUnauthorized) createWatchPartyRes() {}
 
+// Ref: #/components/schemas/DebridAccount
+type DebridAccount struct {
+	ID              UUID           `json:"id"`
+	Provider        DebridProvider `json:"provider"`
+	Label           string         `json:"label"`
+	KeyPreview      string         `json:"keyPreview"`
+	Priority        int32          `json:"priority"`
+	Enabled         bool           `json:"enabled"`
+	AccountStatus   OptString      `json:"accountStatus"`
+	AccountUsername OptString      `json:"accountUsername"`
+	ExpiresAt       OptDateTime    `json:"expiresAt"`
+	LastCheckedAt   OptDateTime    `json:"lastCheckedAt"`
+	CreatedAt       time.Time      `json:"createdAt"`
+}
+
+// GetID returns the value of ID.
+func (s *DebridAccount) GetID() UUID {
+	return s.ID
+}
+
+// GetProvider returns the value of Provider.
+func (s *DebridAccount) GetProvider() DebridProvider {
+	return s.Provider
+}
+
+// GetLabel returns the value of Label.
+func (s *DebridAccount) GetLabel() string {
+	return s.Label
+}
+
+// GetKeyPreview returns the value of KeyPreview.
+func (s *DebridAccount) GetKeyPreview() string {
+	return s.KeyPreview
+}
+
+// GetPriority returns the value of Priority.
+func (s *DebridAccount) GetPriority() int32 {
+	return s.Priority
+}
+
+// GetEnabled returns the value of Enabled.
+func (s *DebridAccount) GetEnabled() bool {
+	return s.Enabled
+}
+
+// GetAccountStatus returns the value of AccountStatus.
+func (s *DebridAccount) GetAccountStatus() OptString {
+	return s.AccountStatus
+}
+
+// GetAccountUsername returns the value of AccountUsername.
+func (s *DebridAccount) GetAccountUsername() OptString {
+	return s.AccountUsername
+}
+
+// GetExpiresAt returns the value of ExpiresAt.
+func (s *DebridAccount) GetExpiresAt() OptDateTime {
+	return s.ExpiresAt
+}
+
+// GetLastCheckedAt returns the value of LastCheckedAt.
+func (s *DebridAccount) GetLastCheckedAt() OptDateTime {
+	return s.LastCheckedAt
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *DebridAccount) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// SetID sets the value of ID.
+func (s *DebridAccount) SetID(val UUID) {
+	s.ID = val
+}
+
+// SetProvider sets the value of Provider.
+func (s *DebridAccount) SetProvider(val DebridProvider) {
+	s.Provider = val
+}
+
+// SetLabel sets the value of Label.
+func (s *DebridAccount) SetLabel(val string) {
+	s.Label = val
+}
+
+// SetKeyPreview sets the value of KeyPreview.
+func (s *DebridAccount) SetKeyPreview(val string) {
+	s.KeyPreview = val
+}
+
+// SetPriority sets the value of Priority.
+func (s *DebridAccount) SetPriority(val int32) {
+	s.Priority = val
+}
+
+// SetEnabled sets the value of Enabled.
+func (s *DebridAccount) SetEnabled(val bool) {
+	s.Enabled = val
+}
+
+// SetAccountStatus sets the value of AccountStatus.
+func (s *DebridAccount) SetAccountStatus(val OptString) {
+	s.AccountStatus = val
+}
+
+// SetAccountUsername sets the value of AccountUsername.
+func (s *DebridAccount) SetAccountUsername(val OptString) {
+	s.AccountUsername = val
+}
+
+// SetExpiresAt sets the value of ExpiresAt.
+func (s *DebridAccount) SetExpiresAt(val OptDateTime) {
+	s.ExpiresAt = val
+}
+
+// SetLastCheckedAt sets the value of LastCheckedAt.
+func (s *DebridAccount) SetLastCheckedAt(val OptDateTime) {
+	s.LastCheckedAt = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *DebridAccount) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+func (*DebridAccount) createDebridAccountRes() {}
+func (*DebridAccount) updateDebridAccountRes() {}
+
+// Ref: #/components/schemas/DebridAccountListResponse
+type DebridAccountListResponse struct {
+	Items []DebridAccount `json:"items"`
+}
+
+// GetItems returns the value of Items.
+func (s *DebridAccountListResponse) GetItems() []DebridAccount {
+	return s.Items
+}
+
+// SetItems sets the value of Items.
+func (s *DebridAccountListResponse) SetItems(val []DebridAccount) {
+	s.Items = val
+}
+
+func (*DebridAccountListResponse) listDebridAccountsRes() {}
+
+// Ref: #/components/schemas/DebridProvider
+type DebridProvider string
+
+const (
+	DebridProviderRealdebrid DebridProvider = "realdebrid"
+	DebridProviderTorbox     DebridProvider = "torbox"
+	DebridProviderAlldebrid  DebridProvider = "alldebrid"
+	DebridProviderPremiumize DebridProvider = "premiumize"
+	DebridProviderDebridlink DebridProvider = "debridlink"
+	DebridProviderOffcloud   DebridProvider = "offcloud"
+	DebridProviderEasydebrid DebridProvider = "easydebrid"
+)
+
+// AllValues returns all DebridProvider values.
+func (DebridProvider) AllValues() []DebridProvider {
+	return []DebridProvider{
+		DebridProviderRealdebrid,
+		DebridProviderTorbox,
+		DebridProviderAlldebrid,
+		DebridProviderPremiumize,
+		DebridProviderDebridlink,
+		DebridProviderOffcloud,
+		DebridProviderEasydebrid,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s DebridProvider) MarshalText() ([]byte, error) {
+	switch s {
+	case DebridProviderRealdebrid:
+		return []byte(s), nil
+	case DebridProviderTorbox:
+		return []byte(s), nil
+	case DebridProviderAlldebrid:
+		return []byte(s), nil
+	case DebridProviderPremiumize:
+		return []byte(s), nil
+	case DebridProviderDebridlink:
+		return []byte(s), nil
+	case DebridProviderOffcloud:
+		return []byte(s), nil
+	case DebridProviderEasydebrid:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *DebridProvider) UnmarshalText(data []byte) error {
+	switch DebridProvider(data) {
+	case DebridProviderRealdebrid:
+		*s = DebridProviderRealdebrid
+		return nil
+	case DebridProviderTorbox:
+		*s = DebridProviderTorbox
+		return nil
+	case DebridProviderAlldebrid:
+		*s = DebridProviderAlldebrid
+		return nil
+	case DebridProviderPremiumize:
+		*s = DebridProviderPremiumize
+		return nil
+	case DebridProviderDebridlink:
+		*s = DebridProviderDebridlink
+		return nil
+	case DebridProviderOffcloud:
+		*s = DebridProviderOffcloud
+		return nil
+	case DebridProviderEasydebrid:
+		*s = DebridProviderEasydebrid
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/DebridTestResponse
+type DebridTestResponse struct {
+	Ok        bool        `json:"ok"`
+	Status    string      `json:"status"`
+	Username  OptString   `json:"username"`
+	ExpiresAt OptDateTime `json:"expiresAt"`
+	Message   OptString   `json:"message"`
+}
+
+// GetOk returns the value of Ok.
+func (s *DebridTestResponse) GetOk() bool {
+	return s.Ok
+}
+
+// GetStatus returns the value of Status.
+func (s *DebridTestResponse) GetStatus() string {
+	return s.Status
+}
+
+// GetUsername returns the value of Username.
+func (s *DebridTestResponse) GetUsername() OptString {
+	return s.Username
+}
+
+// GetExpiresAt returns the value of ExpiresAt.
+func (s *DebridTestResponse) GetExpiresAt() OptDateTime {
+	return s.ExpiresAt
+}
+
+// GetMessage returns the value of Message.
+func (s *DebridTestResponse) GetMessage() OptString {
+	return s.Message
+}
+
+// SetOk sets the value of Ok.
+func (s *DebridTestResponse) SetOk(val bool) {
+	s.Ok = val
+}
+
+// SetStatus sets the value of Status.
+func (s *DebridTestResponse) SetStatus(val string) {
+	s.Status = val
+}
+
+// SetUsername sets the value of Username.
+func (s *DebridTestResponse) SetUsername(val OptString) {
+	s.Username = val
+}
+
+// SetExpiresAt sets the value of ExpiresAt.
+func (s *DebridTestResponse) SetExpiresAt(val OptDateTime) {
+	s.ExpiresAt = val
+}
+
+// SetMessage sets the value of Message.
+func (s *DebridTestResponse) SetMessage(val OptString) {
+	s.Message = val
+}
+
+func (*DebridTestResponse) testDebridAccountRes() {}
+
 type DeleteAddonForbidden ErrorEnvelope
 
 func (*DeleteAddonForbidden) deleteAddonRes() {}
@@ -1054,6 +1779,27 @@ func (*DeleteCollectionNotFound) deleteCollectionRes() {}
 type DeleteCollectionUnauthorized ErrorEnvelope
 
 func (*DeleteCollectionUnauthorized) deleteCollectionRes() {}
+
+type DeleteDebridAccountForbidden ErrorEnvelope
+
+func (*DeleteDebridAccountForbidden) deleteDebridAccountRes() {}
+
+type DeleteDebridAccountInternalServerError ErrorEnvelope
+
+func (*DeleteDebridAccountInternalServerError) deleteDebridAccountRes() {}
+
+// DeleteDebridAccountNoContent is response for DeleteDebridAccount operation.
+type DeleteDebridAccountNoContent struct{}
+
+func (*DeleteDebridAccountNoContent) deleteDebridAccountRes() {}
+
+type DeleteDebridAccountNotFound ErrorEnvelope
+
+func (*DeleteDebridAccountNotFound) deleteDebridAccountRes() {}
+
+type DeleteDebridAccountUnauthorized ErrorEnvelope
+
+func (*DeleteDebridAccountUnauthorized) deleteDebridAccountRes() {}
 
 type DeleteLibraryForbidden ErrorEnvelope
 
@@ -2126,6 +2872,14 @@ type ListCollectionsUnauthorized ErrorEnvelope
 
 func (*ListCollectionsUnauthorized) listCollectionsRes() {}
 
+type ListDebridAccountsInternalServerError ErrorEnvelope
+
+func (*ListDebridAccountsInternalServerError) listDebridAccountsRes() {}
+
+type ListDebridAccountsUnauthorized ErrorEnvelope
+
+func (*ListDebridAccountsUnauthorized) listDebridAccountsRes() {}
+
 type ListGenresInternalServerError ErrorEnvelope
 
 func (*ListGenresInternalServerError) listGenresRes() {}
@@ -2157,6 +2911,22 @@ func (*ListMediaSegmentsNotFound) listMediaSegmentsRes() {}
 type ListMediaSegmentsUnauthorized ErrorEnvelope
 
 func (*ListMediaSegmentsUnauthorized) listMediaSegmentsRes() {}
+
+type ListMediaSubtitlesForbidden ErrorEnvelope
+
+func (*ListMediaSubtitlesForbidden) listMediaSubtitlesRes() {}
+
+type ListMediaSubtitlesInternalServerError ErrorEnvelope
+
+func (*ListMediaSubtitlesInternalServerError) listMediaSubtitlesRes() {}
+
+type ListMediaSubtitlesNotFound ErrorEnvelope
+
+func (*ListMediaSubtitlesNotFound) listMediaSubtitlesRes() {}
+
+type ListMediaSubtitlesUnauthorized ErrorEnvelope
+
+func (*ListMediaSubtitlesUnauthorized) listMediaSubtitlesRes() {}
 
 type ListMediaUnauthorized ErrorEnvelope
 
@@ -2332,6 +3102,132 @@ func (s *MarkPlayedRequest) SetPlayed(val bool) {
 type MarkPlayedUnauthorized ErrorEnvelope
 
 func (*MarkPlayedUnauthorized) markPlayedRes() {}
+
+type MaterializeCatalogItemBadRequest ErrorEnvelope
+
+func (*MaterializeCatalogItemBadRequest) materializeCatalogItemRes() {}
+
+type MaterializeCatalogItemInternalServerError ErrorEnvelope
+
+func (*MaterializeCatalogItemInternalServerError) materializeCatalogItemRes() {}
+
+type MaterializeCatalogItemUnauthorized ErrorEnvelope
+
+func (*MaterializeCatalogItemUnauthorized) materializeCatalogItemRes() {}
+
+// Ref: #/components/schemas/MaterializeCatalogRequest
+type MaterializeCatalogRequest struct {
+	Kind        MediaKind  `json:"kind"`
+	ExternalId  string     `json:"externalId"`
+	AddonId     OptUUID    `json:"addonId"`
+	Title       OptString  `json:"title"`
+	Overview    OptString  `json:"overview"`
+	ReleaseYear OptInt32   `json:"releaseYear"`
+	Rating      OptFloat64 `json:"rating"`
+	Genres      []string   `json:"genres"`
+	PosterUrl   OptString  `json:"posterUrl"`
+	BackdropUrl OptString  `json:"backdropUrl"`
+}
+
+// GetKind returns the value of Kind.
+func (s *MaterializeCatalogRequest) GetKind() MediaKind {
+	return s.Kind
+}
+
+// GetExternalId returns the value of ExternalId.
+func (s *MaterializeCatalogRequest) GetExternalId() string {
+	return s.ExternalId
+}
+
+// GetAddonId returns the value of AddonId.
+func (s *MaterializeCatalogRequest) GetAddonId() OptUUID {
+	return s.AddonId
+}
+
+// GetTitle returns the value of Title.
+func (s *MaterializeCatalogRequest) GetTitle() OptString {
+	return s.Title
+}
+
+// GetOverview returns the value of Overview.
+func (s *MaterializeCatalogRequest) GetOverview() OptString {
+	return s.Overview
+}
+
+// GetReleaseYear returns the value of ReleaseYear.
+func (s *MaterializeCatalogRequest) GetReleaseYear() OptInt32 {
+	return s.ReleaseYear
+}
+
+// GetRating returns the value of Rating.
+func (s *MaterializeCatalogRequest) GetRating() OptFloat64 {
+	return s.Rating
+}
+
+// GetGenres returns the value of Genres.
+func (s *MaterializeCatalogRequest) GetGenres() []string {
+	return s.Genres
+}
+
+// GetPosterUrl returns the value of PosterUrl.
+func (s *MaterializeCatalogRequest) GetPosterUrl() OptString {
+	return s.PosterUrl
+}
+
+// GetBackdropUrl returns the value of BackdropUrl.
+func (s *MaterializeCatalogRequest) GetBackdropUrl() OptString {
+	return s.BackdropUrl
+}
+
+// SetKind sets the value of Kind.
+func (s *MaterializeCatalogRequest) SetKind(val MediaKind) {
+	s.Kind = val
+}
+
+// SetExternalId sets the value of ExternalId.
+func (s *MaterializeCatalogRequest) SetExternalId(val string) {
+	s.ExternalId = val
+}
+
+// SetAddonId sets the value of AddonId.
+func (s *MaterializeCatalogRequest) SetAddonId(val OptUUID) {
+	s.AddonId = val
+}
+
+// SetTitle sets the value of Title.
+func (s *MaterializeCatalogRequest) SetTitle(val OptString) {
+	s.Title = val
+}
+
+// SetOverview sets the value of Overview.
+func (s *MaterializeCatalogRequest) SetOverview(val OptString) {
+	s.Overview = val
+}
+
+// SetReleaseYear sets the value of ReleaseYear.
+func (s *MaterializeCatalogRequest) SetReleaseYear(val OptInt32) {
+	s.ReleaseYear = val
+}
+
+// SetRating sets the value of Rating.
+func (s *MaterializeCatalogRequest) SetRating(val OptFloat64) {
+	s.Rating = val
+}
+
+// SetGenres sets the value of Genres.
+func (s *MaterializeCatalogRequest) SetGenres(val []string) {
+	s.Genres = val
+}
+
+// SetPosterUrl sets the value of PosterUrl.
+func (s *MaterializeCatalogRequest) SetPosterUrl(val OptString) {
+	s.PosterUrl = val
+}
+
+// SetBackdropUrl sets the value of BackdropUrl.
+func (s *MaterializeCatalogRequest) SetBackdropUrl(val OptString) {
+	s.BackdropUrl = val
+}
 
 // Ref: #/components/schemas/MediaCredit
 type MediaCredit struct {
@@ -2901,7 +3797,8 @@ func (s *MediaItem) SetUpdatedAt(val time.Time) {
 	s.UpdatedAt = val
 }
 
-func (*MediaItem) updateMediaMetadataRes() {}
+func (*MediaItem) materializeCatalogItemRes() {}
+func (*MediaItem) updateMediaMetadataRes()    {}
 
 // Ref: #/components/schemas/MediaKind
 type MediaKind string
@@ -3087,6 +3984,23 @@ func (s *MediaSegment) SetEndSeconds(val float64) {
 func (s *MediaSegment) SetSource(val string) {
 	s.Source = val
 }
+
+// Ref: #/components/schemas/MediaSubtitleListResponse
+type MediaSubtitleListResponse struct {
+	Items []SubtitleTrack `json:"items"`
+}
+
+// GetItems returns the value of Items.
+func (s *MediaSubtitleListResponse) GetItems() []SubtitleTrack {
+	return s.Items
+}
+
+// SetItems sets the value of Items.
+func (s *MediaSubtitleListResponse) SetItems(val []SubtitleTrack) {
+	s.Items = val
+}
+
+func (*MediaSubtitleListResponse) listMediaSubtitlesRes() {}
 
 // Ref: #/components/schemas/NextUpItem
 type NextUpItem struct {
@@ -5459,8 +6373,9 @@ func (*StreamListResponse) resolveMediaStreamsRes() {}
 type StreamOrigin string
 
 const (
-	StreamOriginLocal StreamOrigin = "local"
-	StreamOriginAddon StreamOrigin = "addon"
+	StreamOriginLocal  StreamOrigin = "local"
+	StreamOriginAddon  StreamOrigin = "addon"
+	StreamOriginDebrid StreamOrigin = "debrid"
 )
 
 // AllValues returns all StreamOrigin values.
@@ -5468,6 +6383,7 @@ func (StreamOrigin) AllValues() []StreamOrigin {
 	return []StreamOrigin{
 		StreamOriginLocal,
 		StreamOriginAddon,
+		StreamOriginDebrid,
 	}
 }
 
@@ -5477,6 +6393,8 @@ func (s StreamOrigin) MarshalText() ([]byte, error) {
 	case StreamOriginLocal:
 		return []byte(s), nil
 	case StreamOriginAddon:
+		return []byte(s), nil
+	case StreamOriginDebrid:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -5492,6 +6410,9 @@ func (s *StreamOrigin) UnmarshalText(data []byte) error {
 	case StreamOriginAddon:
 		*s = StreamOriginAddon
 		return nil
+	case StreamOriginDebrid:
+		*s = StreamOriginDebrid
+		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
@@ -5504,6 +6425,9 @@ type StreamSource struct {
 	ProviderName string       `json:"providerName"`
 	Title        string       `json:"title"`
 	URL          string       `json:"url"`
+	RemuxUrl     OptString    `json:"remuxUrl"`
+	Cached       OptBool      `json:"cached"`
+	InfoHash     OptString    `json:"infoHash"`
 	PlaybackMode PlaybackMode `json:"playbackMode"`
 	Container    OptString    `json:"container"`
 	Resolution   OptString    `json:"resolution"`
@@ -5539,6 +6463,21 @@ func (s *StreamSource) GetTitle() string {
 // GetURL returns the value of URL.
 func (s *StreamSource) GetURL() string {
 	return s.URL
+}
+
+// GetRemuxUrl returns the value of RemuxUrl.
+func (s *StreamSource) GetRemuxUrl() OptString {
+	return s.RemuxUrl
+}
+
+// GetCached returns the value of Cached.
+func (s *StreamSource) GetCached() OptBool {
+	return s.Cached
+}
+
+// GetInfoHash returns the value of InfoHash.
+func (s *StreamSource) GetInfoHash() OptString {
+	return s.InfoHash
 }
 
 // GetPlaybackMode returns the value of PlaybackMode.
@@ -5614,6 +6553,21 @@ func (s *StreamSource) SetTitle(val string) {
 // SetURL sets the value of URL.
 func (s *StreamSource) SetURL(val string) {
 	s.URL = val
+}
+
+// SetRemuxUrl sets the value of RemuxUrl.
+func (s *StreamSource) SetRemuxUrl(val OptString) {
+	s.RemuxUrl = val
+}
+
+// SetCached sets the value of Cached.
+func (s *StreamSource) SetCached(val OptBool) {
+	s.Cached = val
+}
+
+// SetInfoHash sets the value of InfoHash.
+func (s *StreamSource) SetInfoHash(val OptString) {
+	s.InfoHash = val
 }
 
 // SetPlaybackMode sets the value of PlaybackMode.
@@ -5724,6 +6678,22 @@ func (s *SubtitleTrack) SetTitle(val OptString) {
 func (s *SubtitleTrack) SetURL(val OptString) {
 	s.URL = val
 }
+
+type TestDebridAccountForbidden ErrorEnvelope
+
+func (*TestDebridAccountForbidden) testDebridAccountRes() {}
+
+type TestDebridAccountInternalServerError ErrorEnvelope
+
+func (*TestDebridAccountInternalServerError) testDebridAccountRes() {}
+
+type TestDebridAccountNotFound ErrorEnvelope
+
+func (*TestDebridAccountNotFound) testDebridAccountRes() {}
+
+type TestDebridAccountUnauthorized ErrorEnvelope
+
+func (*TestDebridAccountUnauthorized) testDebridAccountRes() {}
 
 type TriggerLibraryScanForbidden ErrorEnvelope
 
@@ -5852,6 +6822,74 @@ func (s *UpdateCollectionRequest) SetRules(val OptSmartCollectionRules) {
 type UpdateCollectionUnauthorized ErrorEnvelope
 
 func (*UpdateCollectionUnauthorized) updateCollectionRes() {}
+
+type UpdateDebridAccountBadRequest ErrorEnvelope
+
+func (*UpdateDebridAccountBadRequest) updateDebridAccountRes() {}
+
+type UpdateDebridAccountForbidden ErrorEnvelope
+
+func (*UpdateDebridAccountForbidden) updateDebridAccountRes() {}
+
+type UpdateDebridAccountInternalServerError ErrorEnvelope
+
+func (*UpdateDebridAccountInternalServerError) updateDebridAccountRes() {}
+
+type UpdateDebridAccountNotFound ErrorEnvelope
+
+func (*UpdateDebridAccountNotFound) updateDebridAccountRes() {}
+
+// Ref: #/components/schemas/UpdateDebridAccountRequest
+type UpdateDebridAccountRequest struct {
+	Label    OptString `json:"label"`
+	ApiKey   OptString `json:"apiKey"`
+	Priority OptInt32  `json:"priority"`
+	Enabled  OptBool   `json:"enabled"`
+}
+
+// GetLabel returns the value of Label.
+func (s *UpdateDebridAccountRequest) GetLabel() OptString {
+	return s.Label
+}
+
+// GetApiKey returns the value of ApiKey.
+func (s *UpdateDebridAccountRequest) GetApiKey() OptString {
+	return s.ApiKey
+}
+
+// GetPriority returns the value of Priority.
+func (s *UpdateDebridAccountRequest) GetPriority() OptInt32 {
+	return s.Priority
+}
+
+// GetEnabled returns the value of Enabled.
+func (s *UpdateDebridAccountRequest) GetEnabled() OptBool {
+	return s.Enabled
+}
+
+// SetLabel sets the value of Label.
+func (s *UpdateDebridAccountRequest) SetLabel(val OptString) {
+	s.Label = val
+}
+
+// SetApiKey sets the value of ApiKey.
+func (s *UpdateDebridAccountRequest) SetApiKey(val OptString) {
+	s.ApiKey = val
+}
+
+// SetPriority sets the value of Priority.
+func (s *UpdateDebridAccountRequest) SetPriority(val OptInt32) {
+	s.Priority = val
+}
+
+// SetEnabled sets the value of Enabled.
+func (s *UpdateDebridAccountRequest) SetEnabled(val OptBool) {
+	s.Enabled = val
+}
+
+type UpdateDebridAccountUnauthorized ErrorEnvelope
+
+func (*UpdateDebridAccountUnauthorized) updateDebridAccountRes() {}
 
 type UpdateLibraryBadRequest ErrorEnvelope
 

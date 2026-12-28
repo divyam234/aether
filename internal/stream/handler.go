@@ -18,27 +18,38 @@ import (
 
 	gendb "github.com/divyam234/aether/gen/db"
 	"github.com/divyam234/aether/internal/auth"
+	"github.com/divyam234/aether/internal/debrid"
 	"github.com/divyam234/aether/internal/media"
 	"github.com/divyam234/aether/internal/scanner"
 	"github.com/divyam234/aether/internal/telemetry"
 )
 
 // Handler serves binary video streams (Direct Play Range + HLS playlists),
-// cached media assets, and SSE events strictly on /stream/* (never via ogen).
+// signed remote/debrid HTTP proxies, cached media assets, and SSE events strictly on /stream/*.
 type Handler struct {
-	queries *gendb.Queries
-	cache   *media.Cache
-	hub     *telemetry.Hub
-	authSvc *auth.Service
+	queries     *gendb.Queries
+	cache       *media.Cache
+	hub         *telemetry.Hub
+	authSvc     *auth.Service
+	debridMgr   *debrid.Manager
+	signer      *TokenSigner
+	proxyClient *http.Client
 }
 
 func NewHandler(queries *gendb.Queries, cache *media.Cache, hub *telemetry.Hub, authSvc *auth.Service) *Handler {
 	return &Handler{
-		queries: queries,
-		cache:   cache,
-		hub:     hub,
-		authSvc: authSvc,
+		queries:     queries,
+		cache:       cache,
+		hub:         hub,
+		authSvc:     authSvc,
+		proxyClient: &http.Client{},
 	}
+}
+
+func (h *Handler) WithProxy(debridMgr *debrid.Manager, signer *TokenSigner) *Handler {
+	h.debridMgr = debridMgr
+	h.signer = signer
+	return h
 }
 
 func (h *Handler) Routes() http.Handler {
@@ -47,7 +58,12 @@ func (h *Handler) Routes() http.Handler {
 	mux.HandleFunc("HEAD /stream/direct/{fileId}", h.handleDirectPlay)
 	mux.HandleFunc("GET /stream/hls/{fileId}/master.m3u8", h.handleHLSMaster)
 	mux.HandleFunc("GET /stream/hls/{fileId}/index.m3u8", h.handleHLSMediaPlaylist)
+	mux.HandleFunc("GET /stream/proxy/{token}", h.handleProxyStream)
+	mux.HandleFunc("HEAD /stream/proxy/{token}", h.handleProxyStream)
+	mux.HandleFunc("GET /stream/debrid/{token}", h.handleDebridStream)
+	mux.HandleFunc("HEAD /stream/debrid/{token}", h.handleDebridStream)
 	mux.HandleFunc("GET /stream/subtitles/{fileId}/{track}", h.handleSubtitleVTT)
+	mux.HandleFunc("GET /stream/sub-proxy/{token}", h.handleSubtitleProxy)
 	mux.HandleFunc("GET /stream/assets/{key...}", h.handleCachedAsset)
 	mux.HandleFunc("GET /stream/events", h.handleSSE)
 	return mux

@@ -11,11 +11,13 @@ tags:
   - name: Media
   - name: Collections
   - name: Addons
+  - name: Debrid
   - name: Playback
   - name: Server
   - name: Search
   - name: Discovery
   - name: WatchParty
+  - name: Catalog
 paths:
   /addons:
     get:
@@ -506,6 +508,111 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/RegisterRequest'
+  /catalog/browse:
+    get:
+      operationId: browseCatalogs
+      parameters:
+        - name: kind
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/MediaKind'
+          explode: false
+        - name: addonId
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/Uuid'
+          explode: false
+        - name: catalogId
+          in: query
+          required: false
+          schema:
+            type: string
+          explode: false
+        - name: genre
+          in: query
+          required: false
+          schema:
+            type: string
+          explode: false
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+          explode: false
+        - name: skip
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int32
+            minimum: 0
+            default: 0
+          explode: false
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogBrowseResponse'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Catalog
+      security:
+        - BearerAuth: []
+  /catalog/materialize:
+    post:
+      operationId: materializeCatalogItem
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaItem'
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Catalog
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MaterializeCatalogRequest'
+      security:
+        - BearerAuth: []
   /collections:
     get:
       operationId: listCollections
@@ -780,6 +887,216 @@ paths:
                 $ref: '#/components/schemas/ErrorEnvelope'
       tags:
         - Collections
+      security:
+        - BearerAuth: []
+  /debrid:
+    get:
+      operationId: listDebridAccounts
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DebridAccountListResponse'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Debrid
+      security:
+        - BearerAuth: []
+    post:
+      operationId: createDebridAccount
+      parameters: []
+      responses:
+        '201':
+          description: The request has succeeded and a new resource has been created as a result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DebridAccount'
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Debrid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateDebridAccountRequest'
+      security:
+        - BearerAuth: []
+  /debrid/{accountId}:
+    patch:
+      operationId: updateDebridAccount
+      parameters:
+        - name: accountId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Uuid'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DebridAccount'
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Debrid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateDebridAccountRequest'
+      security:
+        - BearerAuth: []
+    delete:
+      operationId: deleteDebridAccount
+      parameters:
+        - name: accountId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Uuid'
+      responses:
+        '204':
+          description: 'There is no content to send for this request, but the headers may be useful. '
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Debrid
+      security:
+        - BearerAuth: []
+  /debrid/{accountId}/test:
+    post:
+      operationId: testDebridAccount
+      parameters:
+        - name: accountId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Uuid'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DebridTestResponse'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Debrid
       security:
         - BearerAuth: []
   /genres:
@@ -1586,6 +1903,56 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/StreamListResponse'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      tags:
+        - Playback
+      security:
+        - BearerAuth: []
+  /media/{mediaId}/subtitles:
+    get:
+      operationId: listMediaSubtitles
+      parameters:
+        - name: mediaId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Uuid'
+        - name: episodeId
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/Uuid'
+          explode: false
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaSubtitleListResponse'
         '401':
           description: Access is unauthorized.
           content:
@@ -2559,6 +2926,10 @@ components:
         - manifestUrl
         - addonId
         - version
+        - resources
+        - types
+        - catalogs
+        - configurable
         - priority
         - enabled
         - createdAt
@@ -2575,6 +2946,22 @@ components:
           type: string
         description:
           type: string
+        resources:
+          type: array
+          items:
+            type: string
+        types:
+          type: array
+          items:
+            type: string
+        catalogs:
+          type: array
+          items:
+            $ref: '#/components/schemas/AddonCatalogRef'
+        configurable:
+          type: boolean
+        configureUrl:
+          type: string
         priority:
           type: integer
           format: int32
@@ -2583,6 +2970,23 @@ components:
         createdAt:
           type: string
           format: date-time
+    AddonCatalogRef:
+      type: object
+      required:
+        - type
+        - id
+        - genres
+      properties:
+        type:
+          type: string
+        id:
+          type: string
+        name:
+          type: string
+        genres:
+          type: array
+          items:
+            type: string
     AddonListResponse:
       type: object
       required:
@@ -2630,6 +3034,87 @@ components:
           $ref: '#/components/schemas/User'
         activeProfile:
           $ref: '#/components/schemas/Profile'
+    CatalogBrowseResponse:
+      type: object
+      required:
+        - items
+        - catalogs
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CatalogItem'
+        catalogs:
+          type: array
+          items:
+            $ref: '#/components/schemas/CatalogSourceSummary'
+    CatalogItem:
+      type: object
+      required:
+        - id
+        - kind
+        - title
+        - genres
+        - externalIds
+        - sourceAddonName
+        - hasLocalFile
+      properties:
+        id:
+          type: string
+        kind:
+          $ref: '#/components/schemas/MediaKind'
+        title:
+          type: string
+        overview:
+          type: string
+        releaseYear:
+          type: integer
+          format: int32
+        rating:
+          type: number
+          format: double
+        genres:
+          type: array
+          items:
+            type: string
+        posterUrl:
+          type: string
+        backdropUrl:
+          type: string
+        externalIds:
+          $ref: '#/components/schemas/ExternalIds'
+        sourceAddonId:
+          $ref: '#/components/schemas/Uuid'
+        sourceAddonName:
+          type: string
+        localMediaId:
+          $ref: '#/components/schemas/Uuid'
+        hasLocalFile:
+          type: boolean
+    CatalogSourceSummary:
+      type: object
+      required:
+        - addonId
+        - addonName
+        - type
+        - catalogId
+        - name
+        - genres
+      properties:
+        addonId:
+          $ref: '#/components/schemas/Uuid'
+        addonName:
+          type: string
+        type:
+          type: string
+        catalogId:
+          type: string
+        name:
+          type: string
+        genres:
+          type: array
+          items:
+            type: string
     ChangePasswordRequest:
       type: object
       required:
@@ -2744,6 +3229,23 @@ components:
           type: string
         rules:
           $ref: '#/components/schemas/SmartCollectionRules'
+    CreateDebridAccountRequest:
+      type: object
+      required:
+        - provider
+        - apiKey
+      properties:
+        provider:
+          $ref: '#/components/schemas/DebridProvider'
+        label:
+          type: string
+        apiKey:
+          type: string
+        priority:
+          type: integer
+          format: int32
+        enabled:
+          type: boolean
     CreateLibraryRequest:
       type: object
       required:
@@ -2785,6 +3287,79 @@ components:
           $ref: '#/components/schemas/Uuid'
         episodeId:
           $ref: '#/components/schemas/Uuid'
+    DebridAccount:
+      type: object
+      required:
+        - id
+        - provider
+        - label
+        - keyPreview
+        - priority
+        - enabled
+        - createdAt
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        provider:
+          $ref: '#/components/schemas/DebridProvider'
+        label:
+          type: string
+        keyPreview:
+          type: string
+        priority:
+          type: integer
+          format: int32
+        enabled:
+          type: boolean
+        accountStatus:
+          type: string
+        accountUsername:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+        lastCheckedAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+    DebridAccountListResponse:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DebridAccount'
+    DebridProvider:
+      type: string
+      enum:
+        - realdebrid
+        - torbox
+        - alldebrid
+        - premiumize
+        - debridlink
+        - offcloud
+        - easydebrid
+    DebridTestResponse:
+      type: object
+      required:
+        - ok
+        - status
+      properties:
+        ok:
+          type: boolean
+        status:
+          type: string
+        username:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+        message:
+          type: string
     DeviceCodeAuthorizeRequest:
       type: object
       required:
@@ -3070,6 +3645,36 @@ components:
           format: int32
         played:
           type: boolean
+    MaterializeCatalogRequest:
+      type: object
+      required:
+        - kind
+        - externalId
+      properties:
+        kind:
+          $ref: '#/components/schemas/MediaKind'
+        externalId:
+          type: string
+        addonId:
+          $ref: '#/components/schemas/Uuid'
+        title:
+          type: string
+        overview:
+          type: string
+        releaseYear:
+          type: integer
+          format: int32
+        rating:
+          type: number
+          format: double
+        genres:
+          type: array
+          items:
+            type: string
+        posterUrl:
+          type: string
+        backdropUrl:
+          type: string
     MediaCredit:
       type: object
       required:
@@ -3297,6 +3902,15 @@ components:
           format: double
         source:
           type: string
+    MediaSubtitleListResponse:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SubtitleTrack'
     NextUpItem:
       type: object
       required:
@@ -3759,6 +4373,7 @@ components:
       enum:
         - local
         - addon
+        - debrid
     StreamSource:
       type: object
       required:
@@ -3779,6 +4394,12 @@ components:
         title:
           type: string
         url:
+          type: string
+        remuxUrl:
+          type: string
+        cached:
+          type: boolean
+        infoHash:
           type: string
         playbackMode:
           $ref: '#/components/schemas/PlaybackMode'
@@ -3839,6 +4460,18 @@ components:
           type: string
         rules:
           $ref: '#/components/schemas/SmartCollectionRules'
+    UpdateDebridAccountRequest:
+      type: object
+      properties:
+        label:
+          type: string
+        apiKey:
+          type: string
+        priority:
+          type: integer
+          format: int32
+        enabled:
+          type: boolean
     UpdateLibraryRequest:
       type: object
       properties:

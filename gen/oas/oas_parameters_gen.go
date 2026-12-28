@@ -87,6 +87,377 @@ func decodeAddCollectionItemParams(args [1]string, argsEscaped bool, r *http.Req
 	return params, nil
 }
 
+// BrowseCatalogsParams is parameters of browseCatalogs operation.
+type BrowseCatalogsParams struct {
+	Kind      OptMediaKind `json:",omitempty,omitzero"`
+	AddonId   OptUUID      `json:",omitempty,omitzero"`
+	CatalogId OptString    `json:",omitempty,omitzero"`
+	Genre     OptString    `json:",omitempty,omitzero"`
+	Search    OptString    `json:",omitempty,omitzero"`
+	Skip      OptInt32     `json:",omitempty,omitzero"`
+}
+
+func unpackBrowseCatalogsParams(packed middleware.Parameters) (params BrowseCatalogsParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "kind",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Kind = v.(OptMediaKind)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "addonId",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.AddonId = v.(OptUUID)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "catalogId",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.CatalogId = v.(OptString)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "genre",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Genre = v.(OptString)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "search",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Search = v.(OptString)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "skip",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Skip = v.(OptInt32)
+		}
+	}
+	return params
+}
+
+func decodeBrowseCatalogsParams(args [0]string, argsEscaped bool, r *http.Request) (params BrowseCatalogsParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode query: kind.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "kind",
+			Style:   uri.QueryStyleForm,
+			Explode: false,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotKindVal MediaKind
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotKindVal = MediaKind(c)
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Kind.SetTo(paramsDotKindVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.Kind.Get(); ok {
+					if err := func() error {
+						if err := value.Validate(); err != nil {
+							return err
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "kind",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: addonId.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "addonId",
+			Style:   uri.QueryStyleForm,
+			Explode: false,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotAddonIdVal UUID
+				if err := func() error {
+					var paramsDotAddonIdValVal uuid.UUID
+					if err := func() error {
+						val, err := d.DecodeValue()
+						if err != nil {
+							return err
+						}
+
+						c, err := conv.ToUUID(val)
+						if err != nil {
+							return err
+						}
+
+						paramsDotAddonIdValVal = c
+						return nil
+					}(); err != nil {
+						return err
+					}
+					paramsDotAddonIdVal = UUID(paramsDotAddonIdValVal)
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.AddonId.SetTo(paramsDotAddonIdVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "addonId",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: catalogId.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "catalogId",
+			Style:   uri.QueryStyleForm,
+			Explode: false,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotCatalogIdVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotCatalogIdVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.CatalogId.SetTo(paramsDotCatalogIdVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "catalogId",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: genre.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "genre",
+			Style:   uri.QueryStyleForm,
+			Explode: false,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotGenreVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotGenreVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Genre.SetTo(paramsDotGenreVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "genre",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: search.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "search",
+			Style:   uri.QueryStyleForm,
+			Explode: false,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotSearchVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotSearchVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Search.SetTo(paramsDotSearchVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "search",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Set default value for query: skip.
+	{
+		val := int32(0)
+		params.Skip.SetTo(val)
+	}
+	// Decode query: skip.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "skip",
+			Style:   uri.QueryStyleForm,
+			Explode: false,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotSkipVal int32
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToInt32(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotSkipVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Skip.SetTo(paramsDotSkipVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.Skip.Get(); ok {
+					if err := func() error {
+						if err := (validate.Int{
+							MinSet:        true,
+							Min:           0,
+							MaxSet:        false,
+							Max:           0,
+							MinExclusive:  false,
+							MaxExclusive:  false,
+							MultipleOfSet: false,
+							MultipleOf:    0,
+							Pattern:       nil,
+						}).Validate(int64(value)); err != nil {
+							return errors.Wrap(err, "int")
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "skip",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // DeleteAddonParams is parameters of deleteAddon operation.
 type DeleteAddonParams struct {
 	AddonId UUID
@@ -224,6 +595,78 @@ func decodeDeleteCollectionParams(args [1]string, argsEscaped bool, r *http.Requ
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "collectionId",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// DeleteDebridAccountParams is parameters of deleteDebridAccount operation.
+type DeleteDebridAccountParams struct {
+	AccountId UUID
+}
+
+func unpackDeleteDebridAccountParams(packed middleware.Parameters) (params DeleteDebridAccountParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "accountId",
+			In:   "path",
+		}
+		params.AccountId = packed[key].(UUID)
+	}
+	return params
+}
+
+func decodeDeleteDebridAccountParams(args [1]string, argsEscaped bool, r *http.Request) (params DeleteDebridAccountParams, _ error) {
+	// Decode path: accountId.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "accountId",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				var paramsDotAccountIdVal uuid.UUID
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToUUID(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotAccountIdVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.AccountId = UUID(paramsDotAccountIdVal)
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "accountId",
 			In:   "path",
 			Err:  err,
 		}
@@ -1948,6 +2391,137 @@ func decodeListMediaSegmentsParams(args [1]string, argsEscaped bool, r *http.Req
 	return params, nil
 }
 
+// ListMediaSubtitlesParams is parameters of listMediaSubtitles operation.
+type ListMediaSubtitlesParams struct {
+	MediaId   UUID
+	EpisodeId OptUUID `json:",omitempty,omitzero"`
+}
+
+func unpackListMediaSubtitlesParams(packed middleware.Parameters) (params ListMediaSubtitlesParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "mediaId",
+			In:   "path",
+		}
+		params.MediaId = packed[key].(UUID)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "episodeId",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.EpisodeId = v.(OptUUID)
+		}
+	}
+	return params
+}
+
+func decodeListMediaSubtitlesParams(args [1]string, argsEscaped bool, r *http.Request) (params ListMediaSubtitlesParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode path: mediaId.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "mediaId",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				var paramsDotMediaIdVal uuid.UUID
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToUUID(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotMediaIdVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.MediaId = UUID(paramsDotMediaIdVal)
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "mediaId",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode query: episodeId.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "episodeId",
+			Style:   uri.QueryStyleForm,
+			Explode: false,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotEpisodeIdVal UUID
+				if err := func() error {
+					var paramsDotEpisodeIdValVal uuid.UUID
+					if err := func() error {
+						val, err := d.DecodeValue()
+						if err != nil {
+							return err
+						}
+
+						c, err := conv.ToUUID(val)
+						if err != nil {
+							return err
+						}
+
+						paramsDotEpisodeIdValVal = c
+						return nil
+					}(); err != nil {
+						return err
+					}
+					paramsDotEpisodeIdVal = UUID(paramsDotEpisodeIdValVal)
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.EpisodeId.SetTo(paramsDotEpisodeIdVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "episodeId",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // ListServerJobsParams is parameters of listServerJobs operation.
 type ListServerJobsParams struct {
 	Limit OptInt32 `json:",omitempty,omitzero"`
@@ -2790,6 +3364,78 @@ func decodeStopActiveStreamParams(args [1]string, argsEscaped bool, r *http.Requ
 	return params, nil
 }
 
+// TestDebridAccountParams is parameters of testDebridAccount operation.
+type TestDebridAccountParams struct {
+	AccountId UUID
+}
+
+func unpackTestDebridAccountParams(packed middleware.Parameters) (params TestDebridAccountParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "accountId",
+			In:   "path",
+		}
+		params.AccountId = packed[key].(UUID)
+	}
+	return params
+}
+
+func decodeTestDebridAccountParams(args [1]string, argsEscaped bool, r *http.Request) (params TestDebridAccountParams, _ error) {
+	// Decode path: accountId.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "accountId",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				var paramsDotAccountIdVal uuid.UUID
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToUUID(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotAccountIdVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.AccountId = UUID(paramsDotAccountIdVal)
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "accountId",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // TriggerLibraryScanParams is parameters of triggerLibraryScan operation.
 type TriggerLibraryScanParams struct {
 	LibraryId UUID
@@ -2999,6 +3645,78 @@ func decodeUpdateCollectionParams(args [1]string, argsEscaped bool, r *http.Requ
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "collectionId",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// UpdateDebridAccountParams is parameters of updateDebridAccount operation.
+type UpdateDebridAccountParams struct {
+	AccountId UUID
+}
+
+func unpackUpdateDebridAccountParams(packed middleware.Parameters) (params UpdateDebridAccountParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "accountId",
+			In:   "path",
+		}
+		params.AccountId = packed[key].(UUID)
+	}
+	return params
+}
+
+func decodeUpdateDebridAccountParams(args [1]string, argsEscaped bool, r *http.Request) (params UpdateDebridAccountParams, _ error) {
+	// Decode path: accountId.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "accountId",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				var paramsDotAccountIdVal uuid.UUID
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToUUID(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotAccountIdVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.AccountId = UUID(paramsDotAccountIdVal)
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "accountId",
 			In:   "path",
 			Err:  err,
 		}

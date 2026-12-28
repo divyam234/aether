@@ -12,6 +12,7 @@ import (
 	gendb "github.com/divyam234/aether/gen/db"
 	"github.com/divyam234/aether/gen/oas"
 	"github.com/divyam234/aether/internal/auth"
+	"github.com/divyam234/aether/internal/resolver"
 )
 
 func toOASAddon(a gendb.Addon) oas.Addon {
@@ -21,12 +22,46 @@ func toOASAddon(a gendb.Addon) oas.Addon {
 		ManifestUrl: a.ManifestUrl,
 		AddonId:     a.AddonID,
 		Version:     a.Version,
+		Resources:   []string{},
+		Types:       []string{},
+		Catalogs:    []oas.AddonCatalogRef{},
 		Priority:    a.Priority,
 		Enabled:     a.Enabled,
 		CreatedAt:   a.CreatedAt.Time,
 	}
 	if a.Description.Valid {
 		out.Description = oas.NewOptString(a.Description.String)
+	}
+	if manifest, err := resolver.ParseManifest(a.ManifestJson, a.ManifestUrl); err == nil {
+		if manifest.Resources != nil {
+			out.Resources = manifest.Resources
+		}
+		if manifest.Types != nil {
+			out.Types = manifest.Types
+		}
+		out.Configurable = manifest.Configurable
+		if manifest.ConfigureURL != "" {
+			out.ConfigureUrl = oas.NewOptString(manifest.ConfigureURL)
+		}
+		if len(manifest.Catalogs) > 0 {
+			cats := make([]oas.AddonCatalogRef, 0, len(manifest.Catalogs))
+			for _, c := range manifest.Catalogs {
+				genres := c.Genres
+				if genres == nil {
+					genres = []string{}
+				}
+				ref := oas.AddonCatalogRef{
+					Type:   c.Type,
+					ID:     c.ID,
+					Genres: genres,
+				}
+				if c.Name != "" {
+					ref.Name = oas.NewOptString(c.Name)
+				}
+				cats = append(cats, ref)
+			}
+			out.Catalogs = cats
+		}
 	}
 	return out
 }
@@ -54,9 +89,9 @@ func (h *Handler) CreateAddon(ctx context.Context, req *oas.CreateAddonRequest) 
 		e := errEnv("forbidden", "admin role required to manage addons")
 		return (*oas.CreateAddonForbidden)(&e), nil
 	}
-	manifestURL := strings.TrimSpace(req.ManifestUrl)
+	manifestURL := resolver.NormalizeManifestURL(req.ManifestUrl)
 	if manifestURL == "" || (!strings.HasPrefix(manifestURL, "http://") && !strings.HasPrefix(manifestURL, "https://")) {
-		e := errEnv("invalid_input", "valid http(s) manifestUrl is required")
+		e := errEnv("invalid_input", "valid http(s) or stremio:// manifestUrl is required")
 		return (*oas.CreateAddonBadRequest)(&e), nil
 	}
 
@@ -107,6 +142,9 @@ func (h *Handler) CreateAddon(ctx context.Context, req *oas.CreateAddonRequest) 
 		e := errEnv("internal_error", err.Error())
 		return (*oas.CreateAddonInternalServerError)(&e), nil
 	}
+	if h.resolver != nil {
+		h.resolver.InvalidateCache()
+	}
 	out := toOASAddon(row)
 	return &out, nil
 }
@@ -148,6 +186,9 @@ func (h *Handler) UpdateAddon(ctx context.Context, req *oas.UpdateAddonRequest, 
 		e := errEnv("internal_error", err.Error())
 		return (*oas.UpdateAddonInternalServerError)(&e), nil
 	}
+	if h.resolver != nil {
+		h.resolver.InvalidateCache()
+	}
 	out := toOASAddon(row)
 	return &out, nil
 }
@@ -170,6 +211,9 @@ func (h *Handler) DeleteAddon(ctx context.Context, params oas.DeleteAddonParams)
 	if n == 0 {
 		e := errEnv("not_found", "addon not found")
 		return (*oas.DeleteAddonNotFound)(&e), nil
+	}
+	if h.resolver != nil {
+		h.resolver.InvalidateCache()
 	}
 	return &oas.DeleteAddonNoContent{}, nil
 }

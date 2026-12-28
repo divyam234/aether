@@ -56,6 +56,7 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const hideHudTimer = useRef<number | null>(null);
   const autoSkippedRef = useRef<Set<string>>(new Set());
+  const remuxRetriedRef = useRef<Set<string>>(new Set());
 
   const [paused, setPaused] = useState(false);
   const [muted, setMuted] = useState(false);
@@ -106,11 +107,36 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
     },
   });
 
+  const { data: mediaSubtitles } = useQuery({
+    queryKey: ["media-subtitles", player.media.id, player.episode?.id],
+    queryFn: async () => {
+      const { data } = await api.GET("/media/{mediaId}/subtitles", {
+        params: {
+          path: { mediaId: player.media.id },
+          query: player.episode ? { episodeId: player.episode.id } : undefined,
+        },
+      });
+      return data?.items ?? [];
+    },
+  });
+
   const segments: MediaSegment[] = useMemo(
     () => segmentsRes ?? playbackInfo?.segments ?? [],
     [segmentsRes, playbackInfo?.segments],
   );
-  const subtitleTracks = playbackInfo?.recommended?.subtitleTracks ?? [];
+  const subtitleTracks = useMemo(() => {
+    const merged = [
+      ...(playbackInfo?.recommended?.subtitleTracks ?? []),
+      ...(mediaSubtitles ?? []),
+    ];
+    const seenUrls = new Set<string>();
+    return merged.filter((track) => {
+      if (!track.url) return true;
+      if (seenUrls.has(track.url)) return false;
+      seenUrls.add(track.url);
+      return true;
+    });
+  }, [playbackInfo?.recommended?.subtitleTracks, mediaSubtitles]);
 
   const selectedSubTrack = subtitleTracks.find((t) => t.url === selectedSubUrl);
   const isAssSub =
@@ -299,10 +325,14 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
     activeProfile?.preferences?.autoSkipCredits,
   ]);
 
-  const streamUrl = withStreamAuth(player.stream.url);
+  const activePlaybackUrl =
+    player.stream.playbackMode === "remux" && player.stream.remuxUrl
+      ? player.stream.remuxUrl
+      : player.stream.url;
+  const streamUrl = withStreamAuth(activePlaybackUrl);
   const isHLS =
     player.stream.playbackMode === "hls" ||
-    player.stream.url.toLowerCase().includes(".m3u8");
+    activePlaybackUrl.toLowerCase().includes(".m3u8");
 
   const activeSkipSegment = segments.find(
     (seg) =>
@@ -423,6 +453,20 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
     },
     onPlay: () => setPaused(false),
     onPause: () => setPaused(true),
+    onError: () => {
+      if (
+        player.stream.remuxUrl &&
+        player.stream.playbackMode !== "remux" &&
+        !remuxRetriedRef.current.has(player.stream.id)
+      ) {
+        remuxRetriedRef.current.add(player.stream.id);
+        toast("Switching to server remux for browser compatibility");
+        switchPlayerStream({
+          ...player.stream,
+          playbackMode: "remux",
+        });
+      }
+    },
   };
 
   const cueStyle = {
@@ -663,7 +707,20 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
                   }}
                   activeStream={player.stream}
                   allStreams={player.allStreams}
-                  onSwitchStream={switchPlayerStream}
+                  onSwitchStream={(nextStream) => {
+                    if (nextStream.playbackMode === "external") {
+                      window.open(
+                        nextStream.url,
+                        "_blank",
+                        "noopener,noreferrer",
+                      );
+                      toast(
+                        `Opened external stream from ${nextStream.providerName}`,
+                      );
+                      return;
+                    }
+                    switchPlayerStream(nextStream);
+                  }}
                   subtitleTracks={subtitleTracks}
                   selectedSubUrl={selectedSubUrl}
                   onSelectSubtitle={setSelectedSubUrl}

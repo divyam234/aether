@@ -215,25 +215,60 @@ export function PlayerPopovers({
               className={cn(pop.popup(), "w-72 max-h-72 overflow-y-auto")}
             >
               <div className={pop.title()}>Switch Stream Source</div>
-              {allStreams.map((st) => (
+              {activeStream.remuxUrl && (
                 <BaseButton
-                  key={st.id}
                   type="button"
                   onClick={() => {
-                    onSwitchStream(st);
+                    onSwitchStream({
+                      ...activeStream,
+                      playbackMode:
+                        activeStream.playbackMode === "remux"
+                          ? "direct_play"
+                          : "remux",
+                    });
                     setPopover(null);
                   }}
                   className={popoverVariants({
-                    active: activeStream.id === st.id,
-                  }).streamCard()}
+                    active: activeStream.playbackMode === "remux",
+                  }).item()}
                 >
-                  <div className="font-semibold truncate">{st.title}</div>
-                  <div className="font-mono tabular-nums text-[10px] text-ink-muted">
-                    {st.resolution || "Auto"} · {formatBitrate(st.bitrate)} ·{" "}
-                    {st.videoCodec || st.playbackMode}
-                  </div>
+                  {activeStream.playbackMode === "remux"
+                    ? "FFmpeg Remux: On (Switch to Direct)"
+                    : "Try FFmpeg Remux (MKV / Audio fix)"}
                 </BaseButton>
-              ))}
+              )}
+              {allStreams.map((st) => {
+                const originLabel =
+                  st.origin === "local"
+                    ? "Local"
+                    : st.origin === "debrid"
+                      ? st.cached
+                        ? "Debrid · Cached"
+                        : "Debrid"
+                      : st.playbackMode === "external"
+                        ? "External"
+                        : "Add-on";
+                return (
+                  <BaseButton
+                    key={st.id}
+                    type="button"
+                    onClick={() => {
+                      onSwitchStream(st);
+                      setPopover(null);
+                    }}
+                    className={popoverVariants({
+                      active: activeStream.id === st.id,
+                    }).streamCard()}
+                  >
+                    <div className="font-semibold truncate">{st.title}</div>
+                    <div className="font-mono tabular-nums text-[10px] text-ink-muted">
+                      {originLabel} · {st.resolution || "Auto"} ·{" "}
+                      {formatBitrate(st.bitrate)} ·{" "}
+                      {st.videoCodec || st.playbackMode}
+                    </div>
+                  </BaseButton>
+                );
+              })}
             </Popover.Popup>
           </Popover.Positioner>
         </Popover.Portal>
@@ -276,7 +311,7 @@ export function PlayerPopovers({
               </BaseButton>
               {subtitleTracks.map((sub) => (
                 <BaseButton
-                  key={sub.index}
+                  key={`${sub.index}-${sub.url ?? "inline"}`}
                   type="button"
                   onClick={() => {
                     onSelectSubtitle(sub.url || "");

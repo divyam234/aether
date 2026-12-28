@@ -57,6 +57,15 @@ func (h *Handler) ResolveMediaStreams(ctx context.Context, params oas.ResolveMed
 			PlaybackMode: oas.PlaybackMode(s.PlaybackMode),
 			Score:        s.Score,
 		}
+		if s.RemuxURL != "" {
+			os.RemuxUrl = oas.NewOptString(s.RemuxURL)
+		}
+		if s.Cached != nil {
+			os.Cached = oas.NewOptBool(*s.Cached)
+		}
+		if s.InfoHash != "" {
+			os.InfoHash = oas.NewOptString(s.InfoHash)
+		}
 		if s.Container != "" {
 			os.Container = oas.NewOptString(s.Container)
 		}
@@ -92,6 +101,66 @@ func (h *Handler) ResolveMediaStreams(ctx context.Context, params oas.ResolveMed
 		resp.EpisodeId = oas.NewOptUUID(toOasUUID(ep.ID))
 	}
 	return resp, nil
+}
+
+func (h *Handler) ListMediaSubtitles(ctx context.Context, params oas.ListMediaSubtitlesParams) (oas.ListMediaSubtitlesRes, error) {
+	item, err := h.queries.GetMediaItem(ctx, fromOasUUID(params.MediaId))
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			e := errEnv("not_found", "media item not found")
+			return (*oas.ListMediaSubtitlesNotFound)(&e), nil
+		}
+		e := errEnv("internal_error", err.Error())
+		return (*oas.ListMediaSubtitlesInternalServerError)(&e), nil
+	}
+	if item.ContentRatingRank > h.maxRatingRankForProfile(ctx) {
+		e := errEnv("forbidden", "media exceeds profile parental control limit")
+		return (*oas.ListMediaSubtitlesForbidden)(&e), nil
+	}
+
+	var ep *gendb.Episode
+	var files []gendb.MediaFile
+	if params.EpisodeId.Set {
+		row, err := h.queries.GetEpisode(ctx, fromOasUUID(params.EpisodeId.Value))
+		if err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				e := errEnv("not_found", "episode not found")
+				return (*oas.ListMediaSubtitlesNotFound)(&e), nil
+			}
+			e := errEnv("internal_error", err.Error())
+			return (*oas.ListMediaSubtitlesInternalServerError)(&e), nil
+		}
+		ep = &row
+		files, _ = h.queries.ListMediaFilesByEpisode(ctx, uuid.NullUUID{UUID: row.ID, Valid: true})
+	} else {
+		files, _ = h.queries.ListMediaFilesByMediaItem(ctx, uuid.NullUUID{UUID: item.ID, Valid: true})
+	}
+
+	tracks := make([]oas.SubtitleTrack, 0, 8)
+	for _, f := range files {
+		oasFile := toOASMediaFile(f)
+		tracks = append(tracks, oasFile.SubtitleTracks...)
+	}
+
+	if h.resolver != nil {
+		remote := h.resolver.ResolveSubtitles(ctx, item, ep)
+		for _, rs := range remote {
+			st := oas.SubtitleTrack{
+				Index: int32(rs.Index),
+				Codec: rs.Codec,
+				URL:   oas.NewOptString(rs.URL),
+			}
+			if rs.Language != "" {
+				st.Language = oas.NewOptString(rs.Language)
+			}
+			if rs.Title != "" {
+				st.Title = oas.NewOptString(rs.Title)
+			}
+			tracks = append(tracks, st)
+		}
+	}
+
+	return &oas.MediaSubtitleListResponse{Items: tracks}, nil
 }
 
 func (h *Handler) UpdatePlaybackProgress(ctx context.Context, req *oas.UpdatePlaybackProgressRequest) (oas.UpdatePlaybackProgressRes, error) {

@@ -5,12 +5,15 @@ import (
 	"encoding/json"
 	"fmt"
 
+	"strings"
+
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	gendb "github.com/divyam234/aether/gen/db"
 	"github.com/divyam234/aether/gen/oas"
 	"github.com/divyam234/aether/internal/auth"
+	"github.com/divyam234/aether/internal/debrid"
 	"github.com/divyam234/aether/internal/jobs"
 	"github.com/divyam234/aether/internal/media"
 	"github.com/divyam234/aether/internal/resolver"
@@ -25,6 +28,7 @@ type Handler struct {
 	authSvc    *auth.Service
 	jobsMgr    *jobs.Manager
 	resolver   *resolver.Resolver
+	debridMgr  *debrid.Manager
 	watcher    *scanner.Watcher
 	hub        *telemetry.Hub
 	watchParty *watchparty.Manager
@@ -37,6 +41,7 @@ type Deps struct {
 	Auth       *auth.Service
 	Jobs       *jobs.Manager
 	Resolver   *resolver.Resolver
+	Debrid     *debrid.Manager
 	Watcher    *scanner.Watcher
 	Hub        *telemetry.Hub
 	WatchParty *watchparty.Manager
@@ -58,6 +63,7 @@ func NewHandler(d Deps) *Handler {
 		authSvc:    d.Auth,
 		jobsMgr:    d.Jobs,
 		resolver:   d.Resolver,
+		debridMgr:  d.Debrid,
 		watcher:    d.Watcher,
 		hub:        d.Hub,
 		watchParty: wp,
@@ -98,6 +104,9 @@ func errEnv(code, msg string) oas.ErrorEnvelope {
 func assetURL(key string) oas.OptString {
 	if key == "" {
 		return oas.OptString{}
+	}
+	if strings.HasPrefix(key, "http://") || strings.HasPrefix(key, "https://") {
+		return oas.NewOptString(key)
 	}
 	return oas.NewOptString("/stream/assets/" + key)
 }

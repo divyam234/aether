@@ -20,6 +20,7 @@ export function usePlaybackLauncher() {
         preferredStream?: StreamSource;
         startPositionSeconds?: number;
         watchPartyCode?: string;
+        forceRemux?: boolean;
       },
     ) => {
       if (launchingRef.current) return;
@@ -43,11 +44,20 @@ export function usePlaybackLauncher() {
           );
           return;
         }
+        if (chosen.playbackMode === "external") {
+          window.open(chosen.url, "_blank", "noopener,noreferrer");
+          toast(`Opened external stream from ${chosen.providerName}`);
+          return;
+        }
+        const effectiveStream: StreamSource =
+          opts?.forceRemux && chosen.remuxUrl
+            ? { ...chosen, playbackMode: "remux" }
+            : chosen;
         openPlayer({
           media,
           episode: opts?.episode,
-          stream: chosen,
-          allStreams: streams.length > 0 ? streams : [chosen],
+          stream: effectiveStream,
+          allStreams: streams.length > 0 ? streams : [effectiveStream],
           startPositionSeconds: opts?.startPositionSeconds,
           watchPartyCode: opts?.watchPartyCode,
         });

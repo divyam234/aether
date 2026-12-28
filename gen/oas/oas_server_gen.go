@@ -16,6 +16,10 @@ type Handler interface {
 	//
 	// POST /auth/device/authorize
 	AuthorizeDeviceCode(ctx context.Context, req *DeviceCodeAuthorizeRequest) (AuthorizeDeviceCodeRes, error)
+	// BrowseCatalogs implements browseCatalogs operation.
+	//
+	// GET /catalog/browse
+	BrowseCatalogs(ctx context.Context, params BrowseCatalogsParams) (BrowseCatalogsRes, error)
 	// ChangePassword implements changePassword operation.
 	//
 	// POST /auth/password
@@ -28,6 +32,10 @@ type Handler interface {
 	//
 	// POST /collections
 	CreateCollection(ctx context.Context, req *CreateCollectionRequest) (CreateCollectionRes, error)
+	// CreateDebridAccount implements createDebridAccount operation.
+	//
+	// POST /debrid
+	CreateDebridAccount(ctx context.Context, req *CreateDebridAccountRequest) (CreateDebridAccountRes, error)
 	// CreateLibrary implements createLibrary operation.
 	//
 	// POST /libraries
@@ -48,6 +56,10 @@ type Handler interface {
 	//
 	// DELETE /collections/{collectionId}
 	DeleteCollection(ctx context.Context, params DeleteCollectionParams) (DeleteCollectionRes, error)
+	// DeleteDebridAccount implements deleteDebridAccount operation.
+	//
+	// DELETE /debrid/{accountId}
+	DeleteDebridAccount(ctx context.Context, params DeleteDebridAccountParams) (DeleteDebridAccountRes, error)
 	// DeleteLibrary implements deleteLibrary operation.
 	//
 	// DELETE /libraries/{libraryId}
@@ -132,6 +144,10 @@ type Handler interface {
 	//
 	// GET /collections
 	ListCollections(ctx context.Context) (ListCollectionsRes, error)
+	// ListDebridAccounts implements listDebridAccounts operation.
+	//
+	// GET /debrid
+	ListDebridAccounts(ctx context.Context) (ListDebridAccountsRes, error)
 	// ListGenres implements listGenres operation.
 	//
 	// GET /genres
@@ -148,6 +164,10 @@ type Handler interface {
 	//
 	// GET /media/{mediaId}/segments
 	ListMediaSegments(ctx context.Context, params ListMediaSegmentsParams) (ListMediaSegmentsRes, error)
+	// ListMediaSubtitles implements listMediaSubtitles operation.
+	//
+	// GET /media/{mediaId}/subtitles
+	ListMediaSubtitles(ctx context.Context, params ListMediaSubtitlesParams) (ListMediaSubtitlesRes, error)
 	// ListProfiles implements listProfiles operation.
 	//
 	// GET /profiles
@@ -172,6 +192,10 @@ type Handler interface {
 	//
 	// POST /playback/played
 	MarkPlayed(ctx context.Context, req *MarkPlayedRequest) (MarkPlayedRes, error)
+	// MaterializeCatalogItem implements materializeCatalogItem operation.
+	//
+	// POST /catalog/materialize
+	MaterializeCatalogItem(ctx context.Context, req *MaterializeCatalogRequest) (MaterializeCatalogItemRes, error)
 	// PollDeviceCode implements pollDeviceCode operation.
 	//
 	// POST /auth/device/poll
@@ -216,6 +240,10 @@ type Handler interface {
 	//
 	// POST /server/streams/{streamId}/stop
 	StopActiveStream(ctx context.Context, params StopActiveStreamParams) (StopActiveStreamRes, error)
+	// TestDebridAccount implements testDebridAccount operation.
+	//
+	// POST /debrid/{accountId}/test
+	TestDebridAccount(ctx context.Context, params TestDebridAccountParams) (TestDebridAccountRes, error)
 	// TriggerLibraryScan implements triggerLibraryScan operation.
 	//
 	// POST /libraries/{libraryId}/scan
@@ -228,6 +256,10 @@ type Handler interface {
 	//
 	// PATCH /collections/{collectionId}
 	UpdateCollection(ctx context.Context, req *UpdateCollectionRequest, params UpdateCollectionParams) (UpdateCollectionRes, error)
+	// UpdateDebridAccount implements updateDebridAccount operation.
+	//
+	// PATCH /debrid/{accountId}
+	UpdateDebridAccount(ctx context.Context, req *UpdateDebridAccountRequest, params UpdateDebridAccountParams) (UpdateDebridAccountRes, error)
 	// UpdateLibrary implements updateLibrary operation.
 	//
 	// PATCH /libraries/{libraryId}

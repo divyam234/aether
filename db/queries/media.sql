@@ -254,3 +254,20 @@ UPDATE episodes
 SET still_key = COALESCE(still_key, $2),
     updated_at = NOW()
 WHERE id = $1;
+
+-- name: FindMediaItemByExternalID :one
+SELECT * FROM media_items
+WHERE (sqlc.narg('imdb')::text IS NOT NULL AND external_ids->>'imdb' = sqlc.narg('imdb')::text)
+   OR (sqlc.narg('tmdb')::text IS NOT NULL AND external_ids->>'tmdb' = sqlc.narg('tmdb')::text)
+LIMIT 1;
+
+-- name: ListMediaExternalIDPresence :many
+SELECT
+    m.id,
+    m.external_ids,
+    EXISTS (
+        SELECT 1 FROM media_files mf
+        WHERE mf.media_item_id = m.id AND mf.missing_since IS NULL
+    ) AS has_local_file
+FROM media_items m
+WHERE m.external_ids <> '{}'::jsonb;

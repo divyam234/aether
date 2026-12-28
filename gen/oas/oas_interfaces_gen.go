@@ -9,6 +9,10 @@ type AuthorizeDeviceCodeRes interface {
 	authorizeDeviceCodeRes()
 }
 
+type BrowseCatalogsRes interface {
+	browseCatalogsRes()
+}
+
 type ChangePasswordRes interface {
 	changePasswordRes()
 }
@@ -19,6 +23,10 @@ type CreateAddonRes interface {
 
 type CreateCollectionRes interface {
 	createCollectionRes()
+}
+
+type CreateDebridAccountRes interface {
+	createDebridAccountRes()
 }
 
 type CreateLibraryRes interface {
@@ -39,6 +47,10 @@ type DeleteAddonRes interface {
 
 type DeleteCollectionRes interface {
 	deleteCollectionRes()
+}
+
+type DeleteDebridAccountRes interface {
+	deleteDebridAccountRes()
 }
 
 type DeleteLibraryRes interface {
@@ -125,6 +137,10 @@ type ListCollectionsRes interface {
 	listCollectionsRes()
 }
 
+type ListDebridAccountsRes interface {
+	listDebridAccountsRes()
+}
+
 type ListGenresRes interface {
 	listGenresRes()
 }
@@ -139,6 +155,10 @@ type ListMediaRes interface {
 
 type ListMediaSegmentsRes interface {
 	listMediaSegmentsRes()
+}
+
+type ListMediaSubtitlesRes interface {
+	listMediaSubtitlesRes()
 }
 
 type ListProfilesRes interface {
@@ -163,6 +183,10 @@ type LogoutUserRes interface {
 
 type MarkPlayedRes interface {
 	markPlayedRes()
+}
+
+type MaterializeCatalogItemRes interface {
+	materializeCatalogItemRes()
 }
 
 type PollDeviceCodeRes interface {
@@ -209,6 +233,10 @@ type StopActiveStreamRes interface {
 	stopActiveStreamRes()
 }
 
+type TestDebridAccountRes interface {
+	testDebridAccountRes()
+}
+
 type TriggerLibraryScanRes interface {
 	triggerLibraryScanRes()
 }
@@ -219,6 +247,10 @@ type UpdateAddonRes interface {
 
 type UpdateCollectionRes interface {
 	updateCollectionRes()
+}
+
+type UpdateDebridAccountRes interface {
+	updateDebridAccountRes()
 }
 
 type UpdateLibraryRes interface {

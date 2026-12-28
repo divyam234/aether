@@ -180,6 +180,38 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/catalog/browse": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["browseCatalogs"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/catalog/materialize": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["materializeCatalogItem"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/collections": {
     parameters: {
       query?: never;
@@ -239,6 +271,54 @@ export interface paths {
     put?: never;
     post?: never;
     delete: operations["removeCollectionItem"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/debrid": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["listDebridAccounts"];
+    put?: never;
+    post: operations["createDebridAccount"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/debrid/{accountId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete: operations["deleteDebridAccount"];
+    options?: never;
+    head?: never;
+    patch: operations["updateDebridAccount"];
+    trace?: never;
+  };
+  "/debrid/{accountId}/test": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["testDebridAccount"];
+    delete?: never;
     options?: never;
     head?: never;
     patch?: never;
@@ -460,6 +540,22 @@ export interface paths {
       cookie?: never;
     };
     get: operations["resolveMediaStreams"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/media/{mediaId}/subtitles": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["listMediaSubtitles"];
     put?: never;
     post?: never;
     delete?: never;
@@ -813,11 +909,22 @@ export interface components {
       addonId: string;
       version: string;
       description?: string;
+      resources: string[];
+      types: string[];
+      catalogs: components["schemas"]["AddonCatalogRef"][];
+      configurable: boolean;
+      configureUrl?: string;
       /** Format: int32 */
       priority: number;
       enabled: boolean;
       /** Format: date-time */
       createdAt: string;
+    };
+    AddonCatalogRef: {
+      type: string;
+      id: string;
+      name?: string;
+      genres: string[];
     };
     AddonListResponse: {
       items: components["schemas"]["Addon"][];
@@ -838,6 +945,36 @@ export interface components {
       expiresIn: number;
       user: components["schemas"]["User"];
       activeProfile?: components["schemas"]["Profile"];
+    };
+    CatalogBrowseResponse: {
+      items: components["schemas"]["CatalogItem"][];
+      catalogs: components["schemas"]["CatalogSourceSummary"][];
+    };
+    CatalogItem: {
+      id: string;
+      kind: components["schemas"]["MediaKind"];
+      title: string;
+      overview?: string;
+      /** Format: int32 */
+      releaseYear?: number;
+      /** Format: double */
+      rating?: number;
+      genres: string[];
+      posterUrl?: string;
+      backdropUrl?: string;
+      externalIds: components["schemas"]["ExternalIds"];
+      sourceAddonId?: components["schemas"]["Uuid"];
+      sourceAddonName: string;
+      localMediaId?: components["schemas"]["Uuid"];
+      hasLocalFile: boolean;
+    };
+    CatalogSourceSummary: {
+      addonId: components["schemas"]["Uuid"];
+      addonName: string;
+      type: string;
+      catalogId: string;
+      name: string;
+      genres: string[];
     };
     ChangePasswordRequest: {
       currentPassword: string;
@@ -885,6 +1022,14 @@ export interface components {
       description?: string;
       rules?: components["schemas"]["SmartCollectionRules"];
     };
+    CreateDebridAccountRequest: {
+      provider: components["schemas"]["DebridProvider"];
+      label?: string;
+      apiKey: string;
+      /** Format: int32 */
+      priority?: number;
+      enabled?: boolean;
+    };
     CreateLibraryRequest: {
       name: string;
       kind: components["schemas"]["LibraryKind"];
@@ -901,6 +1046,43 @@ export interface components {
     CreateWatchPartyRequest: {
       mediaItemId: components["schemas"]["Uuid"];
       episodeId?: components["schemas"]["Uuid"];
+    };
+    DebridAccount: {
+      id: components["schemas"]["Uuid"];
+      provider: components["schemas"]["DebridProvider"];
+      label: string;
+      keyPreview: string;
+      /** Format: int32 */
+      priority: number;
+      enabled: boolean;
+      accountStatus?: string;
+      accountUsername?: string;
+      /** Format: date-time */
+      expiresAt?: string;
+      /** Format: date-time */
+      lastCheckedAt?: string;
+      /** Format: date-time */
+      createdAt: string;
+    };
+    DebridAccountListResponse: {
+      items: components["schemas"]["DebridAccount"][];
+    };
+    /** @enum {string} */
+    DebridProvider:
+      | "realdebrid"
+      | "torbox"
+      | "alldebrid"
+      | "premiumize"
+      | "debridlink"
+      | "offcloud"
+      | "easydebrid";
+    DebridTestResponse: {
+      ok: boolean;
+      status: string;
+      username?: string;
+      /** Format: date-time */
+      expiresAt?: string;
+      message?: string;
     };
     DeviceCodeAuthorizeRequest: {
       userCode: string;
@@ -1019,6 +1201,20 @@ export interface components {
       seasonNumber?: number;
       played: boolean;
     };
+    MaterializeCatalogRequest: {
+      kind: components["schemas"]["MediaKind"];
+      externalId: string;
+      addonId?: components["schemas"]["Uuid"];
+      title?: string;
+      overview?: string;
+      /** Format: int32 */
+      releaseYear?: number;
+      /** Format: double */
+      rating?: number;
+      genres?: string[];
+      posterUrl?: string;
+      backdropUrl?: string;
+    };
     MediaCredit: {
       person: components["schemas"]["Person"];
       role: string;
@@ -1110,6 +1306,9 @@ export interface components {
       /** Format: double */
       endSeconds: number;
       source: string;
+    };
+    MediaSubtitleListResponse: {
+      items: components["schemas"]["SubtitleTrack"][];
     };
     NextUpItem: {
       media: components["schemas"]["MediaItem"];
@@ -1298,13 +1497,16 @@ export interface components {
       streams: components["schemas"]["StreamSource"][];
     };
     /** @enum {string} */
-    StreamOrigin: "local" | "addon";
+    StreamOrigin: "local" | "addon" | "debrid";
     StreamSource: {
       id: string;
       origin: components["schemas"]["StreamOrigin"];
       providerName: string;
       title: string;
       url: string;
+      remuxUrl?: string;
+      cached?: boolean;
+      infoHash?: string;
       playbackMode: components["schemas"]["PlaybackMode"];
       container?: string;
       resolution?: string;
@@ -1337,6 +1539,13 @@ export interface components {
       name?: string;
       description?: string;
       rules?: components["schemas"]["SmartCollectionRules"];
+    };
+    UpdateDebridAccountRequest: {
+      label?: string;
+      apiKey?: string;
+      /** Format: int32 */
+      priority?: number;
+      enabled?: boolean;
     };
     UpdateLibraryRequest: {
       name?: string;
@@ -2124,6 +2333,102 @@ export interface operations {
       };
     };
   };
+  browseCatalogs: {
+    parameters: {
+      query?: {
+        kind?: components["schemas"]["MediaKind"];
+        addonId?: components["schemas"]["Uuid"];
+        catalogId?: string;
+        genre?: string;
+        search?: string;
+        skip?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The request has succeeded. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CatalogBrowseResponse"];
+        };
+      };
+      /** @description Access is unauthorized. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Server error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  materializeCatalogItem: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["MaterializeCatalogRequest"];
+      };
+    };
+    responses: {
+      /** @description The request has succeeded. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["MediaItem"];
+        };
+      };
+      /** @description The server could not understand the request due to invalid syntax. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Access is unauthorized. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Server error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
   listCollections: {
     parameters: {
       query?: never;
@@ -2461,6 +2766,289 @@ export interface operations {
       };
       /** @description Access is unauthorized. */
       401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description The server cannot find the requested resource. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Server error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  listDebridAccounts: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The request has succeeded. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DebridAccountListResponse"];
+        };
+      };
+      /** @description Access is unauthorized. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Server error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  createDebridAccount: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateDebridAccountRequest"];
+      };
+    };
+    responses: {
+      /** @description The request has succeeded and a new resource has been created as a result. */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DebridAccount"];
+        };
+      };
+      /** @description The server could not understand the request due to invalid syntax. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Access is unauthorized. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Access is forbidden. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Server error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  deleteDebridAccount: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        accountId: components["schemas"]["Uuid"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description There is no content to send for this request, but the headers may be useful. */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Access is unauthorized. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Access is forbidden. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description The server cannot find the requested resource. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Server error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  updateDebridAccount: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        accountId: components["schemas"]["Uuid"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UpdateDebridAccountRequest"];
+      };
+    };
+    responses: {
+      /** @description The request has succeeded. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DebridAccount"];
+        };
+      };
+      /** @description The server could not understand the request due to invalid syntax. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Access is unauthorized. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Access is forbidden. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description The server cannot find the requested resource. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Server error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  testDebridAccount: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        accountId: components["schemas"]["Uuid"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The request has succeeded. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DebridTestResponse"];
+        };
+      };
+      /** @description Access is unauthorized. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Access is forbidden. */
+      403: {
         headers: {
           [name: string]: unknown;
         };
@@ -3481,6 +4069,66 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["StreamListResponse"];
+        };
+      };
+      /** @description Access is unauthorized. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Access is forbidden. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description The server cannot find the requested resource. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Server error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  listMediaSubtitles: {
+    parameters: {
+      query?: {
+        episodeId?: components["schemas"]["Uuid"];
+      };
+      header?: never;
+      path: {
+        mediaId: components["schemas"]["Uuid"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The request has succeeded. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["MediaSubtitleListResponse"];
         };
       };
       /** @description Access is unauthorized. */
