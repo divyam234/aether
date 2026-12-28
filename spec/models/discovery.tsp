@@ -221,7 +221,6 @@ model ServerJobListResponse {
 }
 
 enum DiscoveryProviderKind {
-  tmdb: "tmdb",
   anilist: "anilist",
   mdblist: "mdblist",
   trakt: "trakt",

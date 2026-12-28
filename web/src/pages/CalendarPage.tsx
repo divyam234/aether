@@ -154,7 +154,7 @@ export function CalendarPage() {
       ) : grouped.length === 0 ? (
         <EmptyState
           icon={Calendar}
-          message="No upcoming releases in this window. Enable AniList or configure TMDB in Sources & Add-ons."
+          message="No upcoming releases in this window. Sync the local catalog or enable AniList in Sources & Add-ons."
           action={
             <Button
               variant="surface"

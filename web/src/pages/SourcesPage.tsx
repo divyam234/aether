@@ -82,11 +82,6 @@ const DISCOVERY_PROVIDER_META: Record<
   DiscoveryProviderKind,
   { name: string; description: string; placeholder: string }
 > = {
-  tmdb: {
-    name: "TMDB",
-    description: "Movies, TV discover, upcoming calendar & recommendations",
-    placeholder: "Paste TMDB v3 API key or v4 Read Access Token",
-  },
   anilist: {
     name: "AniList",
     description: "Seasonal anime & airing schedule (no key required)",

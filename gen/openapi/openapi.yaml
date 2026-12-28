@@ -4360,7 +4360,6 @@ components:
     DiscoveryProviderKind:
       type: string
       enum:
-        - tmdb
         - anilist
         - mdblist
         - trakt

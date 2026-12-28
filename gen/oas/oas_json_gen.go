@@ -9357,8 +9357,6 @@ func (s *DiscoveryProviderKind) Decode(d *jx.Decoder) error {
 	}
 	// Try to use constant string.
 	switch DiscoveryProviderKind(v) {
-	case DiscoveryProviderKindTmdb:
-		*s = DiscoveryProviderKindTmdb
 	case DiscoveryProviderKindAnilist:
 		*s = DiscoveryProviderKindAnilist
 	case DiscoveryProviderKindMdblist:

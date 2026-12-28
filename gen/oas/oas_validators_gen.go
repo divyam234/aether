@@ -1126,8 +1126,6 @@ func (s *DiscoveryProviderConfig) Validate() error {
 
 func (s DiscoveryProviderKind) Validate() error {
 	switch s {
-	case "tmdb":
-		return nil
 	case "anilist":
 		return nil
 	case "mdblist":

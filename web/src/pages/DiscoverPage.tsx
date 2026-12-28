@@ -105,7 +105,7 @@ export function DiscoverPage() {
 
   const isExploreMode =
     mode === "explore" ||
-    mode === "tmdb" ||
+    mode === "catalog" ||
     mode === "anilist" ||
     mode === "curated";
 
@@ -132,7 +132,7 @@ export function DiscoverPage() {
       sort,
     ],
     queryFn: async () => {
-      const provider = mode === "tmdb" || mode === "anilist" ? mode : undefined;
+      const provider = mode === "anilist" ? "anilist" : undefined;
       const minRating = Number(minRatingStr);
       const { data } = await api.GET("/discover/explore", {
         params: {
@@ -250,7 +250,6 @@ export function DiscoverPage() {
     setKindFilter("");
   };
 
-  const tmdbConfig = exploreData?.providers.find((p) => p.provider === "tmdb");
   const aniConfig = exploreData?.providers.find(
     (p) => p.provider === "anilist",
   );
@@ -291,7 +290,7 @@ export function DiscoverPage() {
       <PageHeader
         icon={Sparkles}
         title="Discover"
-        subtitle="Explore TMDB, AniList, curated lists, add-on catalogs, and your local library"
+        subtitle="Explore local catalog, AniList, curated lists, add-on catalogs, and your library"
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button
@@ -301,7 +300,7 @@ export function DiscoverPage() {
             >
               <Calendar className="w-4 h-4" /> Calendar
             </Button>
-            {(mode === "explore" || mode === "local" || mode === "tmdb") && (
+            {(mode === "explore" || mode === "local" || mode === "catalog") && (
               <SegmentedTabs
                 items={SORT_ITEMS}
                 value={sort}
@@ -329,10 +328,10 @@ export function DiscoverPage() {
           On My Server
         </FilterPill>
         <FilterPill
-          active={mode === "tmdb"}
-          onClick={() => handleSelectMode("tmdb")}
+          active={mode === "catalog"}
+          onClick={() => handleSelectMode("catalog")}
         >
-          TMDB
+          Catalog
         </FilterPill>
         <FilterPill
           active={mode === "anilist"}
@@ -362,7 +361,7 @@ export function DiscoverPage() {
 
       {/* Secondary Filter Strip (always fixed h-9 for 0.0000 CLS) */}
       <div className="flex items-center gap-2 overflow-x-auto no-scrollbar h-9">
-        {mode === "tmdb" ? (
+        {mode === "catalog" ? (
           <>
             <FilterPill
               active={kindFilter === ""}
@@ -551,25 +550,11 @@ export function DiscoverPage() {
             ))}
           </div>
         )
-      ) : mode === "tmdb" ? (
+      ) : mode === "catalog" ? (
         exploreLoading ? (
           <PosterGridSkeleton count={12} />
-        ) : !tmdbConfig?.configured || !tmdbConfig.enabled ? (
-          <EmptyState
-            icon={Sparkles}
-            message="TMDB is not configured or is currently disabled."
-            action={
-              <Button
-                variant="accent"
-                size="sm"
-                onClick={() => void navigate({ to: "/sources" })}
-              >
-                Configure in Sources &amp; Add-ons
-              </Button>
-            }
-          />
         ) : visibleShelves.length === 0 ? (
-          <EmptyState message="No TMDB titles matched these filters." />
+          <EmptyState message="No catalog titles matched these filters." />
         ) : (
           <div
             key={exploreData?.resultKey}

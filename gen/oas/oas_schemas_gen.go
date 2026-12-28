@@ -2874,7 +2874,6 @@ func (*DiscoveryProviderConfig) upsertDiscoveryProviderRes() {}
 type DiscoveryProviderKind string
 
 const (
-	DiscoveryProviderKindTmdb    DiscoveryProviderKind = "tmdb"
 	DiscoveryProviderKindAnilist DiscoveryProviderKind = "anilist"
 	DiscoveryProviderKindMdblist DiscoveryProviderKind = "mdblist"
 	DiscoveryProviderKindTrakt   DiscoveryProviderKind = "trakt"
@@ -2883,7 +2882,6 @@ const (
 // AllValues returns all DiscoveryProviderKind values.
 func (DiscoveryProviderKind) AllValues() []DiscoveryProviderKind {
 	return []DiscoveryProviderKind{
-		DiscoveryProviderKindTmdb,
 		DiscoveryProviderKindAnilist,
 		DiscoveryProviderKindMdblist,
 		DiscoveryProviderKindTrakt,
@@ -2893,8 +2891,6 @@ func (DiscoveryProviderKind) AllValues() []DiscoveryProviderKind {
 // MarshalText implements encoding.TextMarshaler.
 func (s DiscoveryProviderKind) MarshalText() ([]byte, error) {
 	switch s {
-	case DiscoveryProviderKindTmdb:
-		return []byte(s), nil
 	case DiscoveryProviderKindAnilist:
 		return []byte(s), nil
 	case DiscoveryProviderKindMdblist:
@@ -2909,9 +2905,6 @@ func (s DiscoveryProviderKind) MarshalText() ([]byte, error) {
 // UnmarshalText implements encoding.TextUnmarshaler.
 func (s *DiscoveryProviderKind) UnmarshalText(data []byte) error {
 	switch DiscoveryProviderKind(data) {
-	case DiscoveryProviderKindTmdb:
-		*s = DiscoveryProviderKindTmdb
-		return nil
 	case DiscoveryProviderKindAnilist:
 		*s = DiscoveryProviderKindAnilist
 		return nil
