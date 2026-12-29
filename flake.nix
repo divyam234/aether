@@ -17,6 +17,12 @@
         system:
         let
           pkgs = import nixpkgs { inherit system; };
+          gstPlugins = with pkgs.gst_all_1; [
+            gst-plugins-base
+            gst-plugins-good
+            gst-plugins-bad
+            gst-libav
+          ];
         in
         {
           default = pkgs.mkShell {
@@ -37,6 +43,25 @@
             LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath [ pkgs.ffmpeg ];
             PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD = "1";
             PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH = "${pkgs.chromium}/bin/chromium";
+          };
+
+          desktop = pkgs.mkShell {
+            packages = [ pkgs.go pkgs.just ];
+            CGO_ENABLED = "0";
+            LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath (
+              with pkgs; [
+                glib
+                cairo
+                gdk-pixbuf
+                gtk4
+                libepoxy
+                libglvnd
+                libsecret
+                gst_all_1.gstreamer
+              ]
+              ++ gstPlugins
+            );
+            GST_PLUGIN_SYSTEM_PATH_1_0 = pkgs.lib.makeSearchPathOutput "lib" "lib/gstreamer-1.0" gstPlugins;
           };
         }
       );

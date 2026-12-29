@@ -15,8 +15,11 @@ gen-openapi:
     mkdir -p gen/openapi
     bun run --cwd spec generate:openapi
 
-# Generate zero-reflection Go HTTP server from OpenAPI via ogen
-gen-oas: gen-openapi
+# Generate the Go HTTP server and client from OpenAPI via ogen
+gen-oas: gen-openapi gen-oas-from-openapi
+
+# Generate Go bindings from the checked-in OpenAPI contract
+gen-oas-from-openapi:
     mkdir -p gen/oas
     go run github.com/ogen-go/ogen/cmd/ogen --config ogen.yml --target gen/oas --package oas --clean gen/openapi/openapi.yaml
 
@@ -53,6 +56,19 @@ build-web:
 
 # Build both backend and frontend
 build: build-web build-api
+
+# Build the native Aether desktop client (Go 1.27.3+)
+build-desktop:
+    mkdir -p bin
+    cd desktop && CGO_ENABLED=0 go build -trimpath -o "../bin/aether-desktop$(go env GOEXE)" .
+
+# Open the native client against a running Aether server
+desktop:
+    cd desktop && CGO_ENABLED=0 go run .
+
+# Test the native desktop client without a display
+test-desktop:
+    cd desktop && CGO_ENABLED=0 go test ./...
 
 # Run Go API and Vite frontend dev server together
 dev:
