@@ -13,6 +13,7 @@ import { useOpenMedia } from "@/hooks/useOpenMedia";
 import { usePlaybackLauncher } from "@/hooks/usePlaybackLauncher";
 import { useWatchlist } from "@/hooks/useWatchlist";
 import { DiscoveryPosterCard } from "@/components/media/DiscoveryPosterCard";
+import { HorizontalShelf } from "@/components/media/HorizontalShelf";
 import { MediaArt } from "@/components/media/MediaArt";
 import {
   Badge,
@@ -372,38 +373,25 @@ export function HomePage() {
 
         {/* CATALOG SHELVES (Trending, Popular, Now Playing, For You) */}
         {catalogShelves.slice(0, 6).map((shelf) => (
-          <section key={shelf.id} className="space-y-4">
-            <div className="flex items-center justify-between gap-2">
-              <div className="space-y-0.5">
-                <h2 className="text-sm font-semibold tracking-tight">
-                  {shelf.title}
-                </h2>
-                {shelf.subtitle && (
-                  <p className="text-[11px] text-ink-subtle">
-                    {shelf.subtitle}
-                  </p>
-                )}
-              </div>
-              <Link
-                to="/shelf/$shelfId"
-                params={{ shelfId: shelf.id }}
-                className="group text-xs text-ink-subtle hover:text-ink flex items-center gap-1 transition-colors duration-150 aether-press cursor-pointer"
+          <HorizontalShelf
+            key={shelf.id}
+            title={shelf.title}
+            subtitle={shelf.subtitle}
+            shelfId={shelf.id}
+          >
+            {shelf.items.slice(0, 18).map((item) => (
+              <div
+                key={item.id}
+                className="w-[148px] sm:w-[164px] md:w-[176px] shrink-0 snap-start"
               >
-                Explore More{" "}
-                <ChevronRight className="w-3.5 h-3.5 aether-nudge-right" />
-              </Link>
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
-              {shelf.items.slice(0, 12).map((item) => (
                 <DiscoveryPosterCard
-                  key={item.id}
                   item={item}
                   busy={materializingId === item.id}
                   onOpen={(di) => void openCatalogItem(di)}
                 />
-              ))}
-            </div>
-          </section>
+              </div>
+            ))}
+          </HorizontalShelf>
         ))}
       </div>
     </div>

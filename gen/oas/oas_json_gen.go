@@ -9717,6 +9717,12 @@ func (s *Episode) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.AirDate.Set {
+			e.FieldStart("airDate")
+			s.AirDate.Encode(e)
+		}
+	}
+	{
 		if s.StillUrl.Set {
 			e.FieldStart("stillUrl")
 			s.StillUrl.Encode(e)
@@ -9738,7 +9744,7 @@ func (s *Episode) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfEpisode = [12]string{
+var jsonFieldsNameOfEpisode = [13]string{
 	0:  "id",
 	1:  "seasonId",
 	2:  "mediaItemId",
@@ -9748,9 +9754,10 @@ var jsonFieldsNameOfEpisode = [12]string{
 	6:  "title",
 	7:  "overview",
 	8:  "runtimeSeconds",
-	9:  "stillUrl",
-	10: "files",
-	11: "progress",
+	9:  "airDate",
+	10: "stillUrl",
+	11: "files",
+	12: "progress",
 }
 
 // Decode decodes Episode from json.
@@ -9858,6 +9865,16 @@ func (s *Episode) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"runtimeSeconds\"")
 			}
+		case "airDate":
+			if err := func() error {
+				s.AirDate.Reset()
+				if err := s.AirDate.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"airDate\"")
+			}
 		case "stillUrl":
 			if err := func() error {
 				s.StillUrl.Reset()
@@ -9869,7 +9886,7 @@ func (s *Episode) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"stillUrl\"")
 			}
 		case "files":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				s.Files = make([]MediaFile, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -9907,7 +9924,7 @@ func (s *Episode) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b01011111,
-		0b00000100,
+		0b00001000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

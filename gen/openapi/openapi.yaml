@@ -4327,6 +4327,8 @@ components:
         runtimeSeconds:
           type: integer
           format: int32
+        airDate:
+          type: string
         stillUrl:
           type: string
         files:

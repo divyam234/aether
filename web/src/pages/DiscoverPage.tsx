@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Calendar, Sparkles } from "@gravity-ui/icons";
+import { Sparkles } from "@gravity-ui/icons";
 import {
   $api,
   api,
@@ -14,15 +14,14 @@ import { useOpenMedia } from "@/hooks/useOpenMedia";
 import { usePlaybackLauncher } from "@/hooks/usePlaybackLauncher";
 import { CatalogPosterCard } from "@/components/media/CatalogPosterCard";
 import { DiscoveryPosterCard } from "@/components/media/DiscoveryPosterCard";
+import { HorizontalShelf } from "@/components/media/HorizontalShelf";
 import { PosterCard } from "@/components/media/PosterCard";
 import {
-  Badge,
   ButtonLink,
   EmptyState,
   FilterPill,
   PageHeader,
   PosterGridSkeleton,
-  SegmentedTabs,
   Select,
 } from "@/components/ui/primitives";
 
@@ -46,23 +45,6 @@ const FALLBACK_GENRES = [
   "Thriller",
   "Fantasy",
   "Animation",
-] as const;
-
-const ANIME_GENRES = [
-  "Action",
-  "Adventure",
-  "Fantasy",
-  "Sci-Fi",
-  "Drama",
-  "Comedy",
-  "Romance",
-] as const;
-
-const ANIME_SEASONS: readonly { value: AnimeSeason; label: string }[] = [
-  { value: "WINTER", label: "Winter" },
-  { value: "SPRING", label: "Spring" },
-  { value: "SUMMER", label: "Summer" },
-  { value: "FALL", label: "Fall" },
 ] as const;
 
 const MIN_RATING_OPTIONS = [
@@ -92,8 +74,7 @@ export function DiscoverPage() {
   const [selectedGenre, setSelectedGenre] = useState("All");
   const [kindFilter, setKindFilter] = useState<MediaKindFilter>("");
   const [minRatingStr, setMinRatingStr] = useState("0");
-  const [animeSeason, setAnimeSeason] =
-    useState<AnimeSeason>(currentAnimeSeason());
+  const [animeSeason] = useState<AnimeSeason>(currentAnimeSeason());
   const [sort, setSort] = useState<DiscoverSort>("featured");
   const [knownCatalogs, setKnownCatalogs] = useState<CatalogSourceSummary[]>(
     [],
@@ -107,9 +88,7 @@ export function DiscoverPage() {
   const isExploreMode =
     mode === "explore" || mode === "catalog" || mode === "anilist";
 
-  const { data: genresRes } = $api.useSuspenseQuery("get", "/genres");
-  const genres = genresRes.items;
-  const genresLoading = false;
+  $api.useSuspenseQuery("get", "/genres");
 
   const exploreQueryParams = useMemo(() => {
     const provider: ExploreProviderFilter | undefined =
@@ -266,82 +245,95 @@ export function DiscoverPage() {
   );
 
   const renderShelf = (shelf: DiscoveryShelf) => (
-    <section key={shelf.id} className="space-y-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <h2 className="text-sm font-semibold truncate">{shelf.title}</h2>
-          <Badge tone="neutral" shape="tag" mono className="uppercase">
-            {shelf.provider}
-          </Badge>
-        </div>
-        {shelf.subtitle && (
-          <span className="text-[11px] text-ink-subtle truncate">
-            {shelf.subtitle}
-          </span>
-        )}
-      </div>
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
-        {shelf.items.map((item) => (
+    <HorizontalShelf
+      key={shelf.id}
+      title={shelf.title}
+      subtitle={shelf.subtitle}
+      shelfId={shelf.id}
+    >
+      {shelf.items.slice(0, 18).map((item) => (
+        <div
+          key={item.id}
+          className="w-[148px] sm:w-[164px] md:w-[176px] shrink-0 snap-start"
+        >
           <DiscoveryPosterCard
-            key={item.id}
             item={item}
             busy={materializingId === item.id}
             onOpen={(di) => void openCatalogItem(di)}
           />
-        ))}
-      </div>
-    </section>
+        </div>
+      ))}
+    </HorizontalShelf>
   );
 
   return (
     <div className="p-6 sm:p-10 space-y-6">
       <PageHeader
-        icon={Sparkles}
         title="Discover"
-        subtitle="Explore local catalog, AniList, add-on catalogs, and your library"
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <ButtonLink variant="surface" size="sm" to="/calendar">
-              <Calendar className="w-4 h-4" /> Calendar
-            </ButtonLink>
-            {(mode === "explore" || mode === "local" || mode === "catalog") && (
-              <SegmentedTabs
-                items={SORT_ITEMS}
-                value={sort}
-                onChange={setSort}
-                pill
-                size="sm"
-              />
-            )}
+            <Select
+              ariaLabel="Filter by media type"
+              value={kindFilter}
+              onValueChange={(v) => {
+                setKindFilter(v);
+                if (mode !== "explore" && mode !== "catalog") {
+                  setMode("explore");
+                }
+              }}
+              options={[
+                { value: "" as const, label: "All Types" },
+                { value: "movie" as const, label: "Movies" },
+                { value: "series" as const, label: "Series" },
+              ]}
+              className="w-[122px]"
+            />
+            <Select
+              ariaLabel="Sort titles"
+              value={sort}
+              onValueChange={setSort}
+              options={SORT_ITEMS}
+              className="w-[144px]"
+            />
+            <Select
+              ariaLabel="Minimum rating"
+              value={minRatingStr}
+              onValueChange={setMinRatingStr}
+              options={MIN_RATING_OPTIONS}
+              className="w-[122px]"
+            />
           </div>
         }
       />
 
-      {/* Primary Source Filter Strip (always fixed h-9 for 0.0000 CLS) */}
-      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar h-9">
+      {/* Single slim Genre & Source Filter Rail */}
+      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar h-9">
         <FilterPill
-          active={mode === "explore"}
-          onClick={() => handleSelectMode("explore")}
+          active={mode === "explore" && selectedGenre === "All"}
+          onClick={() => {
+            setMode("explore");
+            setSelectedGenre("All");
+          }}
         >
-          All / Explore
+          All
         </FilterPill>
-        <FilterPill
-          active={mode === "local"}
-          onClick={() => handleSelectMode("local")}
-        >
-          On My Server
-        </FilterPill>
-        <FilterPill
-          active={mode === "catalog"}
-          onClick={() => handleSelectMode("catalog")}
-        >
-          Catalog
-        </FilterPill>
+        {FALLBACK_GENRES.map((g) => (
+          <FilterPill
+            key={g}
+            active={mode === "explore" && selectedGenre === g}
+            onClick={() => {
+              setMode("explore");
+              setSelectedGenre(g);
+            }}
+          >
+            {g}
+          </FilterPill>
+        ))}
         <FilterPill
           active={mode === "anilist"}
           onClick={() => handleSelectMode("anilist")}
         >
-          AniList
+          Anime
         </FilterPill>
         {catalogs.map((cat) => {
           const key = catalogSourceKey(cat);
@@ -355,129 +347,6 @@ export function DiscoverPage() {
             </FilterPill>
           );
         })}
-      </div>
-
-      {/* Secondary Filter Strip (always fixed h-9 for 0.0000 CLS) */}
-      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar h-9">
-        {mode === "catalog" ? (
-          <>
-            <FilterPill
-              active={kindFilter === ""}
-              onClick={() => setKindFilter("")}
-            >
-              All
-            </FilterPill>
-            <FilterPill
-              active={kindFilter === "movie"}
-              onClick={() => setKindFilter("movie")}
-            >
-              Movies
-            </FilterPill>
-            <FilterPill
-              active={kindFilter === "series"}
-              onClick={() => setKindFilter("series")}
-            >
-              Series
-            </FilterPill>
-            <FilterPill
-              active={selectedGenre === "All"}
-              onClick={() => setSelectedGenre("All")}
-            >
-              All Genres
-            </FilterPill>
-            {FALLBACK_GENRES.map((g) => (
-              <FilterPill
-                key={g}
-                active={selectedGenre === g}
-                onClick={() => setSelectedGenre(g)}
-              >
-                {g}
-              </FilterPill>
-            ))}
-            <Select
-              ariaLabel="Minimum rating"
-              value={minRatingStr}
-              onValueChange={setMinRatingStr}
-              options={MIN_RATING_OPTIONS}
-              className="w-[122px] h-7 py-0 px-2.5 text-[11px] shrink-0"
-            />
-          </>
-        ) : mode === "anilist" ? (
-          <>
-            {ANIME_SEASONS.map((s) => (
-              <FilterPill
-                key={s.value}
-                active={animeSeason === s.value}
-                onClick={() => setAnimeSeason(s.value)}
-              >
-                {s.label}
-              </FilterPill>
-            ))}
-            <FilterPill
-              active={selectedGenre === "All"}
-              onClick={() => setSelectedGenre("All")}
-            >
-              All Genres
-            </FilterPill>
-            {ANIME_GENRES.map((g) => (
-              <FilterPill
-                key={g}
-                active={selectedGenre === g}
-                onClick={() => setSelectedGenre(g)}
-              >
-                {g}
-              </FilterPill>
-            ))}
-          </>
-        ) : (
-          <>
-            <FilterPill
-              active={selectedGenre === "All"}
-              onClick={() => setSelectedGenre("All")}
-            >
-              All Genres
-            </FilterPill>
-            {selectedCatalog !== null && selectedCatalog.genres.length > 0
-              ? selectedCatalog.genres.map((g) => (
-                  <FilterPill
-                    key={g}
-                    active={selectedGenre === g}
-                    onClick={() => setSelectedGenre(g)}
-                  >
-                    {g}
-                  </FilterPill>
-                ))
-              : genresLoading
-                ? (["g-1", "g-2", "g-3", "g-4", "g-5"] as const).map((key) => (
-                    <div
-                      key={key}
-                      className="h-7 w-20 rounded-full shrink-0 aether-skeleton"
-                    />
-                  ))
-                : genres.length > 0
-                  ? genres.map((g) => (
-                      <FilterPill
-                        key={g.name}
-                        active={selectedGenre === g.name}
-                        onClick={() => setSelectedGenre(g.name)}
-                      >
-                        {g.name}
-                        <span className="font-mono tabular-nums text-[10px] opacity-60 ml-1">
-                          {g.itemCount}
-                        </span>
-                      </FilterPill>
-                    ))
-                  : FALLBACK_GENRES.map((g) => (
-                      <FilterPill
-                        key={g}
-                        active={selectedGenre === g}
-                        onClick={() => setSelectedGenre(g)}
-                      >
-                        {g}
-                      </FilterPill>
-                    ))}
-          </>
-        )}
       </div>
 
       {/* Results */}

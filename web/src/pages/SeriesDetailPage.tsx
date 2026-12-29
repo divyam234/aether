@@ -481,15 +481,27 @@ export function SeriesDetailPage({ mediaId }: { mediaId: string }) {
                           </p>
                         )}
                         <div className="font-mono tabular-nums text-[10px] text-ink-faint">
-                          {ep.runtimeSeconds
-                            ? `${Math.round(ep.runtimeSeconds / 60)} min`
-                            : "—"}
-                          {firstFile?.resolution
-                            ? ` · ${firstFile.resolution}`
-                            : ""}
-                          {firstFile?.video.codec
-                            ? ` · ${firstFile.video.codec.toUpperCase()}`
-                            : ""}
+                          {[
+                            ep.airDate
+                              ? new Date(`${ep.airDate}T00:00:00`).toLocaleDateString(
+                                  undefined,
+                                  {
+                                    month: "short",
+                                    day: "numeric",
+                                    year: "numeric",
+                                  },
+                                )
+                              : null,
+                            ep.runtimeSeconds
+                              ? `${Math.round(ep.runtimeSeconds / 60)} min`
+                              : null,
+                            firstFile?.resolution ?? null,
+                            firstFile?.video.codec
+                              ? firstFile.video.codec.toUpperCase()
+                              : null,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ") || "—"}
                         </div>
                       </div>
                       <BaseButton

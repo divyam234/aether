@@ -124,6 +124,7 @@ function VirtualizedStreamList({
   items: IndexedStream[];
   onSelect: (stream: StreamSource) => void;
 }) {
+  "use no memo";
   const scrollRef = useRef<HTMLDivElement>(null);
   const virtualizer = useVirtualizer({
     count: items.length,
@@ -144,6 +145,7 @@ function VirtualizedStreamList({
       >
         {virtualizer.getVirtualItems().map((row) => {
           const entry = items[row.index];
+          if (!entry) return null;
           const st = entry.stream;
           const sizeLabel =
             entry.sizeBytes > 0 ? formatBytes(entry.sizeBytes) : "";
@@ -616,7 +618,10 @@ export function StreamPickerDialog({
                 size="xs"
                 data-testid="stream-picker-play-best"
                 disabled={filteredStreams.length === 0}
-                onClick={() => handleSelectStream(filteredStreams[0].stream)}
+                onClick={() => {
+                  const first = filteredStreams[0];
+                  if (first) handleSelectStream(first.stream);
+                }}
               >
                 <PlayFill className="w-3.5 h-3.5" /> Play Best
               </Button>

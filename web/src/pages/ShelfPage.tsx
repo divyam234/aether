@@ -1,20 +1,16 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowLeft } from "@gravity-ui/icons";
 import { $api } from "@/api/client";
 import { useMaterializeCatalog } from "@/hooks/useMaterializeCatalog";
 import { DiscoveryPosterCard } from "@/components/media/DiscoveryPosterCard";
-import {
-  Button,
-  ButtonLink,
-  EmptyState,
-  PageHeader,
-} from "@/components/ui/primitives";
+import { ButtonLink, EmptyState, PageHeader } from "@/components/ui/primitives";
 
 const PAGE_SIZE = 24;
 
 export function ShelfPage({ shelfId }: { shelfId: string }) {
   const { openCatalogItem, materializingId } = useMaterializeCatalog();
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const sentinelRef = useRef<HTMLDivElement>(null);
 
   const { data: exploreData } = $api.useSuspenseQuery(
     "get",
@@ -26,10 +22,30 @@ export function ShelfPage({ shelfId }: { shelfId: string }) {
   const visibleItems = items.slice(0, visibleCount);
   const hasMore = visibleCount < items.length;
 
+  useEffect(() => {
+    const el = sentinelRef.current;
+    if (!el || !hasMore) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setVisibleCount((c) => Math.min(c + PAGE_SIZE, items.length));
+        }
+      },
+      { rootMargin: "320px" },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [hasMore, items.length]);
+
   return (
     <div className="p-6 sm:p-10 space-y-6">
       <div className="flex items-center gap-3">
-        <ButtonLink to="/" variant="surface" size="icon" aria-label="Back to Home">
+        <ButtonLink
+          to="/"
+          variant="surface"
+          size="icon"
+          aria-label="Back to Home"
+        >
           <ArrowLeft className="w-4 h-4" />
         </ButtonLink>
         <div className="min-w-0 flex-1">
@@ -53,7 +69,7 @@ export function ShelfPage({ shelfId }: { shelfId: string }) {
           }
         />
       ) : (
-        <div className="space-y-8">
+        <div className="space-y-6">
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
             {visibleItems.map((item) => (
               <DiscoveryPosterCard
@@ -65,17 +81,7 @@ export function ShelfPage({ shelfId }: { shelfId: string }) {
             ))}
           </div>
 
-          {hasMore && (
-            <div className="flex justify-center pt-2">
-              <Button
-                variant="surface"
-                size="md"
-                onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
-              >
-                Load More ({items.length - visibleItems.length} remaining)
-              </Button>
-            </div>
-          )}
+          {hasMore && <div ref={sentinelRef} className="h-10" aria-hidden />}
         </div>
       )}
     </div>

@@ -115,6 +115,7 @@ model Episode {
   title: string;
   overview?: string;
   runtimeSeconds?: int32;
+  airDate?: string;
   stillUrl?: string;
   files: MediaFile[];
   progress?: PlaybackProgress;

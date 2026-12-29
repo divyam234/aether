@@ -3082,6 +3082,7 @@ type Episode struct {
 	Title          string              `json:"title"`
 	Overview       OptString           `json:"overview"`
 	RuntimeSeconds OptInt32            `json:"runtimeSeconds"`
+	AirDate        OptString           `json:"airDate"`
 	StillUrl       OptString           `json:"stillUrl"`
 	Files          []MediaFile         `json:"files"`
 	Progress       OptPlaybackProgress `json:"progress"`
@@ -3130,6 +3131,11 @@ func (s *Episode) GetOverview() OptString {
 // GetRuntimeSeconds returns the value of RuntimeSeconds.
 func (s *Episode) GetRuntimeSeconds() OptInt32 {
 	return s.RuntimeSeconds
+}
+
+// GetAirDate returns the value of AirDate.
+func (s *Episode) GetAirDate() OptString {
+	return s.AirDate
 }
 
 // GetStillUrl returns the value of StillUrl.
@@ -3190,6 +3196,11 @@ func (s *Episode) SetOverview(val OptString) {
 // SetRuntimeSeconds sets the value of RuntimeSeconds.
 func (s *Episode) SetRuntimeSeconds(val OptInt32) {
 	s.RuntimeSeconds = val
+}
+
+// SetAirDate sets the value of AirDate.
+func (s *Episode) SetAirDate(val OptString) {
+	s.AirDate = val
 }
 
 // SetStillUrl sets the value of StillUrl.

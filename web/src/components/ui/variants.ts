@@ -154,7 +154,7 @@ export const badgeVariants = tv({
     tone: {
       neutral: "bg-surface-hover border-line text-ink-secondary",
       glass: "bg-surface-active backdrop-blur-md border-line-strong text-ink",
-      canvas: "bg-canvas/80 backdrop-blur-md border-line text-ink-secondary",
+      canvas: "bg-canvas/85 border-line text-ink-secondary",
       accent: "bg-accent border-transparent text-on-accent font-semibold",
       success: "bg-success-soft border-success-border text-success",
       warning: "bg-warning-soft border-warning-border text-warning",

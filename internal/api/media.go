@@ -216,7 +216,9 @@ func (h *Handler) GetMediaDetail(ctx context.Context, params oas.GetMediaDetailP
 		}
 
 		if len(oasSeasons) == 0 && catalogMeta != nil && len(catalogMeta.Seasons) > 0 {
-			tmdbID := catalogMeta.ExternalIDsMap()["tmdb"]
+			extMap := catalogMeta.ExternalIDsMap()
+			tmdbID := extMap["tmdb"]
+			cinemetaEps := fetchCinemetaEpisodes(ctx, extMap["imdb"])
 			for _, s := range catalogMeta.Seasons {
 				if s.SeasonNumber <= 0 || s.EpisodeCount <= 0 {
 					continue
@@ -237,6 +239,22 @@ func (h *Handler) GetMediaDetail(ctx context.Context, params oas.GetMediaDetailP
 						Title:         fmt.Sprintf("Episode %d", epNum),
 						Files:         []oas.MediaFile{},
 					}
+					if ce, ok := cinemetaEps[fmt.Sprintf("%d:%d", s.SeasonNumber, epNum)]; ok {
+						if t := strings.TrimSpace(ce.Title); t != "" {
+							oep.Title = t
+						} else if n := strings.TrimSpace(ce.Name); n != "" {
+							oep.Title = n
+						}
+						if ov := strings.TrimSpace(ce.Overview); ov != "" {
+							oep.Overview = oas.NewOptString(ov)
+						}
+						if th := strings.TrimSpace(ce.Thumbnail); th != "" {
+							oep.StillUrl = assetURL(th)
+						}
+						if rel := strings.TrimSpace(ce.Released); len(rel) >= 10 {
+							oep.AirDate = oas.NewOptString(rel[:10])
+						}
+					}
 					for _, metaEp := range []*catalogsync.Episode{catalogMeta.LastEpisodeToAir, catalogMeta.NextEpisodeToAir} {
 						if metaEp == nil || metaEp.SeasonNumber != s.SeasonNumber || metaEp.EpisodeNumber != epNum {
 							continue
@@ -249,6 +267,9 @@ func (h *Handler) GetMediaDetail(ctx context.Context, params oas.GetMediaDetailP
 						}
 						if metaEp.Runtime > 0 {
 							oep.RuntimeSeconds = oas.NewOptInt32(int32(metaEp.Runtime * 60))
+						}
+						if ad := strings.TrimSpace(metaEp.AirDate); ad != "" {
+							oep.AirDate = oas.NewOptString(ad)
 						}
 						if strings.TrimSpace(metaEp.StillPath) != "" {
 							oep.StillUrl = assetURL(catalogsync.ImageURL("w500", metaEp.StillPath))

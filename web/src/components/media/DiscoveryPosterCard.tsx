@@ -45,7 +45,7 @@ export function DiscoveryPosterCard({
               ★ {item.rating.toFixed(1)}
             </Badge>
           )}
-          {item.hasLocalFile ? (
+          {item.hasLocalFile && (
             <Badge
               tone="success"
               shape="tag"
@@ -53,24 +53,6 @@ export function DiscoveryPosterCard({
               className="absolute bottom-2.5 left-2.5 text-[9px] uppercase pointer-events-none"
             >
               On Server
-            </Badge>
-          ) : item.localMediaId ? (
-            <Badge
-              tone="info"
-              shape="tag"
-              mono
-              className="absolute bottom-2.5 left-2.5 text-[9px] uppercase pointer-events-none"
-            >
-              In Catalog
-            </Badge>
-          ) : (
-            <Badge
-              tone="canvas"
-              shape="tag"
-              mono
-              className="absolute bottom-2.5 left-2.5 text-[9px] uppercase pointer-events-none max-w-[85%] truncate"
-            >
-              {item.sourceName}
             </Badge>
           )}
         </div>

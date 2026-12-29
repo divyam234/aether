@@ -245,7 +245,12 @@ export function Select<T extends string>({
         </BaseSelect.Icon>
       </BaseSelect.Trigger>
       <BaseSelect.Portal>
-        <BaseSelect.Positioner sideOffset={6} align="start" className="z-[60]">
+        <BaseSelect.Positioner
+          sideOffset={6}
+          align="start"
+          alignItemWithTrigger={false}
+          className="z-[60]"
+        >
           <BaseSelect.Popup className={styles.popup()}>
             <BaseSelect.List className={styles.list()}>
               {options.map((opt) => (
