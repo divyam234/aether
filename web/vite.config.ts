@@ -6,6 +6,46 @@ import tailwindcss from "@tailwindcss/vite";
 import path from "node:path";
 
 const apiTarget = process.env.AETHER_API_URL || "http://127.0.0.1:8096";
+const isOxreactDesktop = process.env.VITE_OXREACT_DESKTOP === "1";
+
+function oxreactDesktopStripPlugin(): Plugin {
+  const STUB_PREFIX = "\0aether-desktop-stub:";
+  return {
+    name: "aether-oxreact-desktop-strip",
+    enforce: "pre",
+    resolveId(id) {
+      if (
+        id === "./embedded-tracks" ||
+        id.endsWith("/embedded-tracks") ||
+        id.endsWith("/embedded-tracks/index.ts") ||
+        id === "jassub" ||
+        id === "./BrowserVideoSurface" ||
+        id.endsWith("/BrowserVideoSurface") ||
+        id.endsWith("/BrowserVideoSurface.tsx") ||
+        id === "@videojs/react" ||
+        id.startsWith("@videojs/react/") ||
+        id === "@videojs/hlsjs-video"
+      ) {
+        return `${STUB_PREFIX}${id}`;
+      }
+      return null;
+    },
+    load(id) {
+      if (!id.startsWith(STUB_PREFIX)) return null;
+      const target = id.slice(STUB_PREFIX.length);
+      if (target === "jassub") {
+        return "export default class NoopJassub { destroy() {} }";
+      }
+      if (target.includes("embedded-tracks")) {
+        return "export function createEmbeddedTracks() { throw new Error('Disabled in Oxreact desktop build'); } export function subtitleId(n) { return String(n); } export function getActiveCue() { return null; }";
+      }
+      if (target.includes("BrowserVideoSurface")) {
+        return "export default function BrowserVideoSurface() { return null; }";
+      }
+      return "export default {};";
+    },
+  };
+}
 
 function preloadLatinFonts(): Plugin {
   return {
@@ -38,12 +78,14 @@ function preloadLatinFonts(): Plugin {
 
 export default defineConfig({
   plugins: [
+    ...(isOxreactDesktop ? [oxreactDesktopStripPlugin()] : []),
     tanstackRouter({ target: "react", autoCodeSplitting: true }),
     react(),
     babel({ presets: [reactCompilerPreset()] }),
     tailwindcss(),
     preloadLatinFonts(),
   ],
+  build: isOxreactDesktop ? { outDir: "dist-desktop" } : undefined,
   worker: {
     format: "es",
   },

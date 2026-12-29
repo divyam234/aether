@@ -9,6 +9,11 @@ import {
 } from "@gravity-ui/icons";
 import { toast } from "sonner";
 import { api, extractErrorMessage } from "@/api/client";
+import {
+  getServerOrigin,
+  isOxreactDesktop,
+  setServerOrigin,
+} from "@/api/origin";
 import { cn } from "@/lib/cn";
 import {
   ACCENT_PRESETS,
@@ -57,6 +62,8 @@ export function SettingsPage() {
 
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
+  const desktopMode = isOxreactDesktop();
+  const [serverDraft, setServerDraft] = useState(() => getServerOrigin());
 
   const { data: users = [] } = useQuery({
     queryKey: ["users"],
@@ -206,6 +213,51 @@ export function SettingsPage() {
           </Button>
         }
       />
+
+      {desktopMode && (
+        <Surface variant="card" radius="3xl" padding="lg" className="space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-semibold">Server Connection</h2>
+              <p className="text-xs text-ink-muted mt-0.5">
+                Active AETHER server origin for this desktop client
+              </p>
+            </div>
+            <Badge tone="neutral" shape="pill" mono>
+              {getServerOrigin()}
+            </Badge>
+          </div>
+          <div className="flex flex-col sm:flex-row gap-2.5">
+            <Input
+              aria-label="Server URL"
+              data-testid="settings-server-url"
+              value={serverDraft}
+              onChange={(e) => setServerDraft(e.target.value)}
+              placeholder="http://127.0.0.1:8096"
+              className="flex-1"
+            />
+            <Button
+              variant="subtle"
+              size="sm"
+              onClick={() => {
+                const saved = setServerOrigin(serverDraft);
+                if (!saved) {
+                  toast.error(
+                    "Server URL must be an HTTP(S) origin, e.g. http://127.0.0.1:8096",
+                  );
+                  return;
+                }
+                setServerDraft(saved);
+                clearSession();
+                queryClient.clear();
+                toast.success(`Switched server to ${saved}`);
+              }}
+            >
+              Switch Server
+            </Button>
+          </div>
+        </Surface>
+      )}
 
       {/* APPEARANCE */}
       <Surface variant="card" radius="3xl" padding="lg" className="space-y-6">

@@ -2,6 +2,7 @@ import createClient, { type Middleware } from "openapi-fetch";
 import createQueryClient from "openapi-react-query";
 import type { components, paths } from "./schema";
 import { appStore, clearSession, setSession } from "@/state/store";
+import { getServerOrigin, resolveServerUrl } from "./origin";
 
 export type Schemas = components["schemas"];
 export type MediaItem = Schemas["MediaItem"];
@@ -62,7 +63,7 @@ async function refreshAccessToken(): Promise<string | null> {
 
   refreshPromise = (async () => {
     try {
-      const res = await fetch("/api/v1/auth/refresh", {
+      const res = await fetch(resolveServerUrl("/api/v1/auth/refresh"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ refreshToken: rt }),
@@ -84,13 +85,41 @@ async function refreshAccessToken(): Promise<string | null> {
   return refreshPromise;
 }
 
+const requestBodies = new WeakMap<Request, ArrayBuffer>();
+
 const authMiddleware: Middleware = {
   async onRequest({ request }) {
-    const token = appStore.state.accessToken;
-    if (token && !request.headers.has("Authorization")) {
-      request.headers.set("Authorization", `Bearer ${token}`);
+    const origin = getServerOrigin();
+    let nextReq = request;
+    if (origin) {
+      const reqUrl = new URL(request.url, window.location.origin);
+      if (reqUrl.pathname.startsWith("/api/")) {
+        const target = `${origin}${reqUrl.pathname}${reqUrl.search}`;
+        if (target !== request.url) {
+          const hasBody =
+            request.method !== "GET" &&
+            request.method !== "HEAD" &&
+            request.body !== null;
+          const body = hasBody ? await request.arrayBuffer() : undefined;
+          nextReq = new Request(target, {
+            method: request.method,
+            headers: new Headers(request.headers),
+            body: body ? body.slice(0) : undefined,
+            signal: request.signal,
+            credentials: request.credentials,
+            redirect: request.redirect,
+          });
+          if (body) {
+            requestBodies.set(nextReq, body);
+          }
+        }
+      }
     }
-    return request;
+    const token = appStore.state.accessToken;
+    if (token && !nextReq.headers.has("Authorization")) {
+      nextReq.headers.set("Authorization", `Bearer ${token}`);
+    }
+    return nextReq;
   },
   async onResponse({ request, response }) {
     if (response.status !== 401) return response;
@@ -105,10 +134,20 @@ const authMiddleware: Middleware = {
     }
     const nextToken = await refreshAccessToken();
     if (!nextToken) return response;
-    const retried = new Request(request, {
-      headers: new Headers(request.headers),
-    });
-    retried.headers.set("Authorization", `Bearer ${nextToken}`);
+    const savedBody = requestBodies.get(request);
+    const headers = new Headers(request.headers);
+    headers.set("Authorization", `Bearer ${nextToken}`);
+    const retried =
+      request.bodyUsed && savedBody
+        ? new Request(request.url, {
+            method: request.method,
+            headers,
+            body: savedBody.slice(0),
+            signal: request.signal,
+            credentials: request.credentials,
+            redirect: request.redirect,
+          })
+        : new Request(request, { headers });
     return fetch(retried);
   },
 };
@@ -138,8 +177,9 @@ export function extractErrorMessage(
 export function withStreamAuth(url: string | undefined | null): string {
   if (!url) return "";
   const token = appStore.state.accessToken;
-  if (!token) return url;
-  if (!url.startsWith("/stream/")) return url;
-  const sep = url.includes("?") ? "&" : "?";
-  return `${url}${sep}token=${encodeURIComponent(token)}`;
+  if (!url.startsWith("/stream/")) return resolveServerUrl(url);
+  const resolved = resolveServerUrl(url);
+  if (!token) return resolved;
+  const sep = resolved.includes("?") ? "&" : "?";
+  return `${resolved}${sep}token=${encodeURIComponent(token)}`;
 }

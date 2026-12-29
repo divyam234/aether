@@ -17,11 +17,38 @@
         system:
         let
           pkgs = import nixpkgs { inherit system; };
-          gstPlugins = with pkgs.gst_all_1; [
-            gst-plugins-base
-            gst-plugins-good
-            gst-plugins-bad
-            gst-libav
+          oxreactRuntimeLibs = with pkgs; [
+            mpv-unwrapped
+            ffmpeg
+            libass
+            fontconfig
+            freetype
+            libGL
+            libglvnd
+            mesa
+            libgbm
+            libva
+            vulkan-loader
+            wayland
+            libxkbcommon
+            libx11
+            libxcursor
+            libxi
+            libxrandr
+            libxcb
+            dbus
+            glib
+          ];
+          oxreactPkgConfigLibs = with pkgs; [
+            mpv-unwrapped
+            fontconfig
+            freetype
+            libgbm
+            libva
+            wayland
+            libxkbcommon
+            dbus
+            glib
           ];
         in
         {
@@ -46,23 +73,28 @@
           };
 
           desktop = pkgs.mkShell {
-            packages = [ pkgs.go pkgs.just ];
-            CGO_ENABLED = "0";
-            LD_LIBRARY_PATH = "/run/opengl-driver/lib:" + pkgs.lib.makeLibraryPath (
-              with pkgs; [
-                glib
-                cairo
-                gdk-pixbuf
-                gtk4
-                libepoxy
-                libglvnd
-                vulkan-loader
-                libsecret
-                gst_all_1.gstreamer
-              ]
-              ++ gstPlugins
-            );
-            GST_PLUGIN_SYSTEM_PATH_1_0 = pkgs.lib.makeSearchPathOutput "lib" "lib/gstreamer-1.0" gstPlugins;
+            packages = with pkgs; [
+              rustc
+              cargo
+              clang
+              pkg-config
+              nodejs_26
+              bun
+              just
+              go
+              ffmpeg
+            ];
+            nativeBuildInputs = with pkgs; [
+              pkg-config
+              clang
+            ];
+            buildInputs = oxreactRuntimeLibs;
+
+            LIBCLANG_PATH = "${pkgs.llvmPackages.libclang.lib}/lib";
+            PKG_CONFIG_PATH = pkgs.lib.makeSearchPathOutput "dev" "lib/pkgconfig" oxreactPkgConfigLibs
+              + ":" + pkgs.lib.makeSearchPath "lib/pkgconfig" oxreactPkgConfigLibs;
+            LD_LIBRARY_PATH = "/run/opengl-driver/lib:" + pkgs.lib.makeLibraryPath oxreactRuntimeLibs;
+            RUST_BACKTRACE = "1";
           };
         }
       );

@@ -10,6 +10,9 @@ data/
 node_modules/
 web/dist/*
 !web/dist/.gitkeep
+web/dist-desktop/
+desktop/target/
+desktop/native/target/
 
 # Playwright & test artifacts
 web/test-results/

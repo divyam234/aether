@@ -229,11 +229,7 @@ export function DiscoverPage() {
       return all.filter((sh) => sh.provider === "catalog");
     }
     if (mode === "explore" && !hasActiveFilter) {
-      const homeOnly = new Set([
-        "for-you",
-        "catalog-movies",
-        "catalog-series",
-      ]);
+      const homeOnly = new Set(["for-you", "catalog-movies", "catalog-series"]);
       return all.filter((sh) => !homeOnly.has(sh.id));
     }
     return all;

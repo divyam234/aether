@@ -1,5 +1,7 @@
 import {
   type CSSProperties,
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useMemo,
@@ -8,9 +10,6 @@ import {
 } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useStore } from "@tanstack/react-store";
-import { Container, Gesture, Hotkey } from "@videojs/react";
-import { Video, VideoPlayer } from "@videojs/react/video";
-import { HlsJsVideo } from "@videojs/react/media/hlsjs-video";
 import {
   ArrowLeft,
   ArrowRotateLeft,
@@ -29,6 +28,7 @@ import {
   type MediaSegment,
   type WatchPartyState,
 } from "@/api/client";
+import { isOxreactNativeVideo } from "@/api/origin";
 import { cn } from "@/lib/cn";
 import {
   appStore,
@@ -44,15 +44,72 @@ import {
   Tooltip,
   TooltipProvider,
 } from "@/components/ui/primitives";
-import type { EmbeddedTracks, TracksSnapshot } from "./embedded-tracks";
-import { getActiveCue } from "./embedded-tracks/subtitle-text";
+import type {
+  AudioChoice,
+  EmbeddedTracks,
+  SubtitleChoice,
+  TextCue,
+  TracksSnapshot,
+} from "./embedded-tracks";
 import {
   PlayerPopovers,
   type PlayerPopoverKind,
   type SubtitleSelection,
 } from "./PlayerPopovers";
-import { PlayerStatsOverlay } from "./PlayerStatsOverlay";
+import {
+  type NativeVideoStats,
+  PlayerStatsOverlay,
+} from "./PlayerStatsOverlay";
 import { PlayerTimeline } from "./PlayerTimeline";
+
+const IS_OXREACT_DESKTOP_BUILD = import.meta.env.VITE_OXREACT_DESKTOP === "1";
+
+const BrowserVideoSurface = lazy(() => import("./BrowserVideoSurface"));
+
+function findActiveCue(cues: readonly TextCue[], time: number): TextCue | null {
+  let lo = 0;
+  let hi = cues.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    const cue = cues[mid];
+    if (time < cue.start) {
+      hi = mid - 1;
+    } else if (time > cue.end) {
+      lo = mid + 1;
+    } else {
+      return cue;
+    }
+  }
+  return null;
+}
+
+interface OxreactNativeTrack {
+  id: string;
+  label: string;
+  language: string;
+  codec?: string;
+  enabled?: boolean;
+  mode?: "disabled" | "hidden" | "showing";
+}
+
+interface OxreactNativeVideoElement extends Omit<
+  HTMLVideoElement,
+  "audioTracks" | "textTracks"
+> {
+  audioTracks?: ArrayLike<OxreactNativeTrack> & {
+    onchange?: (() => void) | null;
+  };
+  textTracks?: TextTrackList & {
+    onchange?: (() => void) | null;
+  };
+  oxreactAddExternalSubtitle?: (url: string, title?: string) => void;
+  oxreactSetSubtitleStyle?: (style: {
+    fontSizePx: number;
+    bgOpacity: number;
+  }) => void;
+  oxreactSetTargetSize?: (width: number, height: number) => void;
+  oxreactGetStats?: () => NativeVideoStats | null;
+}
 
 type LoadStage = "tracks" | "preparing" | null;
 
@@ -81,6 +138,7 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
   const activeProfile = useStore(appStore, (s) => s.activeProfile);
   const queryClient = useQueryClient();
 
+  const nativeVideo = useMemo(() => isOxreactNativeVideo(), []);
   const streamUrl = withStreamAuth(player.stream.url);
   const isHLS =
     player.stream.playbackMode === "hls" ||
@@ -116,15 +174,24 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
   const [showStats, setShowStats] = useState(false);
   const [selectedSubUrl, setSelectedSubUrl] = useState("");
   const [resolvedSrc, setResolvedSrc] = useState<string | null>(() =>
-    isHLS ? streamUrl : null,
+    isHLS || nativeVideo ? streamUrl : null,
   );
   const [isBrowserMse, setIsBrowserMse] = useState(false);
   const [loadStage, setLoadStage] = useState<LoadStage>(() =>
-    isHLS ? null : "tracks",
+    isHLS || nativeVideo ? null : "tracks",
   );
   const [playbackError, setPlaybackError] = useState<string | null>(null);
   const [embeddedSnapshot, setEmbeddedSnapshot] =
     useState<TracksSnapshot | null>(null);
+  const [nativeAudioTracks, setNativeAudioTracks] = useState<AudioChoice[]>([]);
+  const [nativeActiveAudio, setNativeActiveAudio] = useState<
+    number | undefined
+  >(undefined);
+  const [nativeSubTracks, setNativeSubTracks] = useState<SubtitleChoice[]>([]);
+  const [nativeActiveSub, setNativeActiveSub] = useState<number | undefined>(
+    undefined,
+  );
+  const [nativeStats, setNativeStats] = useState<NativeVideoStats | null>(null);
   const [partyState, setPartyState] = useState<WatchPartyState | null>(null);
   const [joinCode, setJoinCode] = useState("");
 
@@ -142,9 +209,10 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
   }, []);
 
   // Inspect Matroska/WebM container tracks directly in-browser over HTTP Range requests.
+  // Skipped on Oxreact native video where libmpv demuxes & decodes directly.
   useEffect(() => {
     activeStreamUrlRef.current = streamUrl;
-    if (isHLS) {
+    if (IS_OXREACT_DESKTOP_BUILD || nativeVideo || isHLS) {
       tracksRef.current = null;
       setEmbeddedSnapshot(null);
       setIsBrowserMse(false);
@@ -230,7 +298,93 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
         tracksRef.current = null;
       }
     };
-  }, [streamUrl, isHLS]);
+  }, [streamUrl, isHLS, nativeVideo]);
+
+  // Sync Oxreact native subtitle styling, target size, tracks, and telemetry stats.
+  const syncNativeTracks = useCallback(() => {
+    if (!nativeVideo) return;
+    const el = videoRef.current as OxreactNativeVideoElement | null;
+    if (!el) return;
+    const audioOut: AudioChoice[] = [];
+    let activeAud: number | undefined;
+    if (el.audioTracks) {
+      for (let i = 0; i < el.audioTracks.length; i++) {
+        const t = el.audioTracks[i];
+        const numeric = Number(t.id);
+        audioOut.push({
+          id: numeric,
+          label: t.label || t.language || `Track ${t.id}`,
+          detail: t.codec || "Direct Play",
+          language: t.language || undefined,
+          mode: "direct",
+        });
+        if (t.enabled) activeAud = numeric;
+      }
+    }
+    const subOut: SubtitleChoice[] = [];
+    let activeSub: number | undefined;
+    if (el.textTracks) {
+      for (let i = 0; i < el.textTracks.length; i++) {
+        const t = el.textTracks[i] as unknown as OxreactNativeTrack;
+        const numeric = Number(t.id);
+        subOut.push({
+          id: `native:${t.id}`,
+          number: numeric,
+          label: t.label || t.language || `Subtitle ${t.id}`,
+          language: t.language || undefined,
+          supported: true,
+        });
+        if (t.mode === "showing") activeSub = numeric;
+      }
+    }
+    setNativeAudioTracks(audioOut);
+    setNativeActiveAudio(activeAud);
+    setNativeSubTracks(subOut);
+    setNativeActiveSub(activeSub);
+  }, [nativeVideo]);
+
+  useEffect(() => {
+    if (!nativeVideo) return;
+    const el = videoRef.current as OxreactNativeVideoElement | null;
+    el?.oxreactSetSubtitleStyle?.({
+      fontSizePx: subtitleSettings.size,
+      bgOpacity: subtitleSettings.bgOpacity / 100,
+    });
+  }, [
+    nativeVideo,
+    subtitleSettings.size,
+    subtitleSettings.bgOpacity,
+    resolvedSrc,
+  ]);
+
+  useEffect(() => {
+    if (!nativeVideo) return undefined;
+    const updateSize = () => {
+      const el = videoRef.current as OxreactNativeVideoElement | null;
+      const box = containerRef.current;
+      if (!el?.oxreactSetTargetSize || !box) return;
+      const rect = box.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      el.oxreactSetTargetSize(
+        Math.round(rect.width * dpr),
+        Math.round(rect.height * dpr),
+      );
+    };
+    updateSize();
+    window.addEventListener("resize", updateSize);
+    return () => window.removeEventListener("resize", updateSize);
+  }, [nativeVideo, resolvedSrc]);
+
+  useEffect(() => {
+    if (!nativeVideo || !showStats) return undefined;
+    const read = () => {
+      const el = videoRef.current as OxreactNativeVideoElement | null;
+      setNativeStats(el?.oxreactGetStats?.() ?? null);
+    };
+    read();
+    const id = window.setInterval(read, 1000);
+    return () => window.clearInterval(id);
+  }, [nativeVideo, showStats]);
 
   // Ensure the video element stays attached and starts playback once resolvedSrc is ready.
   useEffect(() => {
@@ -265,9 +419,25 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
         params: { path: { mediaId: playerMediaId } },
         body: {
           episodeId: player.episode?.id,
-          supportedVideoCodecs: ["h264", "hevc", "vp9", "av1"],
-          supportedAudioCodecs: ["aac", "opus", "flac", "mp3", "ac3", "eac3"],
-          supportedContainers: ["mp4", "webm", "mkv"],
+          supportedVideoCodecs: nativeVideo
+            ? ["h264", "hevc", "vp9", "av1", "mpeg2video", "vc1"]
+            : ["h264", "hevc", "vp9", "av1"],
+          supportedAudioCodecs: nativeVideo
+            ? [
+                "aac",
+                "opus",
+                "flac",
+                "mp3",
+                "ac3",
+                "eac3",
+                "dts",
+                "truehd",
+                "vorbis",
+              ]
+            : ["aac", "opus", "flac", "mp3", "ac3", "eac3"],
+          supportedContainers: nativeVideo
+            ? ["mp4", "webm", "mkv", "ts", "avi"]
+            : ["mp4", "webm", "mkv"],
         },
       });
       return data ?? null;
@@ -305,16 +475,24 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
     });
   }, [playbackInfo?.recommended?.subtitleTracks, mediaSubtitles]);
 
-  const embeddedAudio = embeddedSnapshot?.audio ?? [];
-  const embeddedSubtitles = embeddedSnapshot?.subtitles ?? [];
-  const activeEmbeddedSub = embeddedSnapshot?.activeSubtitle;
-  const embeddedSubtitleStatus = embeddedSnapshot?.subtitleStatus ?? "idle";
+  const embeddedAudio = nativeVideo
+    ? nativeAudioTracks
+    : (embeddedSnapshot?.audio ?? []);
+  const embeddedSubtitles = nativeVideo
+    ? nativeSubTracks
+    : (embeddedSnapshot?.subtitles ?? []);
+  const activeEmbeddedSub = nativeVideo
+    ? nativeActiveSub
+    : embeddedSnapshot?.activeSubtitle;
+  const embeddedSubtitleStatus = nativeVideo
+    ? "ready"
+    : (embeddedSnapshot?.subtitleStatus ?? "idle");
 
   const activeEmbeddedCue = useMemo(() => {
     if (!embeddedSnapshot || embeddedSnapshot.activeSubtitle === undefined) {
       return null;
     }
-    return getActiveCue(embeddedSnapshot.cues, currentTime);
+    return findActiveCue(embeddedSnapshot.cues, currentTime);
   }, [embeddedSnapshot, currentTime]);
 
   const browserAudioLabel = useMemo(() => {
@@ -350,9 +528,10 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
     (/ass|ssa/i.test(selectedSubTrack?.codec ?? "") ||
       /\.(ass|ssa)(\?|$)/i.test(selectedSubUrl));
 
-  // Dynamically mount JASSUB for external ASS/SSA subtitle rendering
+  // Dynamically mount JASSUB for external ASS/SSA subtitle rendering (browser only; libmpv uses native libass)
   useEffect(() => {
-    if (!isAssSub || !selectedSubUrl) return undefined;
+    if (IS_OXREACT_DESKTOP_BUILD || nativeVideo || !isAssSub || !selectedSubUrl)
+      return undefined;
     const videoEl = videoRef.current;
     if (!videoEl) return undefined;
 
@@ -379,7 +558,7 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
         instance.destroy();
       }
     };
-  }, [isAssSub, selectedSubUrl]);
+  }, [isAssSub, selectedSubUrl, nativeVideo]);
 
   const activePartyCode = partyState?.code ?? null;
 
@@ -473,20 +652,71 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
   }, []);
 
   // Escape closes the player overlay (when not in fullscreen and no popover is open);
-  // all playback hotkeys (Space/K/J/L/M/F/C/I/Arrows) are handled natively by Video.js 10 <Hotkey>.
+  // on web, playback hotkeys are handled by Video.js 10 <Hotkey>; in Oxreact native mode,
+  // bind lightweight playback shortcuts directly.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || popover !== null || document.fullscreenElement) {
+      if (e.key === "Escape") {
+        if (popover !== null || document.fullscreenElement) return;
+        e.preventDefault();
+        const v = videoRef.current;
+        if (v && v.duration > 0) void syncProgress(v.currentTime, v.duration);
+        closePlayer();
         return;
       }
-      e.preventDefault();
+      if (!nativeVideo || popover !== null) return;
       const v = videoRef.current;
-      if (v && v.duration > 0) void syncProgress(v.currentTime, v.duration);
-      closePlayer();
+      if (!v) return;
+      switch (e.key) {
+        case " ":
+        case "k":
+        case "K":
+          e.preventDefault();
+          if (v.paused) void v.play();
+          else v.pause();
+          break;
+        case "m":
+        case "M":
+          e.preventDefault();
+          v.muted = !v.muted;
+          setMuted(v.muted);
+          break;
+        case "f":
+        case "F":
+          e.preventDefault();
+          if (document.fullscreenElement) {
+            void document.exitFullscreen().catch(() => undefined);
+          } else {
+            void containerRef.current?.requestFullscreen();
+          }
+          break;
+        case "ArrowLeft":
+        case "j":
+        case "J":
+          e.preventDefault();
+          v.currentTime = Math.max(0, v.currentTime - 10);
+          setCurrentTime(v.currentTime);
+          break;
+        case "ArrowRight":
+        case "l":
+        case "L":
+          e.preventDefault();
+          v.currentTime = v.currentTime + 10;
+          setCurrentTime(v.currentTime);
+          break;
+        case "ArrowUp":
+          e.preventDefault();
+          v.volume = Math.min(1, v.volume + 0.1);
+          break;
+        case "ArrowDown":
+          e.preventDefault();
+          v.volume = Math.max(0, v.volume - 0.1);
+          break;
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [popover, syncProgress]);
+  }, [popover, syncProgress, nativeVideo]);
 
   const scheduleHudHide = useCallback(() => {
     if (hideHudTimer.current !== null) {
@@ -615,6 +845,17 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
   };
 
   const handleSelectEmbeddedAudio = (id: number) => {
+    if (nativeVideo) {
+      const el = videoRef.current as OxreactNativeVideoElement | null;
+      if (el?.audioTracks) {
+        for (let i = 0; i < el.audioTracks.length; i++) {
+          const track = el.audioTracks[i];
+          track.enabled = Number(track.id) === id;
+        }
+        setNativeActiveAudio(id);
+      }
+      return;
+    }
     void tracksRef.current?.selectAudio(id).then((ok) => {
       if (!ok) {
         toast.error("Could not switch to that audio track");
@@ -623,6 +864,36 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
   };
 
   const handleSelectSubtitle = (selection: SubtitleSelection) => {
+    if (nativeVideo) {
+      const el = videoRef.current as OxreactNativeVideoElement | null;
+      if (selection.kind === "off") {
+        setSelectedSubUrl("");
+        setNativeActiveSub(undefined);
+        if (el?.textTracks) {
+          for (let i = 0; i < el.textTracks.length; i++) {
+            (el.textTracks[i] as unknown as OxreactNativeTrack).mode =
+              "disabled";
+          }
+        }
+      } else if (selection.kind === "external") {
+        setSelectedSubUrl(selection.url);
+        const match = subtitleTracks.find((t) => t.url === selection.url);
+        el?.oxreactAddExternalSubtitle?.(
+          withStreamAuth(selection.url),
+          match?.title || match?.language || "Subtitle",
+        );
+      } else {
+        setSelectedSubUrl("");
+        setNativeActiveSub(selection.number);
+        if (el?.textTracks) {
+          for (let i = 0; i < el.textTracks.length; i++) {
+            const t = el.textTracks[i] as unknown as OxreactNativeTrack;
+            t.mode = Number(t.id) === selection.number ? "showing" : "disabled";
+          }
+        }
+      }
+      return;
+    }
     if (selection.kind === "off") {
       setSelectedSubUrl("");
       tracksRef.current?.selectSubtitle(undefined);
@@ -689,6 +960,16 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
     onLoadedMetadata: (e: React.SyntheticEvent<HTMLVideoElement>) => {
       const el = e.currentTarget;
       setDuration(el.duration || 0);
+      if (nativeVideo) {
+        syncNativeTracks();
+        const nativeEl = el as OxreactNativeVideoElement;
+        if (nativeEl.audioTracks) {
+          nativeEl.audioTracks.onchange = syncNativeTracks;
+        }
+        if (nativeEl.textTracks) {
+          nativeEl.textTracks.onchange = syncNativeTracks;
+        }
+      }
       if (fallbackResumeRef.current !== null && fallbackResumeRef.current > 0) {
         el.currentTime = fallbackResumeRef.current;
         fallbackResumeRef.current = null;
@@ -772,10 +1053,355 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
     "--cue-bg": `oklch(0 0 0 / ${(subtitleSettings.bgOpacity / 100).toFixed(2)})`,
   } as CSSProperties;
 
-  return (
-    <TooltipProvider delay={450} closeDelay={0} timeout={350}>
-      <VideoPlayer>
-        <Container
+  const playerHudAndOverlays = (
+    <>
+      {/* Loading / buffering indicator */}
+      {(loadStage || (buffering && !paused)) && !playbackError && (
+        <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
+          <Badge tone="glass" shape="pill" mono className="px-4 py-2">
+            {loadStage === "preparing"
+              ? "Preparing browser audio…"
+              : loadStage === "tracks"
+                ? "Inspecting tracks…"
+                : "Buffering…"}
+          </Badge>
+        </div>
+      )}
+
+      {/* Playback / backend error overlay */}
+      {playbackError && (
+        <div className="absolute inset-0 z-20 flex items-center justify-center p-6 pointer-events-none">
+          <Surface
+            variant="elevated"
+            radius="3xl"
+            padding="lg"
+            className="max-w-md w-full space-y-4 text-center pointer-events-auto shadow-modal"
+          >
+            <div className="text-sm font-semibold text-danger">
+              Unable to play stream
+            </div>
+            <p className="text-xs text-ink-muted break-words font-mono">
+              {playbackError}
+            </p>
+            <div className="flex items-center justify-center gap-2">
+              <Button
+                variant="accent"
+                size="sm"
+                onClick={() => setPopover("stream")}
+              >
+                Switch Stream
+              </Button>
+              <Button variant="ghost" size="sm" onClick={handleClose}>
+                Close
+              </Button>
+            </div>
+          </Surface>
+        </div>
+      )}
+
+      {/* Embedded Container Subtitle Overlay */}
+      {activeEmbeddedCue && (
+        <div
+          aria-hidden="true"
+          className={cn(
+            "pointer-events-none absolute inset-x-6 z-20 flex justify-center text-center",
+            hudVisible ? "bottom-32" : "bottom-10",
+          )}
+        >
+          <span
+            className="whitespace-pre-line rounded-lg px-3 py-1.5 text-ink leading-snug max-w-4xl"
+            style={{
+              fontSize: "var(--cue-font-size)",
+              backgroundColor: "var(--cue-bg)",
+            }}
+          >
+            {activeEmbeddedCue.text}
+          </span>
+        </div>
+      )}
+
+      {/* Live Stats for Nerds Overlay */}
+      {showStats && (
+        <PlayerStatsOverlay
+          stream={player.stream}
+          currentTime={effectiveCurrentTime}
+          duration={effectiveDuration}
+          speed={speed}
+          browserAudioLabel={browserAudioLabel}
+          nativeStats={nativeVideo ? nativeStats : undefined}
+        />
+      )}
+
+      {/* Skip Intro / Credits Pill */}
+      {activeSkipSegment && (
+        <Button
+          variant="accent"
+          size="md"
+          onClick={() => handleSeek(activeSkipSegment.endSeconds)}
+          className="aether-player-chip absolute bottom-36 right-8 z-30 shadow-elevated"
+        >
+          Skip{" "}
+          {activeSkipSegment.kind === "intro"
+            ? "Intro"
+            : activeSkipSegment.kind === "recap"
+              ? "Recap"
+              : "Credits"}{" "}
+          →
+        </Button>
+      )}
+
+      {/* Top Glass HUD */}
+      <div
+        data-hidden={!hudVisible ? "true" : undefined}
+        onMouseEnter={() => {
+          hudHoveredRef.current = true;
+          if (hideHudTimer.current !== null) {
+            window.clearTimeout(hideHudTimer.current);
+            hideHudTimer.current = null;
+          }
+        }}
+        onMouseLeave={() => {
+          hudHoveredRef.current = false;
+          scheduleHudHide();
+        }}
+        className="aether-player-hud aether-player-hud-top absolute inset-x-0 top-0 z-30 p-5 sm:p-7 flex items-center justify-between gap-3 bg-gradient-to-b from-canvas/90 to-transparent"
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <Tooltip content="Close (Esc)" side="bottom" container={containerRef}>
+            <Button
+              variant="iconGlass"
+              size="iconLg"
+              onClick={handleClose}
+              aria-label="Close player"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </Button>
+          </Tooltip>
+          <div className="min-w-0">
+            <div className="text-sm sm:text-base font-bold truncate">
+              {player.media.title}
+            </div>
+            <div className="font-mono tabular-nums text-[10px] text-ink-muted truncate">
+              {player.episode
+                ? `S${player.episode.seasonNumber} · E${player.episode.episodeNumber} — ${player.episode.title}`
+                : `${player.media.releaseYear ?? ""}`}{" "}
+              · {player.stream.providerName}
+            </div>
+          </div>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <Button
+            variant="glass"
+            size="none"
+            onClick={() => setShowStats((s) => !s)}
+            className={cn(
+              "px-3 py-1.5 font-mono text-[10px] font-medium",
+              showStats
+                ? "bg-success-soft border-success-border text-success"
+                : "text-ink-secondary",
+            )}
+          >
+            Stats for Nerds
+          </Button>
+          {player.stream.resolution && (
+            <Badge
+              tone="neutral"
+              shape="pill"
+              mono
+              className="hidden sm:inline-flex px-3 py-1.5 bg-surface-elevated/85 border-line-strong text-warning"
+            >
+              {player.stream.resolution}
+              {player.stream.hdrFormat ? ` · ${player.stream.hdrFormat}` : ""}
+            </Badge>
+          )}
+        </div>
+      </div>
+
+      {/* Bottom Silky Glass HUD */}
+      <div
+        data-hidden={!hudVisible ? "true" : undefined}
+        onMouseEnter={() => {
+          hudHoveredRef.current = true;
+          if (hideHudTimer.current !== null) {
+            window.clearTimeout(hideHudTimer.current);
+            hideHudTimer.current = null;
+          }
+        }}
+        onMouseLeave={() => {
+          hudHoveredRef.current = false;
+          scheduleHudHide();
+        }}
+        className="aether-player-hud aether-player-hud-bottom absolute inset-x-0 bottom-0 z-30 px-5 sm:px-8 pb-6 pt-10 bg-gradient-to-t from-canvas via-canvas/80 to-transparent"
+      >
+        <Surface
+          variant="glass"
+          radius="3xl"
+          padding="none"
+          className="max-w-5xl mx-auto p-4 space-y-3"
+        >
+          <PlayerTimeline
+            currentTime={effectiveCurrentTime}
+            duration={effectiveDuration}
+            segments={segments}
+            onSeek={handleSeek}
+          />
+
+          {/* Playback Controls + Base UI Popovers */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <Tooltip content="Back 10s" container={containerRef}>
+                <Button
+                  variant="iconGhost"
+                  size="icon"
+                  onClick={() => handleSeek(effectiveCurrentTime - 10)}
+                  aria-label="Seek back 10 seconds"
+                >
+                  <ArrowRotateLeft className="w-4 h-4" />
+                </Button>
+              </Tooltip>
+              <Tooltip
+                content={paused ? "Play (Space)" : "Pause (Space)"}
+                container={containerRef}
+              >
+                <Button
+                  variant="accent"
+                  size="none"
+                  onClick={handleTogglePlay}
+                  aria-label={paused ? "Play" : "Pause"}
+                  className="w-10 h-10 rounded-full"
+                >
+                  {paused ? (
+                    <PlayFill className="w-4 h-4 ml-0.5" />
+                  ) : (
+                    <PauseFill className="w-4 h-4" />
+                  )}
+                </Button>
+              </Tooltip>
+              <Tooltip content="Forward 10s" container={containerRef}>
+                <Button
+                  variant="iconGhost"
+                  size="icon"
+                  onClick={() => handleSeek(effectiveCurrentTime + 10)}
+                  aria-label="Seek forward 10 seconds"
+                >
+                  <ArrowRotateRight className="w-4 h-4" />
+                </Button>
+              </Tooltip>
+              <Tooltip
+                content={muted ? "Unmute" : "Mute"}
+                container={containerRef}
+              >
+                <Button
+                  variant="iconGhost"
+                  size="icon"
+                  onClick={() => {
+                    const v = videoRef.current;
+                    if (v) {
+                      v.muted = !v.muted;
+                      setMuted(v.muted);
+                    }
+                  }}
+                  aria-label={muted ? "Unmute" : "Mute"}
+                >
+                  {muted ? (
+                    <VolumeOff className="w-4 h-4" />
+                  ) : (
+                    <Volume className="w-4 h-4" />
+                  )}
+                </Button>
+              </Tooltip>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <PlayerPopovers
+                containerRef={containerRef}
+                popover={popover}
+                setPopover={setPopover}
+                partyState={partyState}
+                joinCode={joinCode}
+                setJoinCode={setJoinCode}
+                onCreateParty={() => void handleCreateParty()}
+                onJoinParty={() => void handleJoinParty()}
+                onLeaveParty={() => void handleLeaveParty()}
+                speed={speed}
+                onChangeSpeed={(nextSpeed) => {
+                  setSpeed(nextSpeed);
+                  if (videoRef.current) {
+                    videoRef.current.playbackRate = nextSpeed;
+                  }
+                }}
+                activeStream={player.stream}
+                allStreams={player.allStreams}
+                onSwitchStream={(nextStream) => {
+                  if (nextStream.playbackMode === "external") {
+                    window.open(
+                      nextStream.url,
+                      "_blank",
+                      "noopener,noreferrer",
+                    );
+                    toast(
+                      `Opened external stream from ${nextStream.providerName}`,
+                    );
+                    return;
+                  }
+                  if (nextStream.id !== player.stream.id) {
+                    fallbackResumeRef.current = null;
+                    startPositionRef.current =
+                      effectiveCurrentTime > 1 ? effectiveCurrentTime : null;
+                    switchPlayerStream(nextStream);
+                  }
+                }}
+                embeddedAudio={embeddedAudio}
+                activeAudioId={
+                  nativeVideo
+                    ? nativeActiveAudio
+                    : embeddedSnapshot?.activeAudio
+                }
+                audioBusy={
+                  nativeVideo ? false : (embeddedSnapshot?.audioBusy ?? false)
+                }
+                audioWarning={
+                  nativeVideo ? undefined : embeddedSnapshot?.audioWarning
+                }
+                onSelectEmbeddedAudio={handleSelectEmbeddedAudio}
+                embeddedSubtitles={embeddedSubtitles}
+                activeEmbeddedSub={activeEmbeddedSub}
+                embeddedSubtitleStatus={embeddedSubtitleStatus}
+                subtitleTracks={subtitleTracks}
+                selectedSubUrl={selectedSubUrl}
+                onSelectSubtitle={handleSelectSubtitle}
+                subtitleSettings={subtitleSettings}
+              />
+
+              <Tooltip
+                content={
+                  isFullscreen ? "Exit Fullscreen (F)" : "Fullscreen (F)"
+                }
+                container={containerRef}
+              >
+                <Button
+                  variant="iconSubtle"
+                  size="none"
+                  onClick={handleFullscreen}
+                  aria-label={
+                    isFullscreen ? "Exit fullscreen" : "Enter fullscreen"
+                  }
+                  className="p-2"
+                >
+                  <ArrowsExpand className="w-4 h-4" />
+                </Button>
+              </Tooltip>
+            </div>
+          </div>
+        </Surface>
+      </div>
+    </>
+  );
+
+  if (IS_OXREACT_DESKTOP_BUILD || nativeVideo) {
+    return (
+      <TooltipProvider delay={450} closeDelay={0} timeout={350}>
+        <div
           ref={containerRef}
           data-testid="aether-player-overlay"
           style={cueStyle}
@@ -785,460 +1411,42 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
           )}
           onMouseMove={bumpHud}
         >
-          <Hotkey
-            target="document"
-            disabled={popover !== null}
-            keys="Space"
-            action="togglePaused"
-          />
-          <Hotkey
-            target="document"
-            disabled={popover !== null}
-            keys="k"
-            action="togglePaused"
-          />
-          <Hotkey
-            target="document"
-            disabled={popover !== null}
-            keys="m"
-            action="toggleMuted"
-          />
-          <Hotkey
-            target="document"
-            disabled={popover !== null}
-            keys="f"
-            action="toggleFullscreen"
-          />
-          <Hotkey
-            target="document"
-            disabled={popover !== null}
-            keys="c"
-            action="toggleSubtitles"
-          />
-          <Hotkey
-            target="document"
-            disabled={popover !== null}
-            keys="i"
-            action="togglePictureInPicture"
-          />
-          <Hotkey
-            target="document"
-            disabled={popover !== null}
-            keys="ArrowLeft"
-            action="seekStep"
-            value={-10}
-          />
-          <Hotkey
-            target="document"
-            disabled={popover !== null}
-            keys="ArrowRight"
-            action="seekStep"
-            value={10}
-          />
-          <Hotkey
-            target="document"
-            disabled={popover !== null}
-            keys="j"
-            action="seekStep"
-            value={-10}
-          />
-          <Hotkey
-            target="document"
-            disabled={popover !== null}
-            keys="l"
-            action="seekStep"
-            value={10}
-          />
-          <Hotkey
-            target="document"
-            disabled={popover !== null}
-            keys="ArrowUp"
-            action="volumeStep"
-            value={0.1}
-          />
-          <Hotkey
-            target="document"
-            disabled={popover !== null}
-            keys="ArrowDown"
-            action="volumeStep"
-            value={-0.1}
-          />
-          <Gesture type="doubletap" action="toggleFullscreen" />
-
-          {/* Video.js 10 Player Surface */}
           <div
             onClick={() => setShowHud((h) => !h)}
+            onDoubleClick={handleFullscreen}
             className={cn(
               "absolute inset-0 flex items-center justify-center bg-canvas",
               hudVisible || paused ? "cursor-pointer" : "cursor-none",
             )}
           >
-            {isHLS ? (
-              <HlsJsVideo {...mediaProps}>
-                {selectedSubUrl &&
-                  !isAssSub &&
-                  activeEmbeddedSub === undefined && (
-                    <track
-                      kind="subtitles"
-                      src={withStreamAuth(selectedSubUrl)}
-                      default
-                      label="Subtitle"
-                    />
-                  )}
-              </HlsJsVideo>
-            ) : (
-              <Video {...mediaProps}>
-                {selectedSubUrl &&
-                  !isAssSub &&
-                  activeEmbeddedSub === undefined && (
-                    <track
-                      kind="subtitles"
-                      src={withStreamAuth(selectedSubUrl)}
-                      default
-                      label="Subtitle"
-                    />
-                  )}
-              </Video>
-            )}
+            <video {...mediaProps} />
           </div>
-
-        {/* Loading / buffering indicator */}
-        {(loadStage || (buffering && !paused)) && !playbackError && (
-          <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
-            <Badge tone="glass" shape="pill" mono className="px-4 py-2">
-              {loadStage === "preparing"
-                ? "Preparing browser audio…"
-                : loadStage === "tracks"
-                  ? "Inspecting tracks…"
-                  : "Buffering…"}
-            </Badge>
-          </div>
-        )}
-
-        {/* Playback / backend error overlay */}
-        {playbackError && (
-          <div className="absolute inset-0 z-20 flex items-center justify-center p-6 pointer-events-none">
-            <Surface
-              variant="elevated"
-              radius="3xl"
-              padding="lg"
-              className="max-w-md w-full space-y-4 text-center pointer-events-auto shadow-modal"
-            >
-              <div className="text-sm font-semibold text-danger">
-                Unable to play stream
-              </div>
-              <p className="text-xs text-ink-muted break-words font-mono">
-                {playbackError}
-              </p>
-              <div className="flex items-center justify-center gap-2">
-                <Button
-                  variant="accent"
-                  size="sm"
-                  onClick={() => setPopover("stream")}
-                >
-                  Switch Stream
-                </Button>
-                <Button variant="ghost" size="sm" onClick={handleClose}>
-                  Close
-                </Button>
-              </div>
-            </Surface>
-          </div>
-        )}
-
-        {/* Embedded Container Subtitle Overlay */}
-        {activeEmbeddedCue && (
-          <div
-            aria-hidden="true"
-            className={cn(
-              "pointer-events-none absolute inset-x-6 z-20 flex justify-center text-center",
-              hudVisible ? "bottom-32" : "bottom-10",
-            )}
-          >
-            <span
-              className="whitespace-pre-line rounded-lg px-3 py-1.5 text-ink leading-snug max-w-4xl"
-              style={{
-                fontSize: "var(--cue-font-size)",
-                backgroundColor: "var(--cue-bg)",
-              }}
-            >
-              {activeEmbeddedCue.text}
-            </span>
-          </div>
-        )}
-
-        {/* Live Stats for Nerds Overlay */}
-        {showStats && (
-          <PlayerStatsOverlay
-            stream={player.stream}
-            currentTime={effectiveCurrentTime}
-            duration={effectiveDuration}
-            speed={speed}
-            browserAudioLabel={browserAudioLabel}
-          />
-        )}
-
-        {/* Skip Intro / Credits Pill */}
-        {activeSkipSegment && (
-          <Button
-            variant="accent"
-            size="md"
-            onClick={() => handleSeek(activeSkipSegment.endSeconds)}
-            className="aether-player-chip absolute bottom-36 right-8 z-30 shadow-elevated"
-          >
-            Skip{" "}
-            {activeSkipSegment.kind === "intro"
-              ? "Intro"
-              : activeSkipSegment.kind === "recap"
-                ? "Recap"
-                : "Credits"}{" "}
-            →
-          </Button>
-        )}
-
-        {/* Top Glass HUD */}
-        <div
-          data-hidden={!hudVisible ? "true" : undefined}
-          onMouseEnter={() => {
-            hudHoveredRef.current = true;
-            if (hideHudTimer.current !== null) {
-              window.clearTimeout(hideHudTimer.current);
-              hideHudTimer.current = null;
-            }
-          }}
-          onMouseLeave={() => {
-            hudHoveredRef.current = false;
-            scheduleHudHide();
-          }}
-          className="aether-player-hud aether-player-hud-top absolute inset-x-0 top-0 z-30 p-5 sm:p-7 flex items-center justify-between gap-3 bg-gradient-to-b from-canvas/90 to-transparent"
-        >
-          <div className="flex items-center gap-3 min-w-0">
-            <Tooltip
-              content="Close (Esc)"
-              side="bottom"
-              container={containerRef}
-            >
-              <Button
-                variant="iconGlass"
-                size="iconLg"
-                onClick={handleClose}
-                aria-label="Close player"
-              >
-                <ArrowLeft className="w-4 h-4" />
-              </Button>
-            </Tooltip>
-            <div className="min-w-0">
-              <div className="text-sm sm:text-base font-bold truncate">
-                {player.media.title}
-              </div>
-              <div className="font-mono tabular-nums text-[10px] text-ink-muted truncate">
-                {player.episode
-                  ? `S${player.episode.seasonNumber} · E${player.episode.episodeNumber} — ${player.episode.title}`
-                  : `${player.media.releaseYear ?? ""}`}{" "}
-                · {player.stream.providerName}
-              </div>
-            </div>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <Button
-              variant="glass"
-              size="none"
-              onClick={() => setShowStats((s) => !s)}
-              className={cn(
-                "px-3 py-1.5 font-mono text-[10px] font-medium",
-                showStats
-                  ? "bg-success-soft border-success-border text-success"
-                  : "text-ink-secondary",
-              )}
-            >
-              Stats for Nerds
-            </Button>
-            {player.stream.resolution && (
-              <Badge
-                tone="neutral"
-                shape="pill"
-                mono
-                className="hidden sm:inline-flex px-3 py-1.5 bg-surface-elevated/85 border-line-strong text-warning"
-              >
-                {player.stream.resolution}
-                {player.stream.hdrFormat ? ` · ${player.stream.hdrFormat}` : ""}
-              </Badge>
-            )}
-          </div>
+          {playerHudAndOverlays}
         </div>
+      </TooltipProvider>
+    );
+  }
 
-        {/* Bottom Silky Glass HUD */}
-        <div
-          data-hidden={!hudVisible ? "true" : undefined}
-          onMouseEnter={() => {
-            hudHoveredRef.current = true;
-            if (hideHudTimer.current !== null) {
-              window.clearTimeout(hideHudTimer.current);
-              hideHudTimer.current = null;
-            }
-          }}
-          onMouseLeave={() => {
-            hudHoveredRef.current = false;
-            scheduleHudHide();
-          }}
-          className="aether-player-hud aether-player-hud-bottom absolute inset-x-0 bottom-0 z-30 px-5 sm:px-8 pb-6 pt-10 bg-gradient-to-t from-canvas via-canvas/80 to-transparent"
+  return (
+    <TooltipProvider delay={450} closeDelay={0} timeout={350}>
+      <Suspense fallback={null}>
+        <BrowserVideoSurface
+          containerRef={containerRef}
+          cueStyle={cueStyle}
+          hudVisible={hudVisible}
+          paused={paused}
+          popover={popover}
+          isHLS={isHLS}
+          selectedSubUrl={selectedSubUrl}
+          isAssSub={isAssSub}
+          activeEmbeddedSub={activeEmbeddedSub}
+          mediaProps={mediaProps}
+          onBumpHud={bumpHud}
+          onToggleHud={() => setShowHud((h) => !h)}
         >
-          <Surface
-            variant="glass"
-            radius="3xl"
-            padding="none"
-            className="max-w-5xl mx-auto p-4 space-y-3"
-          >
-            <PlayerTimeline
-              currentTime={effectiveCurrentTime}
-              duration={effectiveDuration}
-              segments={segments}
-              onSeek={handleSeek}
-            />
-
-            {/* Playback Controls + Base UI Popovers */}
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <Tooltip content="Back 10s" container={containerRef}>
-                  <Button
-                    variant="iconGhost"
-                    size="icon"
-                    onClick={() => handleSeek(effectiveCurrentTime - 10)}
-                    aria-label="Seek back 10 seconds"
-                  >
-                    <ArrowRotateLeft className="w-4 h-4" />
-                  </Button>
-                </Tooltip>
-                <Tooltip
-                  content={paused ? "Play (Space)" : "Pause (Space)"}
-                  container={containerRef}
-                >
-                  <Button
-                    variant="accent"
-                    size="none"
-                    onClick={handleTogglePlay}
-                    aria-label={paused ? "Play" : "Pause"}
-                    className="w-10 h-10 rounded-full"
-                  >
-                    {paused ? (
-                      <PlayFill className="w-4 h-4 ml-0.5" />
-                    ) : (
-                      <PauseFill className="w-4 h-4" />
-                    )}
-                  </Button>
-                </Tooltip>
-                <Tooltip content="Forward 10s" container={containerRef}>
-                  <Button
-                    variant="iconGhost"
-                    size="icon"
-                    onClick={() => handleSeek(effectiveCurrentTime + 10)}
-                    aria-label="Seek forward 10 seconds"
-                  >
-                    <ArrowRotateRight className="w-4 h-4" />
-                  </Button>
-                </Tooltip>
-                <Tooltip
-                  content={muted ? "Unmute" : "Mute"}
-                  container={containerRef}
-                >
-                  <Button
-                    variant="iconGhost"
-                    size="icon"
-                    onClick={() => {
-                      const v = videoRef.current;
-                      if (v) {
-                        v.muted = !v.muted;
-                        setMuted(v.muted);
-                      }
-                    }}
-                    aria-label={muted ? "Unmute" : "Mute"}
-                  >
-                    {muted ? (
-                      <VolumeOff className="w-4 h-4" />
-                    ) : (
-                      <Volume className="w-4 h-4" />
-                    )}
-                  </Button>
-                </Tooltip>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <PlayerPopovers
-                  containerRef={containerRef}
-                  popover={popover}
-                  setPopover={setPopover}
-                  partyState={partyState}
-                  joinCode={joinCode}
-                  setJoinCode={setJoinCode}
-                  onCreateParty={() => void handleCreateParty()}
-                  onJoinParty={() => void handleJoinParty()}
-                  onLeaveParty={() => void handleLeaveParty()}
-                  speed={speed}
-                  onChangeSpeed={(nextSpeed) => {
-                    setSpeed(nextSpeed);
-                    if (videoRef.current) {
-                      videoRef.current.playbackRate = nextSpeed;
-                    }
-                  }}
-                  activeStream={player.stream}
-                  allStreams={player.allStreams}
-                  onSwitchStream={(nextStream) => {
-                    if (nextStream.playbackMode === "external") {
-                      window.open(
-                        nextStream.url,
-                        "_blank",
-                        "noopener,noreferrer",
-                      );
-                      toast(
-                        `Opened external stream from ${nextStream.providerName}`,
-                      );
-                      return;
-                    }
-                    if (nextStream.id !== player.stream.id) {
-                      fallbackResumeRef.current = null;
-                      startPositionRef.current =
-                        effectiveCurrentTime > 1 ? effectiveCurrentTime : null;
-                      switchPlayerStream(nextStream);
-                    }
-                  }}
-                  embeddedAudio={embeddedAudio}
-                  activeAudioId={embeddedSnapshot?.activeAudio}
-                  audioBusy={embeddedSnapshot?.audioBusy ?? false}
-                  audioWarning={embeddedSnapshot?.audioWarning}
-                  onSelectEmbeddedAudio={handleSelectEmbeddedAudio}
-                  embeddedSubtitles={embeddedSubtitles}
-                  activeEmbeddedSub={activeEmbeddedSub}
-                  embeddedSubtitleStatus={embeddedSubtitleStatus}
-                  subtitleTracks={subtitleTracks}
-                  selectedSubUrl={selectedSubUrl}
-                  onSelectSubtitle={handleSelectSubtitle}
-                  subtitleSettings={subtitleSettings}
-                />
-
-                <Tooltip
-                  content={
-                    isFullscreen ? "Exit Fullscreen (F)" : "Fullscreen (F)"
-                  }
-                  container={containerRef}
-                >
-                  <Button
-                    variant="iconSubtle"
-                    size="none"
-                    onClick={handleFullscreen}
-                    aria-label={
-                      isFullscreen ? "Exit fullscreen" : "Enter fullscreen"
-                    }
-                    className="p-2"
-                  >
-                    <ArrowsExpand className="w-4 h-4" />
-                  </Button>
-                </Tooltip>
-              </div>
-            </div>
-          </Surface>
-        </div>
-      </Container>
-      </VideoPlayer>
+          {playerHudAndOverlays}
+        </BrowserVideoSurface>
+      </Suspense>
     </TooltipProvider>
   );
 }

@@ -86,7 +86,10 @@ function ButtonLinkBase({
   ...props
 }: ButtonLinkAnchorProps) {
   return (
-    <a className={cn(buttonVariants({ variant, size }), className)} {...props} />
+    <a
+      className={cn(buttonVariants({ variant, size }), className)}
+      {...props}
+    />
   );
 }
 

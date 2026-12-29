@@ -57,18 +57,25 @@ build-web:
 # Build both backend and frontend
 build: build-web build-api
 
-# Build the native Aether desktop client (Go 1.27.3+)
+# Build the native Aether desktop client (Oxreact + libmpv)
 build-desktop:
     mkdir -p bin
-    cd desktop && CGO_ENABLED=0 go build -trimpath -o "../bin/aether-desktop$(go env GOEXE)" .
+    VITE_OXREACT_DESKTOP=1 bun run --cwd web build
+    OXREACT_BIN="${OXREACT_BIN:-$( [ -x ../oxreact/target/debug/oxreact ] && echo ../oxreact/target/debug/oxreact || echo oxreact )}"; \
+    "$OXREACT_BIN" build desktop --skip-app-build --no-installer --developer-hooks
 
-# Open the native client against a running Aether server
+# Open the native Oxreact desktop client against a running Aether server
 desktop:
-    cd desktop && CGO_ENABLED=0 go run .
+    ./bin/aether-desktop
 
-# Test the native desktop client without a display
+# Run Oxreact desktop client in development mode
+dev-desktop:
+    OXREACT_BIN="${OXREACT_BIN:-$( [ -x ../oxreact/target/debug/oxreact ] && echo ../oxreact/target/debug/oxreact || echo oxreact )}"; \
+    "$OXREACT_BIN" dev desktop
+
+# Test the native Oxreact desktop module without a display
 test-desktop:
-    cd desktop && CGO_ENABLED=0 go test ./...
+    cargo test --manifest-path desktop/native/Cargo.toml
 
 # Run Go API and Vite frontend dev server together
 dev:

@@ -10,6 +10,11 @@ import {
 } from "@gravity-ui/icons";
 import { toast } from "sonner";
 import { api, extractErrorMessage } from "@/api/client";
+import {
+  getServerOrigin,
+  isOxreactDesktop,
+  setServerOrigin,
+} from "@/api/origin";
 import { setSession } from "@/state/store";
 import {
   Button,
@@ -31,6 +36,8 @@ const AUTH_TABS = [
 
 export function AuthPage() {
   const [mode, setMode] = useState<AuthMode>("login");
+  const desktopMode = isOxreactDesktop();
+  const [serverUrl, setServerUrl] = useState(() => getServerOrigin());
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -72,8 +79,22 @@ export function AuthPage() {
     retry: false,
   });
 
+  const applyServerUrl = (): boolean => {
+    if (!desktopMode) return true;
+    const saved = setServerOrigin(serverUrl);
+    if (!saved) {
+      toast.error(
+        "Server URL must be an HTTP(S) origin, e.g. http://127.0.0.1:8096",
+      );
+      return false;
+    }
+    setServerUrl(saved);
+    return true;
+  };
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!applyServerUrl()) return;
     if (!username.trim() || !password) return;
     setSubmitting(true);
     try {
@@ -93,6 +114,7 @@ export function AuthPage() {
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!applyServerUrl()) return;
     if (!username.trim() || !email.trim() || password.length < 8) {
       toast.error("Username, valid email, and password (8+ chars) required");
       return;
@@ -114,6 +136,7 @@ export function AuthPage() {
   };
 
   const startDeviceFlow = async () => {
+    if (!applyServerUrl()) return;
     setSubmitting(true);
     try {
       const { data, error } = await api.POST("/auth/device/code", {
@@ -182,6 +205,22 @@ export function AuthPage() {
             size="md"
             className="w-full bg-canvas"
           />
+
+          {desktopMode && (
+            <FormField label="AETHER Server URL" htmlFor="desktop-server-url">
+              <Input
+                id="desktop-server-url"
+                data-testid="desktop-server-url"
+                value={serverUrl}
+                onChange={(e) => setServerUrl(e.target.value)}
+                onBlur={() => {
+                  const saved = setServerOrigin(serverUrl);
+                  if (saved) setServerUrl(saved);
+                }}
+                placeholder="http://127.0.0.1:8096"
+              />
+            </FormField>
+          )}
 
           {mode === "login" && (
             <Form onSubmit={(e) => void handleLogin(e)}>

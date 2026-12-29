@@ -92,7 +92,9 @@ export function HorizontalShelf({
             </h2>
           )}
           {subtitle && (
-            <p className="text-xs text-ink-subtle truncate mt-0.5">{subtitle}</p>
+            <p className="text-xs text-ink-subtle truncate mt-0.5">
+              {subtitle}
+            </p>
           )}
         </div>
 

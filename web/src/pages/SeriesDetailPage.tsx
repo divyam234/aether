@@ -483,14 +483,13 @@ export function SeriesDetailPage({ mediaId }: { mediaId: string }) {
                         <div className="font-mono tabular-nums text-[10px] text-ink-faint">
                           {[
                             ep.airDate
-                              ? new Date(`${ep.airDate}T00:00:00`).toLocaleDateString(
-                                  undefined,
-                                  {
-                                    month: "short",
-                                    day: "numeric",
-                                    year: "numeric",
-                                  },
-                                )
+                              ? new Date(
+                                  `${ep.airDate}T00:00:00`,
+                                ).toLocaleDateString(undefined, {
+                                  month: "short",
+                                  day: "numeric",
+                                  year: "numeric",
+                                })
                               : null,
                             ep.runtimeSeconds
                               ? `${Math.round(ep.runtimeSeconds / 60)} min`

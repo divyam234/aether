@@ -12,6 +12,7 @@ import {
   type WatchPartyEvent,
 } from "@/state/store";
 import type { ServerTelemetry } from "@/api/client";
+import { resolveServerUrl } from "@/api/origin";
 
 interface RawSSEEnvelope {
   type: string;
@@ -29,7 +30,9 @@ export function useAetherSSE() {
       return;
     }
 
-    const url = `/stream/events?token=${encodeURIComponent(accessToken)}`;
+    const url = resolveServerUrl(
+      `/stream/events?token=${encodeURIComponent(accessToken)}`,
+    );
     const es = new EventSource(url);
 
     es.onopen = () => {
