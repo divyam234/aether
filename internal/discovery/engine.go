@@ -407,7 +407,7 @@ func (e *Engine) fetchRemoteShelves(ctx context.Context, states map[string]provi
 				}
 				d := def
 				jobs = append(jobs, func() *Shelf {
-					catItems, _, err := e.catalog.ListShelfPage(ctx, d.key, 1, 24)
+					catItems, _, err := e.catalog.ListShelfPage(ctx, d.key, 1, 60)
 					if err != nil || len(catItems) == 0 {
 						return nil
 					}

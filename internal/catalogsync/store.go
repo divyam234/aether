@@ -440,7 +440,12 @@ WHERE id = $1
 	return &item, nil
 }
 
-// SearchItems performs local Postgres title search against catalog_items.
+// SearchItems performs multi-signal local Postgres search against catalog_items:
+//   - Direct external ID lookup (tt0133093 / tmdb:603 / tmdb:movie:603)
+//   - Weighted full-text search across title, original_title, directors, cast,
+//     studios, genres, release_year, tagline, and overview
+//   - Typo-tolerant pg_trgm similarity + prefix/substring matching
+//   - Popularity & rating tie-breaking
 func (s *Syncer) SearchItems(ctx context.Context, kind, title string, year int, limit int) ([]CatalogItem, error) {
 	if limit <= 0 || limit > 50 {
 		limit = 10
@@ -449,17 +454,72 @@ func (s *Syncer) SearchItems(ctx context.Context, kind, title string, year int, 
 	if q == "" {
 		return nil, nil
 	}
-	rows, err := s.pool.Query(ctx, gendb.RenderSchema(`
+
+	// Fast path: direct IMDb ID lookup (e.g. tt0133093)
+	lowerQ := strings.ToLower(q)
+	if strings.HasPrefix(lowerQ, "tt") && len(lowerQ) >= 7 && isDigits(lowerQ[2:]) {
+		rows, err := s.pool.Query(ctx, gendb.RenderSchema(`
 SELECT metadata
 FROM /* TEMPLATE: schema */catalog_items
 WHERE ($1 = '' OR kind = $1)
-  AND (LOWER(title) = LOWER($2) OR LOWER(original_title) = LOWER($2) OR title ILIKE '%' || $2 || '%' OR original_title ILIKE '%' || $2 || '%')
-  AND ($3 = 0 OR ABS(release_year - $3) <= 1)
+  AND ext->>'imdb' = $2
+LIMIT $3
+`), kind, lowerQ, limit)
+		if err != nil {
+			return nil, err
+		}
+		defer rows.Close()
+		return scanMetadataItems(rows)
+	}
+
+	// Fast path: direct TMDB ID lookup (e.g. tmdb:603 or tmdb:movie:603)
+	if strings.HasPrefix(lowerQ, "tmdb:") {
+		parts := strings.Split(lowerQ, ":")
+		tmdbID := parts[len(parts)-1]
+		if isDigits(tmdbID) {
+			if len(parts) == 3 && (parts[1] == "movie" || parts[1] == "series") && kind == "" {
+				kind = parts[1]
+			}
+			rows, err := s.pool.Query(ctx, gendb.RenderSchema(`
+SELECT metadata
+FROM /* TEMPLATE: schema */catalog_items
+WHERE ($1 = '' OR kind = $1)
+  AND ext->>'tmdb' = $2
+LIMIT $3
+`), kind, tmdbID, limit)
+			if err != nil {
+				return nil, err
+			}
+			defer rows.Close()
+			return scanMetadataItems(rows)
+		}
+	}
+
+	rows, err := s.pool.Query(ctx, gendb.RenderSchema(`
+WITH q AS (
+  SELECT websearch_to_tsquery('english', $2) AS tsq
+)
+SELECT c.metadata
+FROM /* TEMPLATE: schema */catalog_items c, q
+WHERE ($1 = '' OR c.kind = $1)
+  AND ($3 = 0 OR ABS(c.release_year - $3) <= 1)
+  AND (
+    c.search_vector @@ q.tsq
+    OR c.title % $2
+    OR c.original_title % $2
+    OR c.title ILIKE '%' || $2 || '%'
+    OR c.original_title ILIKE '%' || $2 || '%'
+  )
 ORDER BY
-  CASE WHEN LOWER(title) = LOWER($2) OR LOWER(original_title) = LOWER($2) THEN 0 ELSE 1 END,
-  CASE WHEN $3 > 0 AND release_year = $3 THEN 0 ELSE 1 END,
-  votes DESC,
-  rating DESC
+  (
+    CASE WHEN LOWER(c.title) = LOWER($2) OR LOWER(c.original_title) = LOWER($2) THEN 100.0 ELSE 0.0 END
+    + CASE WHEN LOWER(c.title) LIKE LOWER($2) || '%' THEN 30.0 ELSE 0.0 END
+    + CASE WHEN $3 > 0 AND c.release_year = $3 THEN 25.0 ELSE 0.0 END
+    + COALESCE(ts_rank_cd(c.search_vector, q.tsq, 32), 0.0) * 40.0
+    + GREATEST(word_similarity($2, c.title), word_similarity($2, c.original_title)) * 30.0
+    + LN(GREATEST(c.votes, 1) + 1) * 1.5
+    + c.rating * 0.5
+  ) DESC
 LIMIT $4
 `), kind, q, year, limit)
 	if err != nil {
@@ -467,6 +527,18 @@ LIMIT $4
 	}
 	defer rows.Close()
 	return scanMetadataItems(rows)
+}
+
+func isDigits(s string) bool {
+	if s == "" {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return false
+		}
+	}
+	return true
 }
 
 // DiscoverOptions defines local Postgres filtering over catalog_items.

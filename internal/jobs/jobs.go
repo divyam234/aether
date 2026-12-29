@@ -5,10 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"log/slog"
-	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -32,8 +30,6 @@ import (
 const (
 	QueueScan        = "scan"
 	QueueProbe       = "probe"
-	QueueEnrichment  = "enrichment"
-	QueueHeavyMedia  = "heavy_media"
 	QueueMaintenance = "maintenance"
 )
 
@@ -67,59 +63,6 @@ type ProbeFileArgs struct {
 func (ProbeFileArgs) Kind() string { return "aether.probe_file" }
 func (ProbeFileArgs) InsertOpts() river.InsertOpts {
 	return river.InsertOpts{Queue: QueueProbe, MaxAttempts: 3}
-}
-
-type MatchMetadataArgs struct {
-	MediaItemID uuid.UUID `json:"media_item_id"`
-	MediaFileID uuid.UUID `json:"media_file_id"`
-	MediaKind   string    `json:"media_kind"`
-	Title       string    `json:"title"`
-	Year        int       `json:"year,omitempty"`
-}
-
-func (MatchMetadataArgs) Kind() string { return "aether.match_metadata" }
-func (MatchMetadataArgs) InsertOpts() river.InsertOpts {
-	return river.InsertOpts{Queue: QueueEnrichment, MaxAttempts: 3}
-}
-
-type FetchArtworkArgs struct {
-	MediaItemID uuid.UUID `json:"media_item_id"`
-	PosterURL   string    `json:"poster_url,omitempty"`
-	BackdropURL string    `json:"backdrop_url,omitempty"`
-}
-
-func (FetchArtworkArgs) Kind() string { return "aether.fetch_artwork" }
-func (FetchArtworkArgs) InsertOpts() river.InsertOpts {
-	return river.InsertOpts{Queue: QueueEnrichment, MaxAttempts: 3}
-}
-
-type GenerateThumbnailsArgs struct {
-	MediaItemID uuid.UUID `json:"media_item_id"`
-	MediaFileID uuid.UUID `json:"media_file_id"`
-}
-
-func (GenerateThumbnailsArgs) Kind() string { return "aether.generate_thumbnails" }
-func (GenerateThumbnailsArgs) InsertOpts() river.InsertOpts {
-	return river.InsertOpts{Queue: QueueHeavyMedia, MaxAttempts: 2}
-}
-
-type ExtractSubtitlesArgs struct {
-	MediaFileID uuid.UUID `json:"media_file_id"`
-}
-
-func (ExtractSubtitlesArgs) Kind() string { return "aether.extract_subtitles" }
-func (ExtractSubtitlesArgs) InsertOpts() river.InsertOpts {
-	return river.InsertOpts{Queue: QueueEnrichment, MaxAttempts: 2}
-}
-
-type FinalizeMediaArgs struct {
-	MediaItemID uuid.UUID `json:"media_item_id"`
-	MediaFileID uuid.UUID `json:"media_file_id"`
-}
-
-func (FinalizeMediaArgs) Kind() string { return "aether.finalize_media" }
-func (FinalizeMediaArgs) InsertOpts() river.InsertOpts {
-	return river.InsertOpts{Queue: QueueEnrichment, MaxAttempts: 3}
 }
 
 type MaintenanceCleanupArgs struct {
@@ -209,11 +152,6 @@ func NewManager(deps Deps) (*Manager, error) {
 	workers := river.NewWorkers()
 	river.AddWorker(workers, river.WorkFunc(m.workScanLibrary))
 	river.AddWorker(workers, river.WorkFunc(m.workProbeFile))
-	river.AddWorker(workers, river.WorkFunc(m.workMatchMetadata))
-	river.AddWorker(workers, river.WorkFunc(m.workFetchArtwork))
-	river.AddWorker(workers, river.WorkFunc(m.workGenerateThumbnails))
-	river.AddWorker(workers, river.WorkFunc(m.workExtractSubtitles))
-	river.AddWorker(workers, river.WorkFunc(m.workFinalizeMedia))
 	river.AddWorker(workers, river.WorkFunc(m.workMaintenanceCleanup))
 	river.AddWorker(workers, &syncCatalogWorker{m: m})
 
@@ -230,8 +168,6 @@ func NewManager(deps Deps) (*Manager, error) {
 			Queues: map[string]river.QueueConfig{
 				QueueScan:        {MaxWorkers: 2},
 				QueueProbe:       {MaxWorkers: 4},
-				QueueEnrichment:  {MaxWorkers: 4},
-				QueueHeavyMedia:  {MaxWorkers: 2},
 				QueueMaintenance: {MaxWorkers: 1},
 			},
 		},
@@ -292,60 +228,24 @@ func (m *Manager) EnqueueCatalogSync(ctx context.Context) (int64, error) {
 	return res.Job.ID, nil
 }
 
-// EnqueueMediaEnrichment triggers an on-demand riverworkflow DAG for a single media item
-// (used by POST /api/v1/media/{id}/identify and POST /api/v1/media/{id}/refresh).
-func (m *Manager) EnqueueMediaEnrichment(ctx context.Context, mediaItemID, mediaFileID uuid.UUID, mediaKind, title string, year int) (int64, error) {
-	tx, err := m.pool.Begin(ctx)
-	if err != nil {
-		return 0, err
+// EnrichMediaItem matches a local media item synchronously against the local
+// Postgres catalog (and optional sidecar .nfo), refreshes its search vector,
+// and publishes a library.item_ready event.
+func (m *Manager) EnrichMediaItem(ctx context.Context, mediaItemID, mediaFileID uuid.UUID, mediaKind, title string, year int) error {
+	if err := m.matchMetadataInline(ctx, mediaItemID, mediaFileID, mediaKind, title, year); err != nil {
+		return err
 	}
-	wf := m.Client.NewWorkflow(&riverpro.WorkflowOpts{
-		Name: fmt.Sprintf("refresh_%s", mediaItemID.String()),
+	if err := m.q.RefreshMediaItemSearchVector(ctx, mediaItemID); err != nil {
+		return err
+	}
+	if m.onMediaReady != nil {
+		m.onMediaReady(ctx, mediaItemID)
+	}
+	m.publish("library.item_ready", map[string]any{
+		"mediaItemId": mediaItemID,
+		"mediaFileId": mediaFileID,
 	})
-	wf.Add("match_metadata", MatchMetadataArgs{
-		MediaItemID: mediaItemID,
-		MediaFileID: mediaFileID,
-		MediaKind:   mediaKind,
-		Title:       title,
-		Year:        year,
-	}, nil, nil)
-	wf.Add("fetch_artwork", FetchArtworkArgs{
-		MediaItemID: mediaItemID,
-	}, nil, &riverpro.WorkflowTaskOpts{Deps: []string{"match_metadata"}})
-
-	finalDeps := []string{"fetch_artwork"}
-	if mediaFileID != uuid.Nil {
-		wf.Add("generate_thumbnails", GenerateThumbnailsArgs{
-			MediaItemID: mediaItemID,
-			MediaFileID: mediaFileID,
-		}, nil, &riverpro.WorkflowTaskOpts{Deps: []string{"match_metadata"}})
-		wf.Add("extract_subtitles", ExtractSubtitlesArgs{
-			MediaFileID: mediaFileID,
-		}, nil, &riverpro.WorkflowTaskOpts{Deps: []string{"match_metadata"}})
-		finalDeps = append(finalDeps, "generate_thumbnails", "extract_subtitles")
-	}
-	wf.Add("finalize_media", FinalizeMediaArgs{
-		MediaItemID: mediaItemID,
-		MediaFileID: mediaFileID,
-	}, nil, &riverpro.WorkflowTaskOpts{Deps: finalDeps})
-
-	prepared, err := wf.Prepare(ctx)
-	if err != nil {
-		_ = tx.Rollback(ctx)
-		return 0, fmt.Errorf("prepare refresh workflow: %w", err)
-	}
-	res, err := m.Client.InsertManyTx(ctx, tx, prepared.Jobs)
-	if err != nil {
-		_ = tx.Rollback(ctx)
-		return 0, fmt.Errorf("insert refresh workflow: %w", err)
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return 0, err
-	}
-	if len(res) > 0 {
-		return res[0].Job.ID, nil
-	}
-	return 0, nil
+	return nil
 }
 
 // =============================================================================
@@ -666,63 +566,22 @@ func (m *Manager) workProbeFile(ctx context.Context, job *river.Job[ProbeFileArg
 		return err
 	}
 
-	// Atomically enqueue Stage 3 Enrichment DAG via riverworkflow.
-	wf := m.Client.NewWorkflow(&riverpro.WorkflowOpts{
-		Name: fmt.Sprintf("enrich_%s", item.ID.String()),
-	})
-	wf.Add("match_metadata", MatchMetadataArgs{
-		MediaItemID: item.ID,
-		MediaFileID: mf.ID,
-		MediaKind:   parsed.Kind,
-		Title:       parsed.Title,
-		Year:        parsed.Year,
-	}, nil, nil)
-
-	wf.Add("fetch_artwork", FetchArtworkArgs{
-		MediaItemID: item.ID,
-	}, nil, &riverpro.WorkflowTaskOpts{
-		Deps: []string{"match_metadata"},
-	})
-
-	wf.Add("generate_thumbnails", GenerateThumbnailsArgs{
-		MediaItemID: item.ID,
-		MediaFileID: mf.ID,
-	}, nil, &riverpro.WorkflowTaskOpts{
-		Deps: []string{"match_metadata"},
-	})
-
-	wf.Add("extract_subtitles", ExtractSubtitlesArgs{
-		MediaFileID: mf.ID,
-	}, nil, &riverpro.WorkflowTaskOpts{
-		Deps: []string{"match_metadata"},
-	})
-
-	wf.Add("finalize_media", FinalizeMediaArgs{
-		MediaItemID: item.ID,
-		MediaFileID: mf.ID,
-	}, nil, &riverpro.WorkflowTaskOpts{
-		Deps: []string{"fetch_artwork", "generate_thumbnails", "extract_subtitles"},
-	})
-
-	prepared, err := wf.Prepare(ctx)
-	if err != nil {
-		_ = tx.Rollback(ctx)
-		return fmt.Errorf("prepare enrichment workflow: %w", err)
-	}
-	if _, err := m.Client.InsertManyTx(ctx, tx, prepared.Jobs); err != nil {
-		_ = tx.Rollback(ctx)
-		return fmt.Errorf("insert enrichment workflow: %w", err)
+	if err := tx.Commit(ctx); err != nil {
+		return err
 	}
 
-	return tx.Commit(ctx)
+	if err := m.EnrichMediaItem(ctx, item.ID, mf.ID, parsed.Kind, parsed.Title, parsed.Year); err != nil {
+		m.logger.Warn("inline catalog match failed after probe", "media_item_id", item.ID, "err", err)
+	}
+	return nil
 }
 
 // =============================================================================
-// Stage 3: Enrichment DAG Workers
+// Inline Local Catalog Matching
 // =============================================================================
 
-func (m *Manager) workMatchMetadata(ctx context.Context, job *river.Job[MatchMetadataArgs]) error {
-	existing, err := m.q.GetMediaItem(ctx, job.Args.MediaItemID)
+func (m *Manager) matchMetadataInline(ctx context.Context, mediaItemID, mediaFileID uuid.UUID, mediaKind, inputTitle string, inputYear int) error {
+	existing, err := m.q.GetMediaItem(ctx, mediaItemID)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
@@ -734,8 +593,8 @@ func (m *Manager) workMatchMetadata(ctx context.Context, job *river.Job[MatchMet
 	}
 
 	var nfo *scanner.NFOMetadata
-	if job.Args.MediaFileID != uuid.Nil {
-		if mf, mfErr := m.q.GetMediaFile(ctx, job.Args.MediaFileID); mfErr == nil {
+	if mediaFileID != uuid.Nil {
+		if mf, mfErr := m.q.GetMediaFile(ctx, mediaFileID); mfErr == nil {
 			nfo, _ = scanner.DiscoverAndParseNFO(mf.FilePath)
 		}
 	}
@@ -757,14 +616,14 @@ func (m *Manager) workMatchMetadata(ctx context.Context, job *river.Job[MatchMet
 		var matchErr error
 		if tmdbID := strings.TrimSpace(extIDs["tmdb"]); tmdbID != "" {
 			if byID, ok := m.meta.(scanner.MetadataByIDProvider); ok {
-				match, matchErr = byID.FetchByTMDBID(ctx, job.Args.MediaKind, tmdbID)
+				match, matchErr = byID.FetchByTMDBID(ctx, mediaKind, tmdbID)
 			}
 		}
 		if match == nil {
-			match, matchErr = m.meta.Match(ctx, job.Args.MediaKind, job.Args.Title, job.Args.Year)
+			match, matchErr = m.meta.Match(ctx, mediaKind, inputTitle, inputYear)
 		}
 		if matchErr != nil && match == nil {
-			m.logger.Warn("metadata match failed, continuing with local metadata", "title", job.Args.Title, "err", matchErr)
+			m.logger.Warn("metadata match failed, continuing with local metadata", "title", inputTitle, "err", matchErr)
 		}
 	}
 
@@ -772,7 +631,7 @@ func (m *Manager) workMatchMetadata(ctx context.Context, job *river.Job[MatchMet
 		return nil
 	}
 
-	title := job.Args.Title
+	title := inputTitle
 	var origTitleStr, overviewStr, taglineStr, contentRatingStr string
 	var yearVal, runtimeVal int
 	var ratingVal float64
@@ -868,7 +727,7 @@ func (m *Manager) workMatchMetadata(ctx context.Context, job *river.Job[MatchMet
 	}
 
 	if _, err := m.q.UpdateMediaItemRichMetadata(ctx, gendb.UpdateMediaItemRichMetadataParams{
-		ID:                job.Args.MediaItemID,
+		ID:                mediaItemID,
 		Title:             title,
 		OriginalTitle:     origTitle,
 		Overview:          overview,
@@ -904,7 +763,7 @@ func (m *Manager) workMatchMetadata(ctx context.Context, job *river.Job[MatchMet
 			charName = pgtype.Text{String: c.CharacterName, Valid: true}
 		}
 		_ = m.q.UpsertMediaCredit(ctx, gendb.UpsertMediaCreditParams{
-			MediaItemID:   job.Args.MediaItemID,
+			MediaItemID:   mediaItemID,
 			PersonID:      person.ID,
 			Role:          c.Role,
 			CharacterName: charName,
@@ -912,171 +771,6 @@ func (m *Manager) workMatchMetadata(ctx context.Context, job *river.Job[MatchMet
 		})
 	}
 
-	if match != nil && (match.PosterURL != "" || match.BackdropURL != "") {
-		return river.RecordOutput(ctx, map[string]string{
-			"poster_url":   match.PosterURL,
-			"backdrop_url": match.BackdropURL,
-		})
-	}
-	return nil
-}
-
-func (m *Manager) workFetchArtwork(ctx context.Context, job *river.Job[FetchArtworkArgs]) error {
-	posterURL := job.Args.PosterURL
-	backdropURL := job.Args.BackdropURL
-
-	if posterURL == "" && backdropURL == "" {
-		// Check if upstream match_metadata recorded artwork URLs via workflow metadata.
-		var wfMeta struct {
-			WorkflowID string `json:"workflow_id"`
-		}
-		if json.Unmarshal(job.Metadata, &wfMeta) == nil && wfMeta.WorkflowID != "" {
-			wf := m.Client.NewWorkflow(&riverpro.WorkflowOpts{ID: wfMeta.WorkflowID})
-			if deps, err := wf.LoadDeps(ctx, "fetch_artwork", nil); err == nil {
-				var out map[string]string
-				if deps.Output("match_metadata", &out) == nil {
-					posterURL = out["poster_url"]
-					backdropURL = out["backdrop_url"]
-				}
-			}
-		}
-	}
-
-	if posterURL == "" && backdropURL == "" {
-		return nil
-	}
-
-	httpClient := &http.Client{Timeout: 8 * time.Second}
-	var posterKey, backdropKey pgtype.Text
-	accent := "#FFFFFF"
-
-	if posterURL != "" {
-		if raw, err := downloadBytes(ctx, httpClient, posterURL); err == nil && len(raw) > 0 {
-			if key, _, err := m.cache.PutBytes("artwork", "jpg", raw); err == nil {
-				posterKey = pgtype.Text{String: key, Valid: true}
-				accent = media.ExtractAccentColor(raw)
-			}
-		}
-	}
-	if backdropURL != "" {
-		if raw, err := downloadBytes(ctx, httpClient, backdropURL); err == nil && len(raw) > 0 {
-			if key, _, err := m.cache.PutBytes("artwork", "jpg", raw); err == nil {
-				backdropKey = pgtype.Text{String: key, Valid: true}
-				if accent == "#FFFFFF" {
-					accent = media.ExtractAccentColor(raw)
-				}
-			}
-		}
-	}
-
-	if !posterKey.Valid && !backdropKey.Valid {
-		return nil
-	}
-	_, err := m.q.UpdateMediaItemArtwork(ctx, gendb.UpdateMediaItemArtworkParams{
-		ID:          job.Args.MediaItemID,
-		PosterKey:   posterKey,
-		BackdropKey: backdropKey,
-		AccentColor: accent,
-	})
-	return err
-}
-
-func (m *Manager) workGenerateThumbnails(ctx context.Context, job *river.Job[GenerateThumbnailsArgs]) error {
-	mf, err := m.q.GetMediaFile(ctx, job.Args.MediaFileID)
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil
-		}
-		return err
-	}
-
-	bundle, err := m.prober.GenerateThumbnailsAndTrickplay(ctx, mf.ID.String(), mf.FilePath)
-	if err != nil {
-		return err
-	}
-
-	var thumbKey, spriteKey, vttKey pgtype.Text
-	if bundle.ThumbnailKey != "" {
-		thumbKey = pgtype.Text{String: bundle.ThumbnailKey, Valid: true}
-	}
-	if bundle.SpriteKey != "" {
-		spriteKey = pgtype.Text{String: bundle.SpriteKey, Valid: true}
-	}
-	if bundle.VTTKey != "" {
-		vttKey = pgtype.Text{String: bundle.VTTKey, Valid: true}
-	}
-
-	if _, err := m.q.UpdateMediaFileThumbnails(ctx, gendb.UpdateMediaFileThumbnailsParams{
-		ID:           mf.ID,
-		ThumbnailKey: thumbKey,
-		SpriteKey:    spriteKey,
-		VttKey:       vttKey,
-	}); err != nil {
-		return err
-	}
-
-	if mf.EpisodeID.Valid && thumbKey.Valid {
-		_ = m.q.UpdateEpisodeStill(ctx, gendb.UpdateEpisodeStillParams{
-			ID:       mf.EpisodeID.UUID,
-			StillKey: thumbKey,
-		})
-	}
-
-	// If item still has default #FFFFFF accent color or no poster, populate from video frame.
-	if item, err := m.q.GetMediaItem(ctx, job.Args.MediaItemID); err == nil {
-		var posterArg pgtype.Text
-		accentVal := item.AccentColor
-		changed := false
-		if !item.PosterKey.Valid && thumbKey.Valid {
-			posterArg = thumbKey
-			changed = true
-		}
-		if item.AccentColor == "#FFFFFF" && bundle.AccentColor != "" && bundle.AccentColor != "#FFFFFF" {
-			accentVal = bundle.AccentColor
-			changed = true
-		}
-		if changed {
-			_, _ = m.q.UpdateMediaItemArtwork(ctx, gendb.UpdateMediaItemArtworkParams{
-				ID:          item.ID,
-				PosterKey:   posterArg,
-				AccentColor: accentVal,
-			})
-		}
-	}
-
-	return nil
-}
-
-func (m *Manager) workExtractSubtitles(ctx context.Context, job *river.Job[ExtractSubtitlesArgs]) error {
-	mf, err := m.q.GetMediaFile(ctx, job.Args.MediaFileID)
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil
-		}
-		return err
-	}
-	tracks := m.prober.CacheSidecarSubtitles(mf.FilePath)
-	if len(tracks) == 0 {
-		return nil
-	}
-	b, _ := json.Marshal(tracks)
-	return m.q.UpdateMediaFileSubtitles(ctx, gendb.UpdateMediaFileSubtitlesParams{
-		ID:             mf.ID,
-		SubtitleTracks: b,
-	})
-}
-
-func (m *Manager) workFinalizeMedia(ctx context.Context, job *river.Job[FinalizeMediaArgs]) error {
-	if err := m.q.RefreshMediaItemSearchVector(ctx, job.Args.MediaItemID); err != nil {
-		return err
-	}
-	if m.onMediaReady != nil {
-		m.onMediaReady(ctx, job.Args.MediaItemID)
-	}
-	m.publish("library.item_ready", map[string]any{
-		"mediaItemId": job.Args.MediaItemID,
-		"mediaFileId": job.Args.MediaFileID,
-	})
 	return nil
 }
 
@@ -1138,20 +832,4 @@ func (m *Manager) publish(eventType string, payload any) {
 	if m.hub != nil {
 		m.hub.Publish(eventType, payload)
 	}
-}
-
-func downloadBytes(ctx context.Context, client *http.Client, url string) ([]byte, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-	if err != nil {
-		return nil, err
-	}
-	resp, err := client.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("status %d", resp.StatusCode)
-	}
-	return io.ReadAll(io.LimitReader(resp.Body, 15<<20))
 }

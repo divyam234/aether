@@ -18,14 +18,11 @@ FROM /* TEMPLATE: schema */media_items m
 WHERE ($1::text IS NULL OR m.kind = $1::text)
   AND m.content_rating_rank <= $2::smallint
   AND ($3::text IS NULL OR $3::text = ANY(m.genres))
-  AND (
-      $4::uuid IS NULL
-      OR EXISTS (
-          SELECT 1 FROM /* TEMPLATE: schema */media_files mf
-          WHERE mf.media_item_id = m.id
-            AND mf.library_id = $4::uuid
-            AND mf.missing_since IS NULL
-      )
+  AND EXISTS (
+      SELECT 1 FROM /* TEMPLATE: schema */media_files mf
+      WHERE mf.media_item_id = m.id
+        AND ($4::uuid IS NULL OR mf.library_id = $4::uuid)
+        AND mf.missing_since IS NULL
   )
 `
 
@@ -718,14 +715,11 @@ FROM /* TEMPLATE: schema */media_items m
 WHERE ($3::text IS NULL OR m.kind = $3::text)
   AND m.content_rating_rank <= $4::smallint
   AND ($5::text IS NULL OR $5::text = ANY(m.genres))
-  AND (
-      $6::uuid IS NULL
-      OR EXISTS (
-          SELECT 1 FROM /* TEMPLATE: schema */media_files mf
-          WHERE mf.media_item_id = m.id
-            AND mf.library_id = $6::uuid
-            AND mf.missing_since IS NULL
-      )
+  AND EXISTS (
+      SELECT 1 FROM /* TEMPLATE: schema */media_files mf
+      WHERE mf.media_item_id = m.id
+        AND ($6::uuid IS NULL OR mf.library_id = $6::uuid)
+        AND mf.missing_since IS NULL
   )
 ORDER BY
     CASE WHEN $7::text = 'title' THEN m.title END ASC,
@@ -949,6 +943,11 @@ SELECT m.id, m.kind, m.title, m.original_title, m.overview, m.release_year, m.ra
 FROM /* TEMPLATE: schema */media_items m
 WHERE ($2::text IS NULL OR m.kind = $2::text)
   AND m.content_rating_rank <= $3::smallint
+  AND EXISTS (
+      SELECT 1 FROM /* TEMPLATE: schema */media_files mf
+      WHERE mf.media_item_id = m.id
+        AND mf.missing_since IS NULL
+  )
   AND (
       m.search_vector @@ websearch_to_tsquery('english', $4::text)
       OR similarity(m.title, $4::text) > 0.2

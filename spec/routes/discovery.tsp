@@ -52,7 +52,7 @@ interface MediaManageRoutes {
   @route("/{mediaId}")
   @operationId("updateMediaMetadata")
   update(
-    @path mediaId: Uuid,
+    @path mediaId: string,
     @body body: UpdateMediaRequest,
   ):
     | JsonResponse<200, MediaItem>
@@ -66,7 +66,7 @@ interface MediaManageRoutes {
   @route("/{mediaId}/identify")
   @operationId("identifyMedia")
   identify(
-    @path mediaId: Uuid,
+    @path mediaId: string,
     @body body: IdentifyMediaRequest,
   ):
     | JsonResponse<202, ScanTriggerResponse>
@@ -79,7 +79,7 @@ interface MediaManageRoutes {
   @post
   @route("/{mediaId}/refresh")
   @operationId("refreshMedia")
-  refresh(@path mediaId: Uuid):
+  refresh(@path mediaId: string):
     | JsonResponse<202, ScanTriggerResponse>
     | UnauthorizedError
     | ForbiddenError
@@ -90,7 +90,7 @@ interface MediaManageRoutes {
   @route("/{mediaId}/similar")
   @operationId("getSimilarMedia")
   similar(
-    @path mediaId: Uuid,
+    @path mediaId: string,
     @query @minValue(1) @maxValue(50) limit?: int32 = 12,
   ):
     | JsonResponse<200, MediaListResponse>
@@ -102,7 +102,7 @@ interface MediaManageRoutes {
   @route("/{mediaId}/segments")
   @operationId("listMediaSegments")
   listSegments(
-    @path mediaId: Uuid,
+    @path mediaId: string,
     @query episodeId?: Uuid,
   ):
     | JsonResponse<200, SegmentListResponse>
@@ -114,7 +114,7 @@ interface MediaManageRoutes {
   @route("/{mediaId}/segments")
   @operationId("replaceMediaSegments")
   replaceSegments(
-    @path mediaId: Uuid,
+    @path mediaId: string,
     @body body: UpsertSegmentsRequest,
   ):
     | JsonResponse<200, SegmentListResponse>
@@ -128,7 +128,7 @@ interface MediaManageRoutes {
   @route("/{mediaId}/playback-info")
   @operationId("getPlaybackInfo")
   playbackInfo(
-    @path mediaId: Uuid,
+    @path mediaId: string,
     @body body: PlaybackDecisionRequest,
   ):
     | JsonResponse<200, PlaybackDecisionResponse>
@@ -138,7 +138,7 @@ interface MediaManageRoutes {
   @get
   @route("/{mediaId}/feedback")
   @operationId("getMediaFeedback")
-  getFeedback(@path mediaId: Uuid):
+  getFeedback(@path mediaId: string):
     | JsonResponse<200, MediaFeedbackResponse>
     | UnauthorizedError
     | NotFoundError
@@ -148,7 +148,7 @@ interface MediaManageRoutes {
   @route("/{mediaId}/feedback")
   @operationId("setMediaFeedback")
   setFeedback(
-    @path mediaId: Uuid,
+    @path mediaId: string,
     @body body: SetMediaFeedbackRequest,
   ):
     | JsonResponse<200, MediaFeedbackResponse>
@@ -160,7 +160,7 @@ interface MediaManageRoutes {
   @delete
   @route("/{mediaId}/feedback")
   @operationId("deleteMediaFeedback")
-  deleteFeedback(@path mediaId: Uuid):
+  deleteFeedback(@path mediaId: string):
     | EmptyResponse<204>
     | UnauthorizedError
     | NotFoundError
@@ -280,15 +280,6 @@ interface CatalogRoutes {
     @query search?: string,
     @query @minValue(0) skip?: int32 = 0,
   ): JsonResponse<200, CatalogBrowseResponse> | UnauthorizedError | InternalError;
-
-  @post
-  @route("/materialize")
-  @operationId("materializeCatalogItem")
-  materialize(@body body: MaterializeCatalogRequest):
-    | JsonResponse<200, MediaItem>
-    | BadRequestError
-    | UnauthorizedError
-    | InternalError;
 
   @get
   @route("/sync/status")

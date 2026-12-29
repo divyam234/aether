@@ -12,7 +12,7 @@ import (
 )
 
 func (h *Handler) ResolveMediaStreams(ctx context.Context, params oas.ResolveMediaStreamsParams) (oas.ResolveMediaStreamsRes, error) {
-	item, err := h.queries.GetMediaItem(ctx, fromOasUUID(params.MediaId))
+	item, isVirtual, err := h.getMediaItemOrCatalog(ctx, params.MediaId)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			e := errEnv("not_found", "media item not found")
@@ -21,23 +21,33 @@ func (h *Handler) ResolveMediaStreams(ctx context.Context, params oas.ResolveMed
 		e := errEnv("internal_error", err.Error())
 		return (*oas.ResolveMediaStreamsInternalServerError)(&e), nil
 	}
-	if item.ContentRatingRank > h.maxRatingRankForProfile(ctx) {
+	if !isVirtual && item.ContentRatingRank > h.maxRatingRankForProfile(ctx) {
 		e := errEnv("forbidden", "media exceeds profile parental control limit")
 		return (*oas.ResolveMediaStreamsForbidden)(&e), nil
 	}
 
 	var ep *gendb.Episode
 	if params.EpisodeId.Set {
-		row, err := h.queries.GetEpisode(ctx, fromOasUUID(params.EpisodeId.Value))
-		if err != nil {
-			if errors.Is(err, pgx.ErrNoRows) {
-				e := errEnv("not_found", "episode not found")
-				return (*oas.ResolveMediaStreamsNotFound)(&e), nil
+		epID := fromOasUUID(params.EpisodeId.Value)
+		if _, sNum, eNum, ok := decodeCatalogEpisodeUUID(epID); ok {
+			ep = &gendb.Episode{
+				ID:            epID,
+				MediaItemID:   item.ID,
+				SeasonNumber:  int32(sNum),
+				EpisodeNumber: int32(eNum),
 			}
-			e := errEnv("internal_error", err.Error())
-			return (*oas.ResolveMediaStreamsInternalServerError)(&e), nil
+		} else {
+			row, err := h.queries.GetEpisode(ctx, epID)
+			if err != nil {
+				if errors.Is(err, pgx.ErrNoRows) {
+					e := errEnv("not_found", "episode not found")
+					return (*oas.ResolveMediaStreamsNotFound)(&e), nil
+				}
+				e := errEnv("internal_error", err.Error())
+				return (*oas.ResolveMediaStreamsInternalServerError)(&e), nil
+			}
+			ep = &row
 		}
-		ep = &row
 	}
 
 	resolved, err := h.resolver.Resolve(ctx, item, ep)
@@ -101,7 +111,7 @@ func (h *Handler) ResolveMediaStreams(ctx context.Context, params oas.ResolveMed
 }
 
 func (h *Handler) ListMediaSubtitles(ctx context.Context, params oas.ListMediaSubtitlesParams) (oas.ListMediaSubtitlesRes, error) {
-	item, err := h.queries.GetMediaItem(ctx, fromOasUUID(params.MediaId))
+	item, isVirtual, err := h.getMediaItemOrCatalog(ctx, params.MediaId)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			e := errEnv("not_found", "media item not found")
@@ -110,7 +120,7 @@ func (h *Handler) ListMediaSubtitles(ctx context.Context, params oas.ListMediaSu
 		e := errEnv("internal_error", err.Error())
 		return (*oas.ListMediaSubtitlesInternalServerError)(&e), nil
 	}
-	if item.ContentRatingRank > h.maxRatingRankForProfile(ctx) {
+	if !isVirtual && item.ContentRatingRank > h.maxRatingRankForProfile(ctx) {
 		e := errEnv("forbidden", "media exceeds profile parental control limit")
 		return (*oas.ListMediaSubtitlesForbidden)(&e), nil
 	}

@@ -8,7 +8,7 @@ Authoritative rules for all contributions to **AETHER** (`/home/bhunter/repos/gi
 - **Frontend (`web/`)**:
   - **Runtime & tooling**: **Bun 1.5** (`bun check --no-script`, `bun lint --no-script src e2e`, `bun fmt --no-script src e2e`) + **Vite 6** (`worker.format: "es"` for `jassub`). Do **NOT** use `tsc`, ESLint, Prettier, or Vitest.
   - **UI & styling**: **Tailwind CSS v4** + **`@base-ui/react`** + **`tailwind-variants`** (NO shadcn), **`@gravity-ui/icons`** (NO `lucide-react`), `@fontsource-variable/inter` + `@fontsource-variable/jetbrains-mono`.
-  - **State & data**: `@tanstack/react-router`, `@tanstack/react-query`, `@tanstack/react-store` (NO Zustand), `@tanstack/react-virtual`, `openapi-fetch` strictly typed against `web/src/api/schema.d.ts` (zero mock data).
+  - **State & data**: `@tanstack/react-router` (file-based `web/src/routes/` via `@tanstack/router-plugin` with `autoCodeSplitting: true`), `@tanstack/react-query` + `openapi-react-query` (`$api`), `@tanstack/react-store` (NO Zustand), `@tanstack/react-virtual`, `openapi-fetch` strictly typed against `web/src/api/schema.d.ts` (zero mock data).
   - **Player**: Video.js 10 (`@videojs/react` + `@videojs/hlsjs-video`) + dynamic `jassub`.
   - **Task runner**: Always use `justfile` (`just --list`). Never reintroduce `Taskfile.yml`.
 
@@ -41,9 +41,20 @@ Authoritative rules for all contributions to **AETHER** (`/home/bhunter/repos/gi
 - Use TanStack `useQuery` for async reads and polling (including `/auth/me` and TV device polling); avoid manual `useEffect` fetch/interval loops.
 - Consolidate multi-modal state into discriminated unions and render mount-fresh dialog subcomponents so forms reset naturally on close.
 - Avoid accent/glow prop-drilling — drive theming from CSS custom properties on `:root`.
-- Use `useId()` for SVG gradient/clip IDs, `useDebouncedValue()` for search inputs, and never nest interactive controls (use stretched `BaseButton` + sibling `z-20` action button inside `<article>` / `<Surface>`).
+- Use `useId()` for SVG gradient/clip IDs, `useDebouncedValue()` for search inputs, and never nest interactive controls (use stretched `<Link>` / `BaseButton` + sibling `z-20` action button inside `<article>` / `<Surface>`).
+- **File-based routing + `loader` preloading + `useSuspenseQuery`**:
+  - Define routes in `web/src/routes/` (`__root.tsx`, `index.tsx`, `movie.$mediaId.tsx`, etc.) with `loader: ({ context: { queryClient } }) => queryClient.ensureQueryData($api.queryOptions(...))`.
+  - Read preloaded data with `$api.useSuspenseQuery(...)` and avoid page-level loading skeletons on preloaded routes.
+  - Always use TanStack Router `<Link>` (not `<BaseButton onClick={navigate}>`) for sidebar nav items, poster cards, and shelf links so `defaultPreload: "intent"` preloads chunks and API data on hover.
 
-## 6. Verification Gates (Must All Pass)
+## 6. Catalog-First Data & Postgres Rules
+- **`catalog_items` is the single source of truth** for discovery, Home hero/shelves, Search (`⌘K`), detail pages, Cast & Crew filmography, Seasons & Episodes, and `vchordrq` 768-D "More Like This" / "For You" recommendations.
+- **Zero stub rows in `media_items`**: Never materialize or insert into `media_items` on click (`POST /catalog/materialize` is removed). `media_items` is strictly for local files scanned from disk (`ListMediaItems` requires an active `media_files` row). Never reintroduce Stage 3 River enrichment workflows (`fetch_artwork`, `finalize_media`, etc.).
+- **Direct catalog IDs**: Pass `tmdb:movie:<id>` / `tmdb:series:<id>` directly to `/api/v1/media/{mediaId}`, `/streams`, `/similar`, `/segments`, `/subtitles`, and `/playback-info` (resolved read-only via `getMediaItemOrCatalog` in `internal/api/catalog_ref.go`).
+- **Multi-signal catalog search**: `catalog_items.search_vector` is auto-computed on snapshot import via `GENERATED ALWAYS AS (catalog_search_vector(...)) STORED` (weighted across title, original title, directors, cast, studios, genres, release year, tagline, overview) + `pg_trgm` typo tolerance + direct IMDb/TMDB ID lookup.
+- **PgDog transaction-pooling safety**: Never use session-level `pg_advisory_lock` — always use transaction-scoped `pg_advisory_xact_lock` inside a transaction (`internal/db/db.go`).
+
+## 7. Verification Gates (Must All Pass)
 ```bash
 just web-fmt
 just web-check

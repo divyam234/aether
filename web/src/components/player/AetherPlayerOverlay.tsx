@@ -237,12 +237,16 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
     void videoEl.play().catch(() => undefined);
   }, [resolvedSrc]);
 
+  const playerMediaId = player.media.externalIds?.tmdb
+    ? `tmdb:${player.media.kind}:${player.media.externalIds.tmdb}`
+    : player.media.id;
+
   const { data: segmentsRes } = useQuery({
-    queryKey: ["segments", player.media.id, player.episode?.id],
+    queryKey: ["segments", playerMediaId, player.episode?.id],
     queryFn: async () => {
       const { data } = await api.GET("/media/{mediaId}/segments", {
         params: {
-          path: { mediaId: player.media.id },
+          path: { mediaId: playerMediaId },
           query: player.episode ? { episodeId: player.episode.id } : undefined,
         },
       });
@@ -251,10 +255,10 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
   });
 
   const { data: playbackInfo } = useQuery({
-    queryKey: ["playback-info", player.media.id, player.episode?.id],
+    queryKey: ["playback-info", playerMediaId, player.episode?.id],
     queryFn: async () => {
       const { data } = await api.POST("/media/{mediaId}/playback-info", {
-        params: { path: { mediaId: player.media.id } },
+        params: { path: { mediaId: playerMediaId } },
         body: {
           episodeId: player.episode?.id,
           supportedVideoCodecs: ["h264", "hevc", "vp9", "av1"],
@@ -267,11 +271,11 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
   });
 
   const { data: mediaSubtitles } = useQuery({
-    queryKey: ["media-subtitles", player.media.id, player.episode?.id],
+    queryKey: ["media-subtitles", playerMediaId, player.episode?.id],
     queryFn: async () => {
       const { data } = await api.GET("/media/{mediaId}/subtitles", {
         params: {
-          path: { mediaId: player.media.id },
+          path: { mediaId: playerMediaId },
           query: player.episode ? { episodeId: player.episode.id } : undefined,
         },
       });

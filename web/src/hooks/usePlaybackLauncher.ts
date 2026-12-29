@@ -25,9 +25,12 @@ export function usePlaybackLauncher() {
       if (launchingRef.current) return;
       launchingRef.current = true;
       try {
+        const targetMediaId = media.externalIds?.tmdb
+          ? `tmdb:${media.kind}:${media.externalIds.tmdb}`
+          : media.id;
         const { data, error } = await api.GET("/media/{mediaId}/streams", {
           params: {
-            path: { mediaId: media.id },
+            path: { mediaId: targetMediaId },
             query: opts?.episode ? { episodeId: opts.episode.id } : undefined,
           },
         });

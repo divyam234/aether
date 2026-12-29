@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { Link } from "@tanstack/react-router";
 import { useStore } from "@tanstack/react-store";
 import { PlayFill } from "@gravity-ui/icons";
 import type { MediaItem } from "@/api/client";
@@ -15,11 +16,14 @@ interface PosterCardProps {
   onPlay?: (item: MediaItem) => void;
 }
 
-export function PosterCard({ item, onOpen, onPlay }: PosterCardProps) {
+export function PosterCard({ item, onPlay }: PosterCardProps) {
   const isTV = useStore(appStore, (s) => s.tvMode);
   const accentColor = toSafeCssColor(item.accentColor);
   const glowStyle = { "--poster-accent": accentColor } as CSSProperties;
   const styles = mediaCardVariants({ tvMode: isTV });
+  const targetMediaId = item.externalIds?.tmdb
+    ? `tmdb:${item.kind}:${item.externalIds.tmdb}`
+    : item.id;
 
   return (
     <article className={styles.root()}>
@@ -81,10 +85,10 @@ export function PosterCard({ item, onOpen, onPlay }: PosterCardProps) {
         </div>
       </div>
 
-      <BaseButton
-        type="button"
+      <Link
+        to={item.kind === "series" ? "/series/$mediaId" : "/movie/$mediaId"}
+        params={{ mediaId: targetMediaId }}
         aria-label={item.title}
-        onClick={() => onOpen(item)}
         className="absolute inset-0 z-10 rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-canvas cursor-pointer"
       />
     </article>

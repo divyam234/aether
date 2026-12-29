@@ -80,7 +80,7 @@ func (h *Handler) ListMedia(ctx context.Context, params oas.ListMediaParams) (oa
 }
 
 func (h *Handler) GetMediaDetail(ctx context.Context, params oas.GetMediaDetailParams) (oas.GetMediaDetailRes, error) {
-	item, err := h.queries.GetMediaItem(ctx, fromOasUUID(params.MediaId))
+	item, isVirtual, err := h.getMediaItemOrCatalog(ctx, params.MediaId)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			e := errEnv("not_found", "media item not found")
@@ -89,7 +89,7 @@ func (h *Handler) GetMediaDetail(ctx context.Context, params oas.GetMediaDetailP
 		e := errEnv("internal_error", err.Error())
 		return (*oas.GetMediaDetailInternalServerError)(&e), nil
 	}
-	if item.ContentRatingRank > h.maxRatingRankForProfile(ctx) {
+	if !isVirtual && item.ContentRatingRank > h.maxRatingRankForProfile(ctx) {
 		e := errEnv("forbidden", "media exceeds profile parental control limit")
 		return (*oas.GetMediaDetailForbidden)(&e), nil
 	}
@@ -214,6 +214,68 @@ func (h *Handler) GetMediaDetail(ctx context.Context, params oas.GetMediaDetailP
 			}
 			oasSeasons = append(oasSeasons, os)
 		}
+
+		if len(oasSeasons) == 0 && catalogMeta != nil && len(catalogMeta.Seasons) > 0 {
+			tmdbID := catalogMeta.ExternalIDsMap()["tmdb"]
+			for _, s := range catalogMeta.Seasons {
+				if s.SeasonNumber <= 0 || s.EpisodeCount <= 0 {
+					continue
+				}
+				seasonID := uuid.NewSHA1(uuid.NameSpaceURL, []byte(fmt.Sprintf("%s:s%d", catalogMeta.ID, s.SeasonNumber)))
+				eps := make([]oas.Episode, 0, s.EpisodeCount)
+				for epNum := 1; epNum <= s.EpisodeCount; epNum++ {
+					epID, ok := encodeCatalogEpisodeUUID(tmdbID, s.SeasonNumber, epNum)
+					if !ok {
+						epID = uuid.NewSHA1(uuid.NameSpaceURL, []byte(fmt.Sprintf("%s:s%de%d", catalogMeta.ID, s.SeasonNumber, epNum)))
+					}
+					oep := oas.Episode{
+						ID:            toOasUUID(epID),
+						SeasonId:      toOasUUID(seasonID),
+						MediaItemId:   toOasUUID(item.ID),
+						SeasonNumber:  int32(s.SeasonNumber),
+						EpisodeNumber: int32(epNum),
+						Title:         fmt.Sprintf("Episode %d", epNum),
+						Files:         []oas.MediaFile{},
+					}
+					for _, metaEp := range []*catalogsync.Episode{catalogMeta.LastEpisodeToAir, catalogMeta.NextEpisodeToAir} {
+						if metaEp == nil || metaEp.SeasonNumber != s.SeasonNumber || metaEp.EpisodeNumber != epNum {
+							continue
+						}
+						if name := strings.TrimSpace(metaEp.Name); name != "" {
+							oep.Title = name
+						}
+						if strings.TrimSpace(metaEp.Overview) != "" {
+							oep.Overview = oas.NewOptString(metaEp.Overview)
+						}
+						if metaEp.Runtime > 0 {
+							oep.RuntimeSeconds = oas.NewOptInt32(int32(metaEp.Runtime * 60))
+						}
+						if strings.TrimSpace(metaEp.StillPath) != "" {
+							oep.StillUrl = assetURL(catalogsync.ImageURL("w500", metaEp.StillPath))
+						}
+					}
+					eps = append(eps, oep)
+				}
+				title := strings.TrimSpace(s.Name)
+				if title == "" {
+					title = fmt.Sprintf("Season %d", s.SeasonNumber)
+				}
+				os := oas.Season{
+					ID:           toOasUUID(seasonID),
+					MediaItemId:  toOasUUID(item.ID),
+					SeasonNumber: int32(s.SeasonNumber),
+					Title:        title,
+					Episodes:     eps,
+				}
+				if strings.TrimSpace(s.Overview) != "" {
+					os.Overview = oas.NewOptString(s.Overview)
+				}
+				if strings.TrimSpace(s.PosterPath) != "" {
+					os.PosterUrl = assetURL(catalogsync.ImageURL("w500", s.PosterPath))
+				}
+				oasSeasons = append(oasSeasons, os)
+			}
+		}
 	}
 
 	creditRows, _ := h.queries.ListCreditsByMediaItem(ctx, item.ID)
@@ -238,6 +300,47 @@ func (h *Handler) GetMediaDetail(ctx context.Context, params oas.GetMediaDetailP
 			mc.CharacterName = oas.NewOptString(c.CharacterName.String)
 		}
 		oasCredits = append(oasCredits, mc)
+	}
+
+	if len(oasCredits) == 0 && catalogMeta != nil && catalogMeta.Credits != nil {
+		for idx, c := range catalogMeta.Credits.Cast {
+			if idx >= 20 {
+				break
+			}
+			p := oas.Person{
+				ID:   toOasUUID(uuid.NewSHA1(uuid.NameSpaceURL, []byte("person:"+c.Name))),
+				Name: c.Name,
+			}
+			if c.ProfilePath != "" {
+				p.ProfileUrl = assetURL(catalogsync.ImageURL("w185", c.ProfilePath))
+			}
+			mc := oas.MediaCredit{
+				Person: p,
+				Role:   "actor",
+				Order:  int32(idx),
+			}
+			if c.Character != "" {
+				mc.CharacterName = oas.NewOptString(c.Character)
+			}
+			oasCredits = append(oasCredits, mc)
+		}
+		for idx, c := range catalogMeta.Credits.Crew {
+			if c.Job != "Director" && c.Job != "Writer" && c.Job != "Creator" {
+				continue
+			}
+			p := oas.Person{
+				ID:   toOasUUID(uuid.NewSHA1(uuid.NameSpaceURL, []byte("person:"+c.Name))),
+				Name: c.Name,
+			}
+			if c.ProfilePath != "" {
+				p.ProfileUrl = assetURL(catalogsync.ImageURL("w185", c.ProfilePath))
+			}
+			oasCredits = append(oasCredits, oas.MediaCredit{
+				Person: p,
+				Role:   strings.ToLower(c.Job),
+				Order:  int32(100 + idx),
+			})
+		}
 	}
 
 	segRows, _ := h.queries.ListMediaSegments(ctx, gendb.ListMediaSegmentsParams{
@@ -343,7 +446,12 @@ func (h *Handler) DeleteMediaItem(ctx context.Context, params oas.DeleteMediaIte
 		e := errEnv("forbidden", "admin role required to delete media items")
 		return (*oas.DeleteMediaItemForbidden)(&e), nil
 	}
-	n, err := h.queries.DeleteMediaItem(ctx, fromOasUUID(params.MediaId))
+	mediaUUID, err := uuid.Parse(params.MediaId)
+	if err != nil {
+		e := errEnv("not_found", "media item not found")
+		return (*oas.DeleteMediaItemNotFound)(&e), nil
+	}
+	n, err := h.queries.DeleteMediaItem(ctx, mediaUUID)
 	if err != nil {
 		e := errEnv("internal_error", err.Error())
 		return (*oas.DeleteMediaItemInternalServerError)(&e), nil

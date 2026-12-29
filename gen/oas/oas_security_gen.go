@@ -85,7 +85,6 @@ var operationRolesBearerAuth = map[string][]string{
 	ListUsersOperation:               []string{},
 	LogoutUserOperation:              []string{},
 	MarkPlayedOperation:              []string{},
-	MaterializeCatalogItemOperation:  []string{},
 	RefreshMediaOperation:            []string{},
 	ReindexEmbeddingsOperation:       []string{},
 	RemoveCollectionItemOperation:    []string{},

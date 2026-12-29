@@ -73,7 +73,7 @@ interface MediaRoutes {
   @get
   @route("/{mediaId}")
   @operationId("getMediaDetail")
-  get(@path mediaId: Uuid):
+  get(@path mediaId: string):
     | JsonResponse<200, MediaDetail>
     | UnauthorizedError
     | ForbiddenError
@@ -83,7 +83,7 @@ interface MediaRoutes {
   @delete
   @route("/{mediaId}")
   @operationId("deleteMediaItem")
-  delete(@path mediaId: Uuid):
+  delete(@path mediaId: string):
     | EmptyResponse<204>
     | UnauthorizedError
     | ForbiddenError

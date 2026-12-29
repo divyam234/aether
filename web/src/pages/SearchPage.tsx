@@ -1,5 +1,4 @@
 import { useMemo, useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { MagicWand, Magnifier } from "@gravity-ui/icons";
 import { api } from "@/api/client";
@@ -12,7 +11,7 @@ import { CatalogPosterCard } from "@/components/media/CatalogPosterCard";
 import { PosterCard } from "@/components/media/PosterCard";
 import {
   Badge,
-  Button,
+  ButtonLink,
   EmptyState,
   FilterPill,
   Input,
@@ -57,7 +56,6 @@ export function SearchPage({
   initialQuery?: string;
   initialMode?: SearchMode;
 } = {}) {
-  const navigate = useNavigate();
   const openMedia = useOpenMedia();
   const { launchMedia } = usePlaybackLauncher();
   const { openCatalogItem, materializingId } = useMaterializeCatalog();
@@ -95,7 +93,7 @@ export function SearchPage({
         resultKey: `${debouncedQuery}:${kind}`,
       };
     },
-    enabled: mode === "keyword",
+    enabled: false,
     placeholderData: (prev) => prev,
   });
 
@@ -266,13 +264,9 @@ export function SearchPage({
             icon={MagicWand}
             message="Local AI Vibe Search is disabled. Connect a llama.cpp or Ollama /v1/embeddings server in Sources & Add-ons."
             action={
-              <Button
-                variant="accent"
-                size="sm"
-                onClick={() => void navigate({ to: "/sources" })}
-              >
+              <ButtonLink variant="accent" size="sm" to="/sources">
                 Configure Local AI
-              </Button>
+              </ButtonLink>
             }
           />
         ) : embeddingStatus && embeddingStatus.indexedCount === 0 ? (
@@ -280,13 +274,9 @@ export function SearchPage({
             icon={MagicWand}
             message="Local AI is enabled, but no titles are embedded yet. Run Re-index in Sources & Add-ons."
             action={
-              <Button
-                variant="surface"
-                size="sm"
-                onClick={() => void navigate({ to: "/sources" })}
-              >
+              <ButtonLink variant="surface" size="sm" to="/sources">
                 Open Sources &amp; Add-ons
-              </Button>
+              </ButtonLink>
             }
           />
         ) : debouncedQuery.length < 2 ? (
@@ -319,43 +309,22 @@ export function SearchPage({
             ))}
           </div>
         )
-      ) : isLoading ? (
+      ) : debouncedQuery.length < 2 ? (
+        <EmptyState message="Search 84,000+ movies & series by title, actor, director, studio, genre, year, or IMDb ID." />
+      ) : remoteFetching && remoteFiltered.length === 0 ? (
         <PosterGridSkeleton count={12} />
       ) : filtered.length === 0 && remoteFiltered.length === 0 ? (
         <EmptyState message="No matching titles found." />
       ) : (
         <div className="space-y-8">
-          {filtered.length > 0 && (
-            <div
-              key={data?.resultKey}
-              className={cn(
-                "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 transition-opacity duration-150 ease-[var(--ease-silky)]",
-                isPlaceholderData ? "opacity-60" : "opacity-100",
-              )}
-            >
-              {filtered.map((item) => (
-                <PosterCard
-                  key={item.id}
-                  item={item}
-                  onOpen={openMedia}
-                  onPlay={(m) => void launchMedia(m)}
-                />
-              ))}
-            </div>
-          )}
-
           {remoteFiltered.length > 0 && (
             <section className="space-y-4">
-              {filtered.length > 0 && (
-                <div className="flex items-center justify-between">
-                  <h2 className="text-sm font-semibold">
-                    From Add-on Catalogs
-                  </h2>
-                  <span className="font-mono tabular-nums text-[11px] text-ink-subtle">
-                    {remoteFiltered.length} titles
-                  </span>
-                </div>
-              )}
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-semibold">Catalog Results</h2>
+                <span className="font-mono tabular-nums text-[11px] text-ink-subtle">
+                  {remoteFiltered.length} titles
+                </span>
+              </div>
               <div
                 key={remoteData?.resultKey}
                 className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4"
@@ -366,6 +335,35 @@ export function SearchPage({
                     item={item}
                     busy={materializingId === item.id}
                     onOpen={(ci) => void openCatalogItem(ci)}
+                  />
+                ))}
+              </div>
+            </section>
+          )}
+
+          {filtered.length > 0 && (
+            <section className="space-y-4">
+              {remoteFiltered.length > 0 && (
+                <div className="flex items-center justify-between">
+                  <h2 className="text-sm font-semibold">In Your Library</h2>
+                  <span className="font-mono tabular-nums text-[11px] text-ink-subtle">
+                    {filtered.length} titles
+                  </span>
+                </div>
+              )}
+              <div
+                key={data?.resultKey}
+                className={cn(
+                  "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 transition-opacity duration-150 ease-[var(--ease-silky)]",
+                  isPlaceholderData ? "opacity-60" : "opacity-100",
+                )}
+              >
+                {filtered.map((item) => (
+                  <PosterCard
+                    key={item.id}
+                    item={item}
+                    onOpen={openMedia}
+                    onPlay={(m) => void launchMedia(m)}
                   />
                 ))}
               </div>

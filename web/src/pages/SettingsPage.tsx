@@ -28,12 +28,23 @@ import {
   HoldToConfirmButton,
   Input,
   PageHeader,
+  SegmentedTabs,
   Slider,
   Surface,
   Switch,
 } from "@/components/ui/primitives";
 
+import { ServerDashboardPage } from "@/pages/ServerDashboardPage";
+
+const SETTINGS_TABS = [
+  { value: "preferences", label: "Preferences" },
+  { value: "server", label: "Server Status" },
+] as const;
+
 export function SettingsPage() {
+  const [settingsTab, setSettingsTab] = useState<"preferences" | "server">(
+    "preferences",
+  );
   const queryClient = useQueryClient();
   const accent = useStore(appStore, (s) => s.accent);
   const glowIntensity = useStore(appStore, (s) => s.glowIntensity);
@@ -157,8 +168,30 @@ export function SettingsPage() {
     directPlayOnly: false,
   };
 
+  if (settingsTab === "server") {
+    return (
+      <div className="space-y-2">
+        <div className="px-6 sm:px-10 pt-6 sm:pt-10">
+          <SegmentedTabs
+            items={SETTINGS_TABS}
+            value={settingsTab}
+            onChange={setSettingsTab}
+            size="md"
+          />
+        </div>
+        <ServerDashboardPage />
+      </div>
+    );
+  }
+
   return (
     <div className="p-6 sm:p-10 space-y-8 max-w-4xl">
+      <SegmentedTabs
+        items={SETTINGS_TABS}
+        value={settingsTab}
+        onChange={setSettingsTab}
+        size="md"
+      />
       <PageHeader
         icon={Gear}
         title="Settings"

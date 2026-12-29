@@ -1,8 +1,9 @@
+import { Link } from "@tanstack/react-router";
 import { useStore } from "@tanstack/react-store";
 import type { DiscoveryItem } from "@/api/client";
 import { cn } from "@/lib/cn";
 import { appStore } from "@/state/store";
-import { Badge, BaseButton } from "@/components/ui/primitives";
+import { Badge } from "@/components/ui/primitives";
 import { mediaCardVariants } from "@/components/ui/variants";
 import { MediaArt } from "./MediaArt";
 
@@ -14,11 +15,15 @@ interface DiscoveryPosterCardProps {
 
 export function DiscoveryPosterCard({
   item,
-  onOpen,
   busy = false,
 }: DiscoveryPosterCardProps) {
   const isTV = useStore(appStore, (s) => s.tvMode);
   const styles = mediaCardVariants({ tvMode: isTV });
+  const targetMediaId =
+    item.localMediaId ??
+    (item.externalIds.tmdb
+      ? `tmdb:${item.kind}:${item.externalIds.tmdb}`
+      : item.id);
 
   return (
     <article className={cn(styles.root(), busy && "opacity-70")}>
@@ -89,11 +94,10 @@ export function DiscoveryPosterCard({
         )}
       </div>
 
-      <BaseButton
-        type="button"
-        disabled={busy}
+      <Link
+        to={item.kind === "series" ? "/series/$mediaId" : "/movie/$mediaId"}
+        params={{ mediaId: targetMediaId }}
         aria-label={item.title}
-        onClick={() => onOpen(item)}
         className="absolute inset-0 z-10 rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-canvas cursor-pointer"
       />
     </article>

@@ -17,8 +17,8 @@ import (
 )
 
 func (h *Handler) GetPlaybackInfo(ctx context.Context, req *oas.PlaybackDecisionRequest, params oas.GetPlaybackInfoParams) (oas.GetPlaybackInfoRes, error) {
-	mediaID := fromOasUUID(params.MediaId)
-	if _, err := h.queries.GetMediaItem(ctx, mediaID); err != nil {
+	item, _, err := h.getMediaItemOrCatalog(ctx, params.MediaId)
+	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			e := errEnv("not_found", "media item not found")
 			return (*oas.GetPlaybackInfoNotFound)(&e), nil
@@ -26,9 +26,9 @@ func (h *Handler) GetPlaybackInfo(ctx context.Context, req *oas.PlaybackDecision
 		e := errEnv("internal_error", err.Error())
 		return (*oas.GetPlaybackInfoInternalServerError)(&e), nil
 	}
+	mediaID := item.ID
 
 	var files []gendb.MediaFile
-	var err error
 	var epID uuid.NullUUID
 	if req.EpisodeId.Set {
 		epID = uuid.NullUUID{UUID: fromOasUUID(req.EpisodeId.Value), Valid: true}

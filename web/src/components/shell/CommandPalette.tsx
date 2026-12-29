@@ -16,11 +16,10 @@ import { surfaceVariants } from "@/components/ui/variants";
 const QUICK_SCREENS = [
   { to: "/", label: "Home" },
   { to: "/discover", label: "Discover" },
-  { to: "/calendar", label: "Release Calendar" },
   { to: "/library", label: "Library" },
-  { to: "/search", label: "Advanced Search" },
-  { to: "/sources", label: "Sources" },
-  { to: "/server", label: "Server" },
+  { to: "/calendar", label: "Calendar" },
+  { to: "/search", label: "Search" },
+  { to: "/sources", label: "Add-ons & Sources" },
   { to: "/settings", label: "Settings" },
 ] as const;
 
@@ -45,6 +44,7 @@ function CommandPaletteDialog() {
       });
       return list?.items ?? [];
     },
+    enabled: false,
     staleTime: 10_000,
     placeholderData: (prev) => prev,
   });
@@ -166,44 +166,10 @@ function CommandPaletteDialog() {
               <div className="py-8 text-center text-xs text-ink-subtle">
                 {debouncedQuery
                   ? `No matches for "${debouncedQuery}"`
-                  : "No indexed media yet."}
+                  : "Type to search movies, series, actors, directors, or IMDb IDs..."}
               </div>
             ) : (
               <>
-                {items.map((item) => (
-                  <Command.Item
-                    key={item.id}
-                    value={item.id}
-                    onSelect={() => handleOpenItem(item)}
-                    className="w-full p-2.5 rounded-2xl border border-transparent hover:bg-surface-hover data-[selected=true]:bg-surface-active data-[selected=true]:border-line-strong flex items-center justify-between gap-3 text-left transition-[background-color,border-color] duration-120 ease-[var(--ease-silky)] cursor-pointer"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-10 h-14 rounded-lg overflow-hidden shrink-0 border border-line">
-                        <MediaArt
-                          src={item.posterUrl}
-                          alt={item.title}
-                          accentColor={item.accentColor}
-                          aspect="poster"
-                          className="w-full h-full"
-                        />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="text-sm font-semibold truncate">
-                          {item.title}
-                        </div>
-                        <div className="font-mono tabular-nums text-[10px] text-ink-subtle">
-                          {item.releaseYear ?? "—"} · {item.kind}
-                        </div>
-                      </div>
-                    </div>
-                    {typeof item.rating === "number" && item.rating > 0 && (
-                      <span className="font-mono tabular-nums text-xs text-warning shrink-0">
-                        ★ {item.rating.toFixed(1)}
-                      </span>
-                    )}
-                  </Command.Item>
-                ))}
-
                 {remoteItems.map((ci) => (
                   <Command.Item
                     key={`cat:${ci.id}`}
@@ -240,6 +206,40 @@ function CommandPaletteDialog() {
                     >
                       {ci.sourceAddonName}
                     </Badge>
+                  </Command.Item>
+                ))}
+
+                {items.map((item) => (
+                  <Command.Item
+                    key={item.id}
+                    value={item.id}
+                    onSelect={() => handleOpenItem(item)}
+                    className="w-full p-2.5 rounded-2xl border border-transparent hover:bg-surface-hover data-[selected=true]:bg-surface-active data-[selected=true]:border-line-strong flex items-center justify-between gap-3 text-left transition-[background-color,border-color] duration-120 ease-[var(--ease-silky)] cursor-pointer"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-10 h-14 rounded-lg overflow-hidden shrink-0 border border-line">
+                        <MediaArt
+                          src={item.posterUrl}
+                          alt={item.title}
+                          accentColor={item.accentColor}
+                          aspect="poster"
+                          className="w-full h-full"
+                        />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-sm font-semibold truncate">
+                          {item.title}
+                        </div>
+                        <div className="font-mono tabular-nums text-[10px] text-ink-subtle">
+                          {item.releaseYear ?? "—"} · {item.kind}
+                        </div>
+                      </div>
+                    </div>
+                    {typeof item.rating === "number" && item.rating > 0 && (
+                      <span className="font-mono tabular-nums text-xs text-warning shrink-0">
+                        ★ {item.rating.toFixed(1)}
+                      </span>
+                    )}
                   </Command.Item>
                 ))}
               </>

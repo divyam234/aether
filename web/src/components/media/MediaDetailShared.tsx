@@ -20,8 +20,8 @@ import type { components } from "@/api/schema";
 type MediaCredit = components["schemas"]["MediaCredit"];
 type MediaVideo = components["schemas"]["MediaVideo"];
 import { cn } from "@/lib/cn";
-import { useOpenMedia } from "@/hooks/useOpenMedia";
-import { PosterCard } from "@/components/media/PosterCard";
+import { useMaterializeCatalog } from "@/hooks/useMaterializeCatalog";
+import { CatalogPosterCard } from "@/components/media/CatalogPosterCard";
 import {
   Badge,
   BaseButton,
@@ -536,21 +536,41 @@ export function IdentifyMediaDialog({
 
 export function PersonFilmographyDialog({
   personId,
+  personName: initialName,
+  profileUrl: initialProfileUrl,
   onClose,
 }: {
   personId: string;
+  personName?: string;
+  profileUrl?: string;
   onClose: () => void;
 }) {
-  const openMedia = useOpenMedia();
+  const { openCatalogItem, materializingId } = useMaterializeCatalog();
   const { data: personDetail, isLoading } = useQuery({
     queryKey: ["person", personId],
     queryFn: async () => {
       const { data, error } = await api.GET("/people/{personId}", {
         params: { path: { personId } },
       });
-      if (error) throw error;
+      if (error) return null;
       return data ?? null;
     },
+    enabled: !initialName,
+    retry: false,
+  });
+
+  const personName = initialName || personDetail?.person.name || "";
+  const profileUrl = initialProfileUrl || personDetail?.person.profileUrl;
+  const { data: catalogCredits = [], isLoading: loadingCatalog } = useQuery({
+    queryKey: ["person-catalog", personName],
+    queryFn: async () => {
+      const { data } = await api.GET("/catalog/browse", {
+        params: { query: { search: personName } },
+      });
+      return data?.items ?? [];
+    },
+    enabled: personName.length >= 2,
+    staleTime: 60_000,
   });
 
   return (
@@ -559,28 +579,26 @@ export function PersonFilmographyDialog({
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      title={personDetail?.person.name ?? "Cast & Crew"}
+      title={personName || "Cast & Crew"}
       description={
-        personDetail?.person.profileUrl
-          ? undefined
-          : (personDetail?.person.bio ?? "Filmography in your library")
+        profileUrl ? undefined : (personDetail?.person.bio ?? "Filmography")
       }
     >
-      {personDetail?.person.profileUrl && (
+      {profileUrl && (
         <div className="flex items-center gap-3 pb-1">
           <div className="w-12 h-12 rounded-full overflow-hidden border border-line-subtle shrink-0">
             <CastPortrait
-              src={personDetail.person.profileUrl}
-              name={personDetail.person.name}
+              src={profileUrl}
+              name={personName}
               textClassName="text-xs"
             />
           </div>
           <p className="text-xs text-ink-muted line-clamp-2">
-            {personDetail.person.bio ?? "Filmography in your library"}
+            {personDetail?.person.bio ?? "Filmography"}
           </p>
         </div>
       )}
-      {isLoading ? (
+      {isLoading || loadingCatalog ? (
         <div className="min-h-[260px] grid grid-cols-2 sm:grid-cols-3 gap-3 pt-1">
           {(["p-sk-1", "p-sk-2", "p-sk-3"] as const).map((key) => (
             <div key={key} className="space-y-2">
@@ -589,22 +607,23 @@ export function PersonFilmographyDialog({
             </div>
           ))}
         </div>
-      ) : personDetail && personDetail.credits.length > 0 ? (
+      ) : catalogCredits.length > 0 ? (
         <div className="min-h-[260px] grid grid-cols-2 sm:grid-cols-3 gap-3 max-h-80 overflow-y-auto pt-1">
-          {personDetail.credits.map((creditItem) => (
-            <PosterCard
+          {catalogCredits.map((creditItem) => (
+            <CatalogPosterCard
               key={creditItem.id}
               item={creditItem}
-              onOpen={(m) => {
+              busy={materializingId === creditItem.id}
+              onOpen={(ci) => {
                 onClose();
-                openMedia(m);
+                void openCatalogItem(ci);
               }}
             />
           ))}
         </div>
       ) : (
         <div className="min-h-[260px] py-4 text-xs text-ink-subtle">
-          No other titles found in your library for this person.
+          No titles found for this person.
         </div>
       )}
     </Dialog>

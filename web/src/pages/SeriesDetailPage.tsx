@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useStore } from "@tanstack/react-store";
 import {
   ArrowLeft,
@@ -16,6 +16,7 @@ import {
 } from "@gravity-ui/icons";
 import { toast } from "sonner";
 import {
+  $api,
   api,
   extractErrorMessage,
   type Episode,
@@ -23,6 +24,7 @@ import {
 } from "@/api/client";
 import { appStore } from "@/state/store";
 import { useOpenMedia } from "@/hooks/useOpenMedia";
+import { useMaterializeCatalog } from "@/hooks/useMaterializeCatalog";
 import { useWatchlist } from "@/hooks/useWatchlist";
 import { MediaArt } from "@/components/media/MediaArt";
 import {
@@ -63,8 +65,8 @@ type ActiveSeriesDialog =
   | null;
 
 export function SeriesDetailPage({ mediaId }: { mediaId: string }) {
-  const navigate = useNavigate();
   const openMedia = useOpenMedia();
+  const { openCatalogItem } = useMaterializeCatalog();
   const queryClient = useQueryClient();
   const user = useStore(appStore, (s) => s.user);
   const { watchlistIds, toggleWatchlist } = useWatchlist();
@@ -73,26 +75,18 @@ export function SeriesDetailPage({ mediaId }: { mediaId: string }) {
   );
   const [activeDialog, setActiveDialog] = useState<ActiveSeriesDialog>(null);
 
-  const { data: detail, isLoading } = useQuery({
-    queryKey: ["media", mediaId],
-    queryFn: async () => {
-      const { data, error } = await api.GET("/media/{mediaId}", {
-        params: { path: { mediaId } },
-      });
-      if (error) throw error;
-      return data;
-    },
+  const { data: detail } = $api.useSuspenseQuery("get", "/media/{mediaId}", {
+    params: { path: { mediaId } },
   });
 
-  const { data: similarData } = useQuery({
-    queryKey: ["media", mediaId, "similar"],
-    queryFn: async () => {
-      const { data } = await api.GET("/media/{mediaId}/similar", {
-        params: { path: { mediaId } },
-      });
-      return data?.items ?? [];
+  const { data: similarRes } = $api.useSuspenseQuery(
+    "get",
+    "/media/{mediaId}/similar",
+    {
+      params: { path: { mediaId }, query: { limit: 12 } },
     },
-  });
+  );
+  const similarData = similarRes.items;
 
   const markEpisodePlayed = useMutation({
     mutationFn: async ({
@@ -128,25 +122,6 @@ export function SeriesDetailPage({ mediaId }: { mediaId: string }) {
     },
     onError: (err) => toast.error(extractErrorMessage(err)),
   });
-
-  if (isLoading || !detail) {
-    return (
-      <div className="pb-20">
-        <div className="aether-skeleton min-h-[380px] sm:min-h-[440px] w-full" />
-        <div className="px-6 sm:px-10 lg:px-12 space-y-6 mt-6">
-          <div className="flex items-center gap-2 h-9">
-            <div className="h-8 w-24 rounded-full aether-skeleton" />
-            <div className="h-8 w-24 rounded-full aether-skeleton" />
-          </div>
-          <div className="space-y-3">
-            <div className="h-[116px] rounded-2xl aether-skeleton" />
-            <div className="h-[116px] rounded-2xl aether-skeleton" />
-            <div className="h-[116px] rounded-2xl aether-skeleton" />
-          </div>
-        </div>
-      </div>
-    );
-  }
 
   const { item, seasons, credits, networks, creators, videos } = detail;
   const activeSeason =
@@ -218,14 +193,12 @@ export function SeriesDetailPage({ mediaId }: { mediaId: string }) {
           <div className="absolute inset-0 bg-gradient-to-t from-canvas via-canvas/35 to-transparent" />
 
           <div className="relative z-10 w-full p-6 sm:p-10 lg:p-12 space-y-6">
-            <BaseButton
-              type="button"
-              onClick={() => void navigate({ to: "/tv" })}
+            <Link
+              to="/"
               className="group inline-flex items-center gap-2 text-xs text-ink-muted hover:text-ink transition-colors duration-150 aether-press cursor-pointer"
             >
-              <ArrowLeft className="w-4 h-4 aether-nudge-left" /> Back to TV
-              &amp; Anime
-            </BaseButton>
+              <ArrowLeft className="w-4 h-4 aether-nudge-left" /> Back to Home
+            </Link>
 
             <div className="flex flex-col md:flex-row gap-6 md:gap-8 items-start md:items-end">
               <div className="hidden sm:block w-40 aspect-[2/3] rounded-2xl overflow-hidden border border-line-strong shadow-elevated shrink-0">
@@ -574,8 +547,31 @@ export function SeriesDetailPage({ mediaId }: { mediaId: string }) {
             <section className="space-y-4">
               <h2 className="text-sm font-semibold">More Like This</h2>
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-4">
-                {similar.slice(0, 6).map((sim) => (
-                  <PosterCard key={sim.id} item={sim} onOpen={openMedia} />
+                {similar.slice(0, 12).map((sim) => (
+                  <PosterCard
+                    key={sim.id}
+                    item={sim}
+                    onOpen={(m) => {
+                      if (m.externalIds?.tmdb || m.externalIds?.imdb) {
+                        void openCatalogItem({
+                          id: m.externalIds.tmdb
+                            ? `tmdb:${m.kind}:${m.externalIds.tmdb}`
+                            : m.id,
+                          kind: m.kind,
+                          title: m.title,
+                          overview: m.overview,
+                          posterUrl: m.posterUrl,
+                          backdropUrl: m.backdropUrl,
+                          releaseYear: m.releaseYear,
+                          rating: m.rating,
+                          genres: m.genres,
+                          externalIds: m.externalIds,
+                        });
+                      } else {
+                        openMedia(m);
+                      }
+                    }}
+                  />
                 ))}
               </div>
             </section>
@@ -594,6 +590,14 @@ export function SeriesDetailPage({ mediaId }: { mediaId: string }) {
         {activeDialog?.kind === "person" && (
           <PersonFilmographyDialog
             personId={activeDialog.personId}
+            personName={
+              credits.find((c) => c.person.id === activeDialog.personId)?.person
+                .name
+            }
+            profileUrl={
+              credits.find((c) => c.person.id === activeDialog.personId)?.person
+                .profileUrl
+            }
             onClose={() => setActiveDialog(null)}
           />
         )}

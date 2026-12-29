@@ -1,3 +1,4 @@
+import { createLink, type LinkComponent } from "@tanstack/react-router";
 import React, {
   useCallback,
   useEffect,
@@ -68,6 +69,32 @@ export function Button({
     />
   );
 }
+
+type ButtonLinkAnchorProps = Omit<
+  React.AnchorHTMLAttributes<HTMLAnchorElement>,
+  "className"
+> &
+  VariantProps<typeof buttonVariants> & {
+    className?: string;
+    ref?: React.Ref<HTMLAnchorElement>;
+  };
+
+function ButtonLinkBase({
+  variant,
+  size,
+  className,
+  ...props
+}: ButtonLinkAnchorProps) {
+  return (
+    <a className={cn(buttonVariants({ variant, size }), className)} {...props} />
+  );
+}
+
+const CreatedButtonLink = createLink(ButtonLinkBase);
+
+export const ButtonLink: LinkComponent<typeof ButtonLinkBase> = (props) => (
+  <CreatedButtonLink {...props} />
+);
 
 export type FilterPillProps = Omit<
   React.ComponentPropsWithRef<typeof BaseButton>,

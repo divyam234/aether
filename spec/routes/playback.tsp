@@ -10,7 +10,7 @@ interface PlaybackRoutes {
   @operationId("resolveMediaStreams")
   @useAuth(BearerAuth)
   resolveStreams(
-    @path mediaId: Uuid,
+    @path mediaId: string,
     @query episodeId?: Uuid,
   ):
     | JsonResponse<200, StreamListResponse>
@@ -24,7 +24,7 @@ interface PlaybackRoutes {
   @operationId("listMediaSubtitles")
   @useAuth(BearerAuth)
   listSubtitles(
-    @path mediaId: Uuid,
+    @path mediaId: string,
     @query episodeId?: Uuid,
   ):
     | JsonResponse<200, MediaSubtitleListResponse>

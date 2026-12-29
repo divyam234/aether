@@ -213,10 +213,6 @@ type MarkPlayedRes interface {
 	markPlayedRes()
 }
 
-type MaterializeCatalogItemRes interface {
-	materializeCatalogItemRes()
-}
-
 type PollDeviceCodeRes interface {
 	pollDeviceCodeRes()
 }

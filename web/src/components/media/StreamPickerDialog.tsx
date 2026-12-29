@@ -284,11 +284,14 @@ export function StreamPickerDialog({
     queryKey: ["media", item.id, "streams", episode?.id ?? "movie"],
     staleTime: 60_000,
     queryFn: async () => {
+      const targetMediaId = item.externalIds?.tmdb
+        ? `tmdb:${item.kind}:${item.externalIds.tmdb}`
+        : item.id;
       const { data, error: reqError } = await api.GET(
         "/media/{mediaId}/streams",
         {
           params: {
-            path: { mediaId: item.id },
+            path: { mediaId: targetMediaId },
             query: episode ? { episodeId: episode.id } : undefined,
           },
         },

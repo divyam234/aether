@@ -59,7 +59,6 @@ const (
 	LoginUserOperation               OperationName = "LoginUser"
 	LogoutUserOperation              OperationName = "LogoutUser"
 	MarkPlayedOperation              OperationName = "MarkPlayed"
-	MaterializeCatalogItemOperation  OperationName = "MaterializeCatalogItem"
 	PollDeviceCodeOperation          OperationName = "PollDeviceCode"
 	RefreshMediaOperation            OperationName = "RefreshMedia"
 	RefreshTokenOperation            OperationName = "RefreshToken"

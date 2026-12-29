@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	gendb "github.com/divyam234/aether/gen/db"
@@ -198,7 +199,16 @@ func (h *Handler) GetMediaFeedback(ctx context.Context, params oas.GetMediaFeedb
 		e := errEnv("unauthorized", err.Error())
 		return (*oas.GetMediaFeedbackUnauthorized)(&e), nil
 	}
-	mediaID := fromOasUUID(params.MediaId)
+	if _, _, ok := parseCatalogRef(params.MediaId); ok {
+		return &oas.MediaFeedbackResponse{
+			MediaItemId: toOasUUID(uuid.NewSHA1(uuid.NameSpaceURL, []byte(params.MediaId))),
+		}, nil
+	}
+	mediaID, err := uuid.Parse(params.MediaId)
+	if err != nil {
+		e := errEnv("not_found", "media item not found")
+		return (*oas.GetMediaFeedbackNotFound)(&e), nil
+	}
 	if _, err := h.queries.GetMediaItem(ctx, mediaID); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			e := errEnv("not_found", "media item not found")
@@ -208,7 +218,7 @@ func (h *Handler) GetMediaFeedback(ctx context.Context, params oas.GetMediaFeedb
 		return (*oas.GetMediaFeedbackInternalServerError)(&e), nil
 	}
 	res := &oas.MediaFeedbackResponse{
-		MediaItemId: params.MediaId,
+		MediaItemId: toOasUUID(mediaID),
 	}
 	fb, err := h.queries.GetProfileMediaFeedback(ctx, gendb.GetProfileMediaFeedbackParams{
 		ProfileID:   pid,
@@ -237,7 +247,11 @@ func (h *Handler) SetMediaFeedback(ctx context.Context, req *oas.SetMediaFeedbac
 		e := errEnv("invalid_input", "feedback must be liked, disliked, or dismissed")
 		return (*oas.SetMediaFeedbackBadRequest)(&e), nil
 	}
-	mediaID := fromOasUUID(params.MediaId)
+	mediaID, err := uuid.Parse(params.MediaId)
+	if err != nil {
+		e := errEnv("not_found", "media item not found")
+		return (*oas.SetMediaFeedbackNotFound)(&e), nil
+	}
 	if _, err := h.queries.GetMediaItem(ctx, mediaID); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			e := errEnv("not_found", "media item not found")
@@ -258,7 +272,7 @@ func (h *Handler) SetMediaFeedback(ctx context.Context, req *oas.SetMediaFeedbac
 		h.discovery.InvalidateCache()
 	}
 	return &oas.MediaFeedbackResponse{
-		MediaItemId: params.MediaId,
+		MediaItemId: toOasUUID(mediaID),
 		Feedback:    oas.NewOptMediaFeedbackKind(req.Feedback),
 	}, nil
 }
@@ -269,7 +283,11 @@ func (h *Handler) DeleteMediaFeedback(ctx context.Context, params oas.DeleteMedi
 		e := errEnv("unauthorized", err.Error())
 		return (*oas.DeleteMediaFeedbackUnauthorized)(&e), nil
 	}
-	mediaID := fromOasUUID(params.MediaId)
+	mediaID, err := uuid.Parse(params.MediaId)
+	if err != nil {
+		e := errEnv("not_found", "media item not found")
+		return (*oas.DeleteMediaFeedbackNotFound)(&e), nil
+	}
 	if _, err := h.queries.GetMediaItem(ctx, mediaID); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			e := errEnv("not_found", "media item not found")

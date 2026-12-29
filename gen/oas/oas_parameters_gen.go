@@ -748,7 +748,7 @@ func decodeDeleteLibraryParams(args [1]string, argsEscaped bool, r *http.Request
 
 // DeleteMediaFeedbackParams is parameters of deleteMediaFeedback operation.
 type DeleteMediaFeedbackParams struct {
-	MediaId UUID
+	MediaId string
 }
 
 func unpackDeleteMediaFeedbackParams(packed middleware.Parameters) (params DeleteMediaFeedbackParams) {
@@ -757,7 +757,7 @@ func unpackDeleteMediaFeedbackParams(packed middleware.Parameters) (params Delet
 			Name: "mediaId",
 			In:   "path",
 		}
-		params.MediaId = packed[key].(UUID)
+		params.MediaId = packed[key].(string)
 	}
 	return params
 }
@@ -782,24 +782,17 @@ func decodeDeleteMediaFeedbackParams(args [1]string, argsEscaped bool, r *http.R
 			})
 
 			if err := func() error {
-				var paramsDotMediaIdVal uuid.UUID
-				if err := func() error {
-					val, err := d.DecodeValue()
-					if err != nil {
-						return err
-					}
-
-					c, err := conv.ToUUID(val)
-					if err != nil {
-						return err
-					}
-
-					paramsDotMediaIdVal = c
-					return nil
-				}(); err != nil {
+				val, err := d.DecodeValue()
+				if err != nil {
 					return err
 				}
-				params.MediaId = UUID(paramsDotMediaIdVal)
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.MediaId = c
 				return nil
 			}(); err != nil {
 				return err
@@ -820,7 +813,7 @@ func decodeDeleteMediaFeedbackParams(args [1]string, argsEscaped bool, r *http.R
 
 // DeleteMediaItemParams is parameters of deleteMediaItem operation.
 type DeleteMediaItemParams struct {
-	MediaId UUID
+	MediaId string
 }
 
 func unpackDeleteMediaItemParams(packed middleware.Parameters) (params DeleteMediaItemParams) {
@@ -829,7 +822,7 @@ func unpackDeleteMediaItemParams(packed middleware.Parameters) (params DeleteMed
 			Name: "mediaId",
 			In:   "path",
 		}
-		params.MediaId = packed[key].(UUID)
+		params.MediaId = packed[key].(string)
 	}
 	return params
 }
@@ -854,24 +847,17 @@ func decodeDeleteMediaItemParams(args [1]string, argsEscaped bool, r *http.Reque
 			})
 
 			if err := func() error {
-				var paramsDotMediaIdVal uuid.UUID
-				if err := func() error {
-					val, err := d.DecodeValue()
-					if err != nil {
-						return err
-					}
-
-					c, err := conv.ToUUID(val)
-					if err != nil {
-						return err
-					}
-
-					paramsDotMediaIdVal = c
-					return nil
-				}(); err != nil {
+				val, err := d.DecodeValue()
+				if err != nil {
 					return err
 				}
-				params.MediaId = UUID(paramsDotMediaIdVal)
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.MediaId = c
 				return nil
 			}(); err != nil {
 				return err
@@ -1719,7 +1705,7 @@ func decodeGetContinueWatchingParams(args [0]string, argsEscaped bool, r *http.R
 
 // GetMediaDetailParams is parameters of getMediaDetail operation.
 type GetMediaDetailParams struct {
-	MediaId UUID
+	MediaId string
 }
 
 func unpackGetMediaDetailParams(packed middleware.Parameters) (params GetMediaDetailParams) {
@@ -1728,7 +1714,7 @@ func unpackGetMediaDetailParams(packed middleware.Parameters) (params GetMediaDe
 			Name: "mediaId",
 			In:   "path",
 		}
-		params.MediaId = packed[key].(UUID)
+		params.MediaId = packed[key].(string)
 	}
 	return params
 }
@@ -1753,24 +1739,17 @@ func decodeGetMediaDetailParams(args [1]string, argsEscaped bool, r *http.Reques
 			})
 
 			if err := func() error {
-				var paramsDotMediaIdVal uuid.UUID
-				if err := func() error {
-					val, err := d.DecodeValue()
-					if err != nil {
-						return err
-					}
-
-					c, err := conv.ToUUID(val)
-					if err != nil {
-						return err
-					}
-
-					paramsDotMediaIdVal = c
-					return nil
-				}(); err != nil {
+				val, err := d.DecodeValue()
+				if err != nil {
 					return err
 				}
-				params.MediaId = UUID(paramsDotMediaIdVal)
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.MediaId = c
 				return nil
 			}(); err != nil {
 				return err
@@ -1791,7 +1770,7 @@ func decodeGetMediaDetailParams(args [1]string, argsEscaped bool, r *http.Reques
 
 // GetMediaFeedbackParams is parameters of getMediaFeedback operation.
 type GetMediaFeedbackParams struct {
-	MediaId UUID
+	MediaId string
 }
 
 func unpackGetMediaFeedbackParams(packed middleware.Parameters) (params GetMediaFeedbackParams) {
@@ -1800,7 +1779,7 @@ func unpackGetMediaFeedbackParams(packed middleware.Parameters) (params GetMedia
 			Name: "mediaId",
 			In:   "path",
 		}
-		params.MediaId = packed[key].(UUID)
+		params.MediaId = packed[key].(string)
 	}
 	return params
 }
@@ -1825,24 +1804,17 @@ func decodeGetMediaFeedbackParams(args [1]string, argsEscaped bool, r *http.Requ
 			})
 
 			if err := func() error {
-				var paramsDotMediaIdVal uuid.UUID
-				if err := func() error {
-					val, err := d.DecodeValue()
-					if err != nil {
-						return err
-					}
-
-					c, err := conv.ToUUID(val)
-					if err != nil {
-						return err
-					}
-
-					paramsDotMediaIdVal = c
-					return nil
-				}(); err != nil {
+				val, err := d.DecodeValue()
+				if err != nil {
 					return err
 				}
-				params.MediaId = UUID(paramsDotMediaIdVal)
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.MediaId = c
 				return nil
 			}(); err != nil {
 				return err
@@ -2029,7 +2001,7 @@ func decodeGetPersonDetailParams(args [1]string, argsEscaped bool, r *http.Reque
 
 // GetPlaybackInfoParams is parameters of getPlaybackInfo operation.
 type GetPlaybackInfoParams struct {
-	MediaId UUID
+	MediaId string
 }
 
 func unpackGetPlaybackInfoParams(packed middleware.Parameters) (params GetPlaybackInfoParams) {
@@ -2038,7 +2010,7 @@ func unpackGetPlaybackInfoParams(packed middleware.Parameters) (params GetPlayba
 			Name: "mediaId",
 			In:   "path",
 		}
-		params.MediaId = packed[key].(UUID)
+		params.MediaId = packed[key].(string)
 	}
 	return params
 }
@@ -2063,24 +2035,17 @@ func decodeGetPlaybackInfoParams(args [1]string, argsEscaped bool, r *http.Reque
 			})
 
 			if err := func() error {
-				var paramsDotMediaIdVal uuid.UUID
-				if err := func() error {
-					val, err := d.DecodeValue()
-					if err != nil {
-						return err
-					}
-
-					c, err := conv.ToUUID(val)
-					if err != nil {
-						return err
-					}
-
-					paramsDotMediaIdVal = c
-					return nil
-				}(); err != nil {
+				val, err := d.DecodeValue()
+				if err != nil {
 					return err
 				}
-				params.MediaId = UUID(paramsDotMediaIdVal)
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.MediaId = c
 				return nil
 			}(); err != nil {
 				return err
@@ -2317,7 +2282,7 @@ func decodeGetReleaseCalendarParams(args [0]string, argsEscaped bool, r *http.Re
 
 // GetSimilarMediaParams is parameters of getSimilarMedia operation.
 type GetSimilarMediaParams struct {
-	MediaId UUID
+	MediaId string
 	Limit   OptInt32 `json:",omitempty,omitzero"`
 }
 
@@ -2327,7 +2292,7 @@ func unpackGetSimilarMediaParams(packed middleware.Parameters) (params GetSimila
 			Name: "mediaId",
 			In:   "path",
 		}
-		params.MediaId = packed[key].(UUID)
+		params.MediaId = packed[key].(string)
 	}
 	{
 		key := middleware.ParameterKey{
@@ -2362,24 +2327,17 @@ func decodeGetSimilarMediaParams(args [1]string, argsEscaped bool, r *http.Reque
 			})
 
 			if err := func() error {
-				var paramsDotMediaIdVal uuid.UUID
-				if err := func() error {
-					val, err := d.DecodeValue()
-					if err != nil {
-						return err
-					}
-
-					c, err := conv.ToUUID(val)
-					if err != nil {
-						return err
-					}
-
-					paramsDotMediaIdVal = c
-					return nil
-				}(); err != nil {
+				val, err := d.DecodeValue()
+				if err != nil {
 					return err
 				}
-				params.MediaId = UUID(paramsDotMediaIdVal)
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.MediaId = c
 				return nil
 			}(); err != nil {
 				return err
@@ -2536,7 +2494,7 @@ func decodeGetWatchPartyParams(args [1]string, argsEscaped bool, r *http.Request
 
 // IdentifyMediaParams is parameters of identifyMedia operation.
 type IdentifyMediaParams struct {
-	MediaId UUID
+	MediaId string
 }
 
 func unpackIdentifyMediaParams(packed middleware.Parameters) (params IdentifyMediaParams) {
@@ -2545,7 +2503,7 @@ func unpackIdentifyMediaParams(packed middleware.Parameters) (params IdentifyMed
 			Name: "mediaId",
 			In:   "path",
 		}
-		params.MediaId = packed[key].(UUID)
+		params.MediaId = packed[key].(string)
 	}
 	return params
 }
@@ -2570,24 +2528,17 @@ func decodeIdentifyMediaParams(args [1]string, argsEscaped bool, r *http.Request
 			})
 
 			if err := func() error {
-				var paramsDotMediaIdVal uuid.UUID
-				if err := func() error {
-					val, err := d.DecodeValue()
-					if err != nil {
-						return err
-					}
-
-					c, err := conv.ToUUID(val)
-					if err != nil {
-						return err
-					}
-
-					paramsDotMediaIdVal = c
-					return nil
-				}(); err != nil {
+				val, err := d.DecodeValue()
+				if err != nil {
 					return err
 				}
-				params.MediaId = UUID(paramsDotMediaIdVal)
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.MediaId = c
 				return nil
 			}(); err != nil {
 				return err
@@ -3139,7 +3090,7 @@ func decodeListMediaParams(args [0]string, argsEscaped bool, r *http.Request) (p
 
 // ListMediaSegmentsParams is parameters of listMediaSegments operation.
 type ListMediaSegmentsParams struct {
-	MediaId   UUID
+	MediaId   string
 	EpisodeId OptUUID `json:",omitempty,omitzero"`
 }
 
@@ -3149,7 +3100,7 @@ func unpackListMediaSegmentsParams(packed middleware.Parameters) (params ListMed
 			Name: "mediaId",
 			In:   "path",
 		}
-		params.MediaId = packed[key].(UUID)
+		params.MediaId = packed[key].(string)
 	}
 	{
 		key := middleware.ParameterKey{
@@ -3184,24 +3135,17 @@ func decodeListMediaSegmentsParams(args [1]string, argsEscaped bool, r *http.Req
 			})
 
 			if err := func() error {
-				var paramsDotMediaIdVal uuid.UUID
-				if err := func() error {
-					val, err := d.DecodeValue()
-					if err != nil {
-						return err
-					}
-
-					c, err := conv.ToUUID(val)
-					if err != nil {
-						return err
-					}
-
-					paramsDotMediaIdVal = c
-					return nil
-				}(); err != nil {
+				val, err := d.DecodeValue()
+				if err != nil {
 					return err
 				}
-				params.MediaId = UUID(paramsDotMediaIdVal)
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.MediaId = c
 				return nil
 			}(); err != nil {
 				return err
@@ -3270,7 +3214,7 @@ func decodeListMediaSegmentsParams(args [1]string, argsEscaped bool, r *http.Req
 
 // ListMediaSubtitlesParams is parameters of listMediaSubtitles operation.
 type ListMediaSubtitlesParams struct {
-	MediaId   UUID
+	MediaId   string
 	EpisodeId OptUUID `json:",omitempty,omitzero"`
 }
 
@@ -3280,7 +3224,7 @@ func unpackListMediaSubtitlesParams(packed middleware.Parameters) (params ListMe
 			Name: "mediaId",
 			In:   "path",
 		}
-		params.MediaId = packed[key].(UUID)
+		params.MediaId = packed[key].(string)
 	}
 	{
 		key := middleware.ParameterKey{
@@ -3315,24 +3259,17 @@ func decodeListMediaSubtitlesParams(args [1]string, argsEscaped bool, r *http.Re
 			})
 
 			if err := func() error {
-				var paramsDotMediaIdVal uuid.UUID
-				if err := func() error {
-					val, err := d.DecodeValue()
-					if err != nil {
-						return err
-					}
-
-					c, err := conv.ToUUID(val)
-					if err != nil {
-						return err
-					}
-
-					paramsDotMediaIdVal = c
-					return nil
-				}(); err != nil {
+				val, err := d.DecodeValue()
+				if err != nil {
 					return err
 				}
-				params.MediaId = UUID(paramsDotMediaIdVal)
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.MediaId = c
 				return nil
 			}(); err != nil {
 				return err
@@ -3495,7 +3432,7 @@ func decodeListServerJobsParams(args [0]string, argsEscaped bool, r *http.Reques
 
 // RefreshMediaParams is parameters of refreshMedia operation.
 type RefreshMediaParams struct {
-	MediaId UUID
+	MediaId string
 }
 
 func unpackRefreshMediaParams(packed middleware.Parameters) (params RefreshMediaParams) {
@@ -3504,7 +3441,7 @@ func unpackRefreshMediaParams(packed middleware.Parameters) (params RefreshMedia
 			Name: "mediaId",
 			In:   "path",
 		}
-		params.MediaId = packed[key].(UUID)
+		params.MediaId = packed[key].(string)
 	}
 	return params
 }
@@ -3529,24 +3466,17 @@ func decodeRefreshMediaParams(args [1]string, argsEscaped bool, r *http.Request)
 			})
 
 			if err := func() error {
-				var paramsDotMediaIdVal uuid.UUID
-				if err := func() error {
-					val, err := d.DecodeValue()
-					if err != nil {
-						return err
-					}
-
-					c, err := conv.ToUUID(val)
-					if err != nil {
-						return err
-					}
-
-					paramsDotMediaIdVal = c
-					return nil
-				}(); err != nil {
+				val, err := d.DecodeValue()
+				if err != nil {
 					return err
 				}
-				params.MediaId = UUID(paramsDotMediaIdVal)
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.MediaId = c
 				return nil
 			}(); err != nil {
 				return err
@@ -3699,7 +3629,7 @@ func decodeRemoveCollectionItemParams(args [2]string, argsEscaped bool, r *http.
 
 // ReplaceMediaSegmentsParams is parameters of replaceMediaSegments operation.
 type ReplaceMediaSegmentsParams struct {
-	MediaId UUID
+	MediaId string
 }
 
 func unpackReplaceMediaSegmentsParams(packed middleware.Parameters) (params ReplaceMediaSegmentsParams) {
@@ -3708,7 +3638,7 @@ func unpackReplaceMediaSegmentsParams(packed middleware.Parameters) (params Repl
 			Name: "mediaId",
 			In:   "path",
 		}
-		params.MediaId = packed[key].(UUID)
+		params.MediaId = packed[key].(string)
 	}
 	return params
 }
@@ -3733,24 +3663,17 @@ func decodeReplaceMediaSegmentsParams(args [1]string, argsEscaped bool, r *http.
 			})
 
 			if err := func() error {
-				var paramsDotMediaIdVal uuid.UUID
-				if err := func() error {
-					val, err := d.DecodeValue()
-					if err != nil {
-						return err
-					}
-
-					c, err := conv.ToUUID(val)
-					if err != nil {
-						return err
-					}
-
-					paramsDotMediaIdVal = c
-					return nil
-				}(); err != nil {
+				val, err := d.DecodeValue()
+				if err != nil {
 					return err
 				}
-				params.MediaId = UUID(paramsDotMediaIdVal)
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.MediaId = c
 				return nil
 			}(); err != nil {
 				return err
@@ -3771,7 +3694,7 @@ func decodeReplaceMediaSegmentsParams(args [1]string, argsEscaped bool, r *http.
 
 // ResolveMediaStreamsParams is parameters of resolveMediaStreams operation.
 type ResolveMediaStreamsParams struct {
-	MediaId   UUID
+	MediaId   string
 	EpisodeId OptUUID `json:",omitempty,omitzero"`
 }
 
@@ -3781,7 +3704,7 @@ func unpackResolveMediaStreamsParams(packed middleware.Parameters) (params Resol
 			Name: "mediaId",
 			In:   "path",
 		}
-		params.MediaId = packed[key].(UUID)
+		params.MediaId = packed[key].(string)
 	}
 	{
 		key := middleware.ParameterKey{
@@ -3816,24 +3739,17 @@ func decodeResolveMediaStreamsParams(args [1]string, argsEscaped bool, r *http.R
 			})
 
 			if err := func() error {
-				var paramsDotMediaIdVal uuid.UUID
-				if err := func() error {
-					val, err := d.DecodeValue()
-					if err != nil {
-						return err
-					}
-
-					c, err := conv.ToUUID(val)
-					if err != nil {
-						return err
-					}
-
-					paramsDotMediaIdVal = c
-					return nil
-				}(); err != nil {
+				val, err := d.DecodeValue()
+				if err != nil {
 					return err
 				}
-				params.MediaId = UUID(paramsDotMediaIdVal)
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.MediaId = c
 				return nil
 			}(); err != nil {
 				return err
@@ -4178,7 +4094,7 @@ func decodeSelectProfileParams(args [1]string, argsEscaped bool, r *http.Request
 
 // SetMediaFeedbackParams is parameters of setMediaFeedback operation.
 type SetMediaFeedbackParams struct {
-	MediaId UUID
+	MediaId string
 }
 
 func unpackSetMediaFeedbackParams(packed middleware.Parameters) (params SetMediaFeedbackParams) {
@@ -4187,7 +4103,7 @@ func unpackSetMediaFeedbackParams(packed middleware.Parameters) (params SetMedia
 			Name: "mediaId",
 			In:   "path",
 		}
-		params.MediaId = packed[key].(UUID)
+		params.MediaId = packed[key].(string)
 	}
 	return params
 }
@@ -4212,24 +4128,17 @@ func decodeSetMediaFeedbackParams(args [1]string, argsEscaped bool, r *http.Requ
 			})
 
 			if err := func() error {
-				var paramsDotMediaIdVal uuid.UUID
-				if err := func() error {
-					val, err := d.DecodeValue()
-					if err != nil {
-						return err
-					}
-
-					c, err := conv.ToUUID(val)
-					if err != nil {
-						return err
-					}
-
-					paramsDotMediaIdVal = c
-					return nil
-				}(); err != nil {
+				val, err := d.DecodeValue()
+				if err != nil {
 					return err
 				}
-				params.MediaId = UUID(paramsDotMediaIdVal)
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.MediaId = c
 				return nil
 			}(); err != nil {
 				return err
@@ -4820,7 +4729,7 @@ func decodeUpdateLibraryParams(args [1]string, argsEscaped bool, r *http.Request
 
 // UpdateMediaMetadataParams is parameters of updateMediaMetadata operation.
 type UpdateMediaMetadataParams struct {
-	MediaId UUID
+	MediaId string
 }
 
 func unpackUpdateMediaMetadataParams(packed middleware.Parameters) (params UpdateMediaMetadataParams) {
@@ -4829,7 +4738,7 @@ func unpackUpdateMediaMetadataParams(packed middleware.Parameters) (params Updat
 			Name: "mediaId",
 			In:   "path",
 		}
-		params.MediaId = packed[key].(UUID)
+		params.MediaId = packed[key].(string)
 	}
 	return params
 }
@@ -4854,24 +4763,17 @@ func decodeUpdateMediaMetadataParams(args [1]string, argsEscaped bool, r *http.R
 			})
 
 			if err := func() error {
-				var paramsDotMediaIdVal uuid.UUID
-				if err := func() error {
-					val, err := d.DecodeValue()
-					if err != nil {
-						return err
-					}
-
-					c, err := conv.ToUUID(val)
-					if err != nil {
-						return err
-					}
-
-					paramsDotMediaIdVal = c
-					return nil
-				}(); err != nil {
+				val, err := d.DecodeValue()
+				if err != nil {
 					return err
 				}
-				params.MediaId = UUID(paramsDotMediaIdVal)
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.MediaId = c
 				return nil
 			}(); err != nil {
 				return err

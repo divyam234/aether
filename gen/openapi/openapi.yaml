@@ -718,45 +718,6 @@ paths:
         - Catalog
       security:
         - BearerAuth: []
-  /catalog/materialize:
-    post:
-      operationId: materializeCatalogItem
-      parameters: []
-      responses:
-        '200':
-          description: The request has succeeded.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/MediaItem'
-        '400':
-          description: The server could not understand the request due to invalid syntax.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '401':
-          description: Access is unauthorized.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '500':
-          description: Server error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-      tags:
-        - Catalog
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/MaterializeCatalogRequest'
-      security:
-        - BearerAuth: []
   /catalog/sync:
     post:
       operationId: triggerCatalogSync
@@ -1914,7 +1875,7 @@ paths:
           in: path
           required: true
           schema:
-            $ref: '#/components/schemas/Uuid'
+            type: string
       responses:
         '200':
           description: The request has succeeded.
@@ -1957,7 +1918,7 @@ paths:
           in: path
           required: true
           schema:
-            $ref: '#/components/schemas/Uuid'
+            type: string
       responses:
         '204':
           description: 'There is no content to send for this request, but the headers may be useful. '
@@ -1996,7 +1957,7 @@ paths:
           in: path
           required: true
           schema:
-            $ref: '#/components/schemas/Uuid'
+            type: string
       responses:
         '200':
           description: The request has succeeded.
@@ -2052,7 +2013,7 @@ paths:
           in: path
           required: true
           schema:
-            $ref: '#/components/schemas/Uuid'
+            type: string
       responses:
         '200':
           description: The request has succeeded.
@@ -2089,7 +2050,7 @@ paths:
           in: path
           required: true
           schema:
-            $ref: '#/components/schemas/Uuid'
+            type: string
       responses:
         '200':
           description: The request has succeeded.
@@ -2138,7 +2099,7 @@ paths:
           in: path
           required: true
           schema:
-            $ref: '#/components/schemas/Uuid'
+            type: string
       responses:
         '204':
           description: 'There is no content to send for this request, but the headers may be useful. '
@@ -2172,7 +2133,7 @@ paths:
           in: path
           required: true
           schema:
-            $ref: '#/components/schemas/Uuid'
+            type: string
       responses:
         '202':
           description: The request has been accepted for processing, but processing has not yet completed.
@@ -2228,7 +2189,7 @@ paths:
           in: path
           required: true
           schema:
-            $ref: '#/components/schemas/Uuid'
+            type: string
       responses:
         '200':
           description: The request has succeeded.
@@ -2272,7 +2233,7 @@ paths:
           in: path
           required: true
           schema:
-            $ref: '#/components/schemas/Uuid'
+            type: string
       responses:
         '202':
           description: The request has been accepted for processing, but processing has not yet completed.
@@ -2316,7 +2277,7 @@ paths:
           in: path
           required: true
           schema:
-            $ref: '#/components/schemas/Uuid'
+            type: string
         - name: episodeId
           in: query
           required: false
@@ -2359,7 +2320,7 @@ paths:
           in: path
           required: true
           schema:
-            $ref: '#/components/schemas/Uuid'
+            type: string
       responses:
         '200':
           description: The request has succeeded.
@@ -2415,7 +2376,7 @@ paths:
           in: path
           required: true
           schema:
-            $ref: '#/components/schemas/Uuid'
+            type: string
         - name: limit
           in: query
           required: false
@@ -2463,7 +2424,7 @@ paths:
           in: path
           required: true
           schema:
-            $ref: '#/components/schemas/Uuid'
+            type: string
         - name: episodeId
           in: query
           required: false
@@ -2513,7 +2474,7 @@ paths:
           in: path
           required: true
           schema:
-            $ref: '#/components/schemas/Uuid'
+            type: string
         - name: episodeId
           in: query
           required: false
@@ -4569,38 +4530,6 @@ components:
           format: int32
         played:
           type: boolean
-    MaterializeCatalogRequest:
-      type: object
-      required:
-        - kind
-        - externalId
-      properties:
-        kind:
-          $ref: '#/components/schemas/MediaKind'
-        externalId:
-          type: string
-        externalIds:
-          $ref: '#/components/schemas/ExternalIds'
-        addonId:
-          $ref: '#/components/schemas/Uuid'
-        title:
-          type: string
-        overview:
-          type: string
-        releaseYear:
-          type: integer
-          format: int32
-        rating:
-          type: number
-          format: double
-        genres:
-          type: array
-          items:
-            type: string
-        posterUrl:
-          type: string
-        backdropUrl:
-          type: string
     MediaCredit:
       type: object
       required:

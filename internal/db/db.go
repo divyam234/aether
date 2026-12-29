@@ -68,18 +68,17 @@ func MigrateUp(ctx context.Context, pool *pgxpool.Pool, schema ...string) error 
 		return err
 	}
 
-	lockConn, err := pool.Acquire(ctx)
+	lockTx, err := pool.Begin(ctx)
 	if err != nil {
-		return fmt.Errorf("acquire migration lock connection: %w", err)
-	}
-	defer lockConn.Release()
-
-	if _, err := lockConn.Exec(ctx, "SELECT pg_advisory_lock($1)", migrateAdvisoryLockKey); err != nil {
-		return fmt.Errorf("acquire migration advisory lock: %w", err)
+		return fmt.Errorf("begin migration lock transaction: %w", err)
 	}
 	defer func() {
-		_, _ = lockConn.Exec(context.Background(), "SELECT pg_advisory_unlock($1)", migrateAdvisoryLockKey)
+		_ = lockTx.Rollback(context.Background())
 	}()
+
+	if _, err := lockTx.Exec(ctx, "SELECT pg_advisory_xact_lock($1)", migrateAdvisoryLockKey); err != nil {
+		return fmt.Errorf("acquire migration advisory lock: %w", err)
+	}
 
 	if _, err := pool.Exec(ctx, "CREATE SCHEMA IF NOT EXISTS "+pgx.Identifier{targetSchema}.Sanitize()); err != nil {
 		return fmt.Errorf("create database schema %q: %w", targetSchema, err)

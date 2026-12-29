@@ -1,5 +1,4 @@
 import { useMemo, useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Calendar } from "@gravity-ui/icons";
 import { api, type CalendarEntry } from "@/api/client";
@@ -9,7 +8,7 @@ import { MediaArt } from "@/components/media/MediaArt";
 import {
   Badge,
   BaseButton,
-  Button,
+  ButtonLink,
   EmptyState,
   FilterPill,
   PageHeader,
@@ -55,7 +54,6 @@ function formatAirTime(isoTimestamp?: string): string {
 }
 
 export function CalendarPage() {
-  const navigate = useNavigate();
   const { openCatalogItem, materializingId } = useMaterializeCatalog();
   const [daysStr, setDaysStr] = useState<DaysOption>("14");
   const [kindFilter, setKindFilter] = useState<CalendarKind>("");
@@ -156,13 +154,9 @@ export function CalendarPage() {
           icon={Calendar}
           message="No upcoming releases in this window. Sync the local catalog or enable AniList in Sources & Add-ons."
           action={
-            <Button
-              variant="surface"
-              size="sm"
-              onClick={() => void navigate({ to: "/sources" })}
-            >
+            <ButtonLink variant="surface" size="sm" to="/sources">
               Configure Sources
-            </Button>
+            </ButtonLink>
           }
         />
       ) : (

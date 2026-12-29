@@ -1,5 +1,4 @@
-import { useNavigate } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import {
   Bookmark,
   BookmarkFill,
@@ -8,79 +7,54 @@ import {
   PlayFill,
   Sparkles,
 } from "@gravity-ui/icons";
-import { api } from "@/api/client";
+import { $api } from "@/api/client";
 import { useMaterializeCatalog } from "@/hooks/useMaterializeCatalog";
 import { useOpenMedia } from "@/hooks/useOpenMedia";
 import { usePlaybackLauncher } from "@/hooks/usePlaybackLauncher";
 import { useWatchlist } from "@/hooks/useWatchlist";
 import { DiscoveryPosterCard } from "@/components/media/DiscoveryPosterCard";
 import { MediaArt } from "@/components/media/MediaArt";
-import { PosterCard } from "@/components/media/PosterCard";
 import {
   Badge,
   BaseButton,
   Button,
-  PosterGridSkeleton,
+  ButtonLink,
   ProgressBar,
   Surface,
 } from "@/components/ui/primitives";
 import { surfaceVariants } from "@/components/ui/variants";
 
 export function HomePage() {
-  const navigate = useNavigate();
   const openMedia = useOpenMedia();
   const { openCatalogItem, materializingId } = useMaterializeCatalog();
   const { launchMedia } = usePlaybackLauncher();
   const { watchlistIds, toggleWatchlist } = useWatchlist();
 
-  const { data: home, isLoading } = useQuery({
-    queryKey: ["home"],
-    queryFn: async () => {
-      const { data, error } = await api.GET("/home");
-      if (error) throw error;
-      return data;
-    },
-  });
+  const { data: home } = $api.useSuspenseQuery("get", "/home");
+  const { data: exploreData } = $api.useSuspenseQuery(
+    "get",
+    "/discover/explore",
+  );
 
-  const hero = home?.hero;
-  const continueWatching = home?.continueWatching ?? [];
-  const nextUp = home?.nextUp ?? [];
-  const recentMovies = home?.recentlyAddedMovies ?? [];
-  const recentSeries = home?.recentlyAddedSeries ?? [];
-  const topRated = home?.topRated ?? [];
+  const hero = home.hero;
+  const continueWatching = home.continueWatching ?? [];
+  const nextUp = home.nextUp ?? [];
+
+  const catalogShelves = (exploreData.shelves ?? []).filter(
+    (s) => s.items.length > 0,
+  );
+
+  const catalogHero =
+    catalogShelves[0]?.items.find((i) => i.backdropUrl || i.posterUrl) ??
+    catalogShelves[0]?.items[0] ??
+    null;
 
   const isEmpty =
-    !isLoading &&
+    !catalogHero &&
     !hero &&
     continueWatching.length === 0 &&
     nextUp.length === 0 &&
-    recentMovies.length === 0 &&
-    recentSeries.length === 0 &&
-    topRated.length === 0;
-
-  const { data: exploreData } = useQuery({
-    queryKey: ["discover-explore", "home"],
-    queryFn: async () => {
-      const { data } = await api.GET("/discover/explore");
-      return data ?? null;
-    },
-    staleTime: 60_000,
-    enabled: !isEmpty && !isLoading,
-  });
-
-  const forYouShelf =
-    exploreData?.shelves.find((s) => s.id === "for-you") ?? null;
-
-  if (isLoading) {
-    return (
-      <div className="pb-20">
-        <div className="aether-skeleton h-[380px] sm:h-[460px] lg:h-[520px] w-full" />
-        <div className="px-6 sm:px-10 lg:px-12 space-y-10 mt-6">
-          <PosterGridSkeleton count={6} />
-        </div>
-      </div>
-    );
-  }
+    catalogShelves.length === 0;
 
   if (isEmpty) {
     return (
@@ -103,24 +77,15 @@ export function HomePage() {
             </p>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-3">
-            <Button
-              variant="accent"
-              onClick={() => void navigate({ to: "/library-mgmt" })}
-            >
+            <ButtonLink to="/sources" variant="accent">
               <FolderPlus className="w-4 h-4" /> Add Media Library
-            </Button>
-            <Button
-              variant="glass"
-              onClick={() => void navigate({ to: "/discover" })}
-            >
+            </ButtonLink>
+            <ButtonLink to="/discover" variant="glass">
               Explore Discover
-            </Button>
-            <Button
-              variant="glass"
-              onClick={() => void navigate({ to: "/sources" })}
-            >
+            </ButtonLink>
+            <ButtonLink to="/sources" variant="glass">
               Configure Add-ons
-            </Button>
+            </ButtonLink>
           </div>
         </Surface>
       </div>
@@ -129,13 +94,17 @@ export function HomePage() {
 
   return (
     <div className="pb-20">
-      {/* FULL-BLEED CINEMATIC HERO */}
-      {hero && (
+      {/* FULL-BLEED CINEMATIC HERO (always powered by TMDB catalog shelves) */}
+      {(catalogHero || hero) && (
         <section className="relative h-[380px] sm:h-[460px] lg:h-[520px] w-full overflow-hidden">
           <MediaArt
-            src={hero.backdropUrl || hero.posterUrl}
-            alt={hero.title}
-            accentColor={hero.accentColor}
+            src={
+              catalogHero
+                ? catalogHero.backdropUrl || catalogHero.posterUrl
+                : hero?.backdropUrl || hero?.posterUrl
+            }
+            alt={catalogHero ? catalogHero.title : (hero?.title ?? "")}
+            accentColor={catalogHero ? undefined : hero?.accentColor}
             aspect="backdrop"
             className="w-full h-full"
           />
@@ -150,31 +119,42 @@ export function HomePage() {
                 mono
                 className="uppercase tracking-wider"
               >
-                Featured · {hero.kind === "movie" ? "Movie" : "Series"}
+                Trending ·{" "}
+                {(catalogHero ? catalogHero.kind : hero?.kind) === "movie"
+                  ? "Movie"
+                  : "Series"}
               </Badge>
-              {hero.contentRating && (
+              {!catalogHero && hero?.contentRating && (
                 <Badge tone="canvas" shape="pill" mono>
                   {hero.contentRating}
                 </Badge>
               )}
-              {typeof hero.rating === "number" && hero.rating > 0 && (
-                <span className="font-mono tabular-nums text-xs text-ink-secondary">
-                  ★ {hero.rating.toFixed(1)}
-                </span>
-              )}
-              {hero.releaseYear && (
+              {typeof (catalogHero ? catalogHero.rating : hero?.rating) ===
+                "number" &&
+                (catalogHero
+                  ? (catalogHero.rating ?? 0)
+                  : (hero?.rating ?? 0)) > 0 && (
+                  <span className="font-mono tabular-nums text-xs text-ink-secondary">
+                    ★{" "}
+                    {(catalogHero
+                      ? (catalogHero.rating ?? 0)
+                      : (hero?.rating ?? 0)
+                    ).toFixed(1)}
+                  </span>
+                )}
+              {(catalogHero ? catalogHero.releaseYear : hero?.releaseYear) && (
                 <span className="font-mono tabular-nums text-xs text-ink-muted">
-                  {hero.releaseYear}
+                  {catalogHero ? catalogHero.releaseYear : hero?.releaseYear}
                 </span>
               )}
             </div>
 
             <h1 className="text-3xl sm:text-5xl font-bold tracking-tight leading-[1.06] mb-3">
-              {hero.title}
+              {catalogHero ? catalogHero.title : hero?.title}
             </h1>
-            {hero.overview && (
+            {(catalogHero ? catalogHero.overview : hero?.overview) && (
               <p className="text-xs sm:text-sm text-ink-secondary line-clamp-2 max-w-xl mb-6 leading-relaxed">
-                {hero.overview}
+                {catalogHero ? catalogHero.overview : hero?.overview}
               </p>
             )}
 
@@ -182,29 +162,53 @@ export function HomePage() {
               <Button
                 variant="accent"
                 size="lg"
-                onClick={() => void launchMedia(hero)}
+                disabled={
+                  catalogHero ? materializingId === catalogHero.id : false
+                }
+                onClick={() => {
+                  if (catalogHero) {
+                    void openCatalogItem(catalogHero);
+                  } else if (hero) {
+                    void launchMedia(hero);
+                  }
+                }}
               >
                 <PlayFill className="w-4 h-4" /> Play Now
               </Button>
-              <Button variant="glass" size="lg" onClick={() => openMedia(hero)}>
-                Details &amp; Streams
-              </Button>
               <Button
                 variant="glass"
-                size="icon"
-                aria-label={
-                  watchlistIds.has(hero.id)
-                    ? "Remove from Watchlist"
-                    : "Add to Watchlist"
+                size="lg"
+                disabled={
+                  catalogHero ? materializingId === catalogHero.id : false
                 }
-                onClick={() => toggleWatchlist.mutate(hero.id)}
+                onClick={() => {
+                  if (catalogHero) {
+                    void openCatalogItem(catalogHero);
+                  } else if (hero) {
+                    openMedia(hero);
+                  }
+                }}
               >
-                {watchlistIds.has(hero.id) ? (
-                  <BookmarkFill className="w-4 h-4 text-accent" />
-                ) : (
-                  <Bookmark className="w-4 h-4" />
-                )}
+                Details &amp; Streams
               </Button>
+              {!catalogHero && hero && (
+                <Button
+                  variant="glass"
+                  size="icon"
+                  aria-label={
+                    watchlistIds.has(hero.id)
+                      ? "Remove from Watchlist"
+                      : "Add to Watchlist"
+                  }
+                  onClick={() => toggleWatchlist.mutate(hero.id)}
+                >
+                  {watchlistIds.has(hero.id) ? (
+                    <BookmarkFill className="w-4 h-4 text-accent" />
+                  ) : (
+                    <Bookmark className="w-4 h-4" />
+                  )}
+                </Button>
+              )}
             </div>
           </div>
         </section>
@@ -218,14 +222,13 @@ export function HomePage() {
               <h2 className="text-sm font-semibold tracking-tight">
                 Continue Watching
               </h2>
-              <BaseButton
-                type="button"
-                onClick={() => void navigate({ to: "/continue" })}
+              <Link
+                to="/library"
                 className="group text-xs text-ink-subtle hover:text-ink flex items-center gap-1 transition-colors duration-150 aether-press cursor-pointer"
               >
                 View All{" "}
                 <ChevronRight className="w-3.5 h-3.5 aether-nudge-right" />
-              </BaseButton>
+              </Link>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {continueWatching.slice(0, 6).map((cw) => {
@@ -367,101 +370,31 @@ export function HomePage() {
           </section>
         )}
 
-        {/* RECENTLY ADDED MOVIES */}
-        {recentMovies.length > 0 && (
-          <section className="space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold tracking-tight">
-                Recently Added Movies
-              </h2>
-              <BaseButton
-                type="button"
-                onClick={() => void navigate({ to: "/movies" })}
-                className="group text-xs text-ink-subtle hover:text-ink flex items-center gap-1 transition-colors duration-150 aether-press cursor-pointer"
-              >
-                All Movies{" "}
-                <ChevronRight className="w-3.5 h-3.5 aether-nudge-right" />
-              </BaseButton>
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
-              {recentMovies.slice(0, 12).map((item) => (
-                <PosterCard
-                  key={item.id}
-                  item={item}
-                  onOpen={openMedia}
-                  onPlay={(m) => void launchMedia(m)}
-                />
-              ))}
-            </div>
-          </section>
-        )}
-
-        {/* RECENTLY ADDED SERIES */}
-        {recentSeries.length > 0 && (
-          <section className="space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold tracking-tight">
-                Recently Added Series
-              </h2>
-              <BaseButton
-                type="button"
-                onClick={() => void navigate({ to: "/tv" })}
-                className="group text-xs text-ink-subtle hover:text-ink flex items-center gap-1 transition-colors duration-150 aether-press cursor-pointer"
-              >
-                All TV &amp; Anime{" "}
-                <ChevronRight className="w-3.5 h-3.5 aether-nudge-right" />
-              </BaseButton>
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
-              {recentSeries.slice(0, 12).map((item) => (
-                <PosterCard key={item.id} item={item} onOpen={openMedia} />
-              ))}
-            </div>
-          </section>
-        )}
-
-        {/* TOP RATED */}
-        {topRated.length > 0 && (
-          <section className="space-y-4">
-            <h2 className="text-sm font-semibold tracking-tight">Top Rated</h2>
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
-              {topRated.slice(0, 12).map((item) => (
-                <PosterCard
-                  key={item.id}
-                  item={item}
-                  onOpen={openMedia}
-                  onPlay={(m) => void launchMedia(m)}
-                />
-              ))}
-            </div>
-          </section>
-        )}
-
-        {/* FOR YOU */}
-        {forYouShelf && forYouShelf.items.length > 0 && (
-          <section className="space-y-4">
+        {/* CATALOG SHELVES (Trending, Popular, Now Playing, For You) */}
+        {catalogShelves.slice(0, 6).map((shelf) => (
+          <section key={shelf.id} className="space-y-4">
             <div className="flex items-center justify-between gap-2">
               <div className="space-y-0.5">
                 <h2 className="text-sm font-semibold tracking-tight">
-                  {forYouShelf.title}
+                  {shelf.title}
                 </h2>
-                {forYouShelf.subtitle && (
+                {shelf.subtitle && (
                   <p className="text-[11px] text-ink-subtle">
-                    {forYouShelf.subtitle}
+                    {shelf.subtitle}
                   </p>
                 )}
               </div>
-              <BaseButton
-                type="button"
-                onClick={() => void navigate({ to: "/discover" })}
+              <Link
+                to="/shelf/$shelfId"
+                params={{ shelfId: shelf.id }}
                 className="group text-xs text-ink-subtle hover:text-ink flex items-center gap-1 transition-colors duration-150 aether-press cursor-pointer"
               >
                 Explore More{" "}
                 <ChevronRight className="w-3.5 h-3.5 aether-nudge-right" />
-              </BaseButton>
+              </Link>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
-              {forYouShelf.items.slice(0, 12).map((item) => (
+              {shelf.items.slice(0, 12).map((item) => (
                 <DiscoveryPosterCard
                   key={item.id}
                   item={item}
@@ -471,7 +404,7 @@ export function HomePage() {
               ))}
             </div>
           </section>
-        )}
+        ))}
       </div>
     </div>
   );

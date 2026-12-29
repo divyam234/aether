@@ -220,10 +220,6 @@ type Handler interface {
 	//
 	// POST /playback/played
 	MarkPlayed(ctx context.Context, req *MarkPlayedRequest) (MarkPlayedRes, error)
-	// MaterializeCatalogItem implements materializeCatalogItem operation.
-	//
-	// POST /catalog/materialize
-	MaterializeCatalogItem(ctx context.Context, req *MaterializeCatalogRequest) (MaterializeCatalogItemRes, error)
 	// PollDeviceCode implements pollDeviceCode operation.
 	//
 	// POST /auth/device/poll

@@ -1,24 +1,23 @@
 import React, { useState } from "react";
-import { useLocation, useNavigate } from "@tanstack/react-router";
+import {
+  Link,
+  useElementScrollRestoration,
+  useLocation,
+  useNavigate,
+} from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useStore } from "@tanstack/react-store";
 import {
-  Bookmark,
   Calendar,
-  Clock,
   Compass,
   Ellipsis,
-  Filmstrip,
-  Folder,
   Gear,
   LayoutCellsLarge,
   Magnifier,
   Pin,
   PinSlash,
-  Pulse,
   Server,
   Sparkles,
-  Tv,
 } from "@gravity-ui/icons";
 import { api } from "@/api/client";
 import { cn } from "@/lib/cn";
@@ -43,37 +42,25 @@ interface NavItem {
 const PRIMARY_NAV: readonly NavItem[] = [
   { to: "/", label: "Home", icon: Compass },
   { to: "/discover", label: "Discover", icon: Sparkles },
-  { to: "/calendar", label: "Calendar", icon: Calendar },
-  { to: "/movies", label: "Movies", icon: Filmstrip },
-  { to: "/tv", label: "TV & Anime", icon: Tv },
   { to: "/library", label: "Library", icon: LayoutCellsLarge },
-  { to: "/continue", label: "Continue", icon: Clock },
-  { to: "/watchlist", label: "Watchlist", icon: Bookmark },
+  { to: "/calendar", label: "Calendar", icon: Calendar },
 ];
 
 const SECONDARY_NAV: readonly NavItem[] = [
-  { to: "/sources", label: "Sources & Add-ons", icon: Server },
-  { to: "/server", label: "Server Dashboard", icon: Pulse },
-  { to: "/library-mgmt", label: "Library Mgmt", icon: Folder },
+  { to: "/sources", label: "Add-ons & Sources", icon: Server },
   { to: "/settings", label: "Settings", icon: Gear },
 ];
 
 const MOBILE_DOCK_NAV: readonly NavItem[] = [
   { to: "/", icon: Compass, label: "Home" },
+  { to: "/discover", icon: Sparkles, label: "Discover" },
   { to: "/search", icon: Magnifier, label: "Search" },
   { to: "/library", icon: LayoutCellsLarge, label: "Library" },
-  { to: "/watchlist", icon: Bookmark, label: "Watchlist" },
 ];
 
 const MOBILE_MORE_NAV: readonly NavItem[] = [
-  { to: "/discover", label: "Discover", icon: Sparkles },
   { to: "/calendar", label: "Calendar", icon: Calendar },
-  { to: "/movies", label: "Movies", icon: Filmstrip },
-  { to: "/tv", label: "TV & Anime", icon: Tv },
-  { to: "/continue", label: "Continue", icon: Clock },
-  { to: "/sources", label: "Sources", icon: Server },
-  { to: "/server", label: "Server", icon: Pulse },
-  { to: "/library-mgmt", label: "Libraries", icon: Folder },
+  { to: "/sources", label: "Add-ons & Sources", icon: Server },
   { to: "/settings", label: "Settings", icon: Gear },
 ];
 
@@ -92,6 +79,9 @@ export function SilkyRailShell({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate();
   const location = useLocation();
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
+  useElementScrollRestoration({
+    id: "aether-main-scroll",
+  });
 
   const railPinned = useStore(appStore, (s) => s.railPinned);
   const tvMode = useStore(appStore, (s) => s.tvMode);
@@ -200,10 +190,9 @@ export function SilkyRailShell({ children }: { children: React.ReactNode }) {
                 const active = isActive(item.to);
                 const Icon = item.icon;
                 return (
-                  <BaseButton
+                  <Link
                     key={item.to}
-                    type="button"
-                    onClick={() => void navigate({ to: item.to })}
+                    to={item.to}
                     className={navItemVariants({
                       surface: "rail",
                       active,
@@ -212,7 +201,7 @@ export function SilkyRailShell({ children }: { children: React.ReactNode }) {
                   >
                     <Icon className="w-4 h-4 shrink-0" />
                     <span className="aether-rail-label">{item.label}</span>
-                  </BaseButton>
+                  </Link>
                 );
               })}
             </nav>
@@ -230,10 +219,9 @@ export function SilkyRailShell({ children }: { children: React.ReactNode }) {
                 const active = isActive(item.to);
                 const Icon = item.icon;
                 return (
-                  <BaseButton
+                  <Link
                     key={item.to}
-                    type="button"
-                    onClick={() => void navigate({ to: item.to })}
+                    to={item.to}
                     className={navItemVariants({
                       surface: "rail",
                       active,
@@ -241,7 +229,7 @@ export function SilkyRailShell({ children }: { children: React.ReactNode }) {
                   >
                     <Icon className="w-4 h-4 shrink-0" />
                     <span className="aether-rail-label">{item.label}</span>
-                  </BaseButton>
+                  </Link>
                 );
               })}
             </nav>
@@ -324,7 +312,10 @@ export function SilkyRailShell({ children }: { children: React.ReactNode }) {
             </BaseButton>
           </header>
 
-          <main className="flex-1 overflow-y-auto overflow-x-hidden pb-24 md:pb-0">
+          <main
+            data-scroll-restoration-id="aether-main-scroll"
+            className="flex-1 overflow-y-auto overflow-x-hidden pb-24 md:pb-0"
+          >
             {children}
           </main>
         </div>

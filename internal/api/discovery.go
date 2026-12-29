@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -163,8 +164,13 @@ func (h *Handler) UpdateMediaMetadata(ctx context.Context, req *oas.UpdateMediaR
 		return (*oas.UpdateMediaMetadataForbidden)(&e), nil
 	}
 
+	mediaUUID, err := uuid.Parse(params.MediaId)
+	if err != nil {
+		e := errEnv("not_found", "media item not found")
+		return (*oas.UpdateMediaMetadataNotFound)(&e), nil
+	}
 	arg := gendb.PatchMediaItemParams{
-		ID: fromOasUUID(params.MediaId),
+		ID: mediaUUID,
 	}
 	if req.Title.Set {
 		arg.Title = pgtype.Text{String: req.Title.Value, Valid: true}
@@ -245,7 +251,12 @@ func (h *Handler) IdentifyMedia(ctx context.Context, req *oas.IdentifyMediaReque
 		return (*oas.IdentifyMediaForbidden)(&e), nil
 	}
 
-	item, err := h.queries.GetMediaItem(ctx, fromOasUUID(params.MediaId))
+	mediaUUID, err := uuid.Parse(params.MediaId)
+	if err != nil {
+		e := errEnv("not_found", "media item not found")
+		return (*oas.IdentifyMediaNotFound)(&e), nil
+	}
+	item, err := h.queries.GetMediaItem(ctx, mediaUUID)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			e := errEnv("not_found", "media item not found")
@@ -290,14 +301,13 @@ func (h *Handler) IdentifyMedia(ctx context.Context, req *oas.IdentifyMediaReque
 		fileID = files[0].ID
 	}
 
-	jobID, err := h.jobsMgr.EnqueueMediaEnrichment(ctx, item.ID, fileID, item.Kind, queryTitle, year)
-	if err != nil {
+	if err := h.jobsMgr.EnrichMediaItem(ctx, item.ID, fileID, item.Kind, queryTitle, year); err != nil {
 		e := errEnv("internal_error", err.Error())
 		return (*oas.IdentifyMediaInternalServerError)(&e), nil
 	}
 	return &oas.ScanTriggerResponse{
-		JobId:  jobID,
-		Status: "queued",
+		JobId:  0,
+		Status: "completed",
 	}, nil
 }
 
@@ -312,7 +322,12 @@ func (h *Handler) RefreshMedia(ctx context.Context, params oas.RefreshMediaParam
 		return (*oas.RefreshMediaForbidden)(&e), nil
 	}
 
-	item, err := h.queries.GetMediaItem(ctx, fromOasUUID(params.MediaId))
+	mediaUUID, err := uuid.Parse(params.MediaId)
+	if err != nil {
+		e := errEnv("not_found", "media item not found")
+		return (*oas.RefreshMediaNotFound)(&e), nil
+	}
+	item, err := h.queries.GetMediaItem(ctx, mediaUUID)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			e := errEnv("not_found", "media item not found")
@@ -327,19 +342,18 @@ func (h *Handler) RefreshMedia(ctx context.Context, params oas.RefreshMediaParam
 		fileID = files[0].ID
 	}
 
-	jobID, err := h.jobsMgr.EnqueueMediaEnrichment(ctx, item.ID, fileID, item.Kind, item.Title, int(item.ReleaseYear.Int32))
-	if err != nil {
+	if err := h.jobsMgr.EnrichMediaItem(ctx, item.ID, fileID, item.Kind, item.Title, int(item.ReleaseYear.Int32)); err != nil {
 		e := errEnv("internal_error", err.Error())
 		return (*oas.RefreshMediaInternalServerError)(&e), nil
 	}
 	return &oas.ScanTriggerResponse{
-		JobId:  jobID,
-		Status: "queued",
+		JobId:  0,
+		Status: "completed",
 	}, nil
 }
 
 func (h *Handler) GetSimilarMedia(ctx context.Context, params oas.GetSimilarMediaParams) (oas.GetSimilarMediaRes, error) {
-	item, err := h.queries.GetMediaItem(ctx, fromOasUUID(params.MediaId))
+	item, _, err := h.getMediaItemOrCatalog(ctx, params.MediaId)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			e := errEnv("not_found", "media item not found")
@@ -352,63 +366,84 @@ func (h *Handler) GetSimilarMedia(ctx context.Context, params oas.GetSimilarMedi
 	if params.Limit.Set {
 		limit = params.Limit.Value
 	}
-	maxRank := h.maxRatingRankForProfile(ctx)
-	if h.embeddings != nil {
-		if sem := h.embeddings.SimilarIDs(ctx, item.ID, int(limit)); len(sem) > 0 {
-			ids := make([]uuid.UUID, len(sem))
-			for i, s := range sem {
-				ids[i] = s.ID
-			}
-			if rows, rErr := h.queries.GetMediaItemsByIDs(ctx, gendb.GetMediaItemsByIDsParams{
-				Ids:           ids,
-				MaxRatingRank: maxRank,
-			}); rErr == nil && len(rows) > 0 {
-				byID := make(map[uuid.UUID]gendb.MediaItem, len(rows))
-				for _, r := range rows {
-					byID[r.ID] = r
-				}
-				ordered := make([]gendb.MediaItem, 0, len(rows))
-				for _, s := range sem {
-					if r, ok := byID[s.ID]; ok {
-						ordered = append(ordered, r)
+
+	// Always prefer the 84k local TMDB catalog's pre-computed 768-D embeddings
+	// (vchordrq cosine similarity) as the single source of truth for "More Like This".
+	if h.catalogSync != nil && len(item.ExternalIds) > 0 {
+		var extMap map[string]string
+		if json.Unmarshal(item.ExternalIds, &extMap) == nil {
+			if tmdbID := strings.TrimSpace(extMap["tmdb"]); tmdbID != "" {
+				if recs, rErr := h.catalogSync.RecommendByTMDBID(ctx, item.Kind, tmdbID, int(limit)); rErr == nil && len(recs) > 0 {
+					out := make([]oas.MediaItem, 0, len(recs))
+					for _, ci := range recs {
+						ciExt := ci.ExternalIDsMap()
+						ext := oas.ExternalIds{}
+						if v := ciExt["imdb"]; v != "" {
+							ext.Imdb = oas.NewOptString(v)
+						}
+						if v := ciExt["tmdb"]; v != "" {
+							ext.Tmdb = oas.NewOptString(v)
+						}
+						if v := ciExt["tvdb"]; v != "" {
+							ext.Tvdb = oas.NewOptString(v)
+						}
+						genres := ci.GenreNames()
+						if genres == nil {
+							genres = []string{}
+						}
+						mi := oas.MediaItem{
+							ID:          toOasUUID(uuid.NewSHA1(uuid.NameSpaceURL, []byte(ci.ID))),
+							Kind:        oas.MediaKind(ci.Kind),
+							Title:       ci.Title,
+							Genres:      genres,
+							AccentColor: "oklch(1 0 0)",
+							ExternalIds: ext,
+						}
+						if ci.Overview != "" {
+							mi.Overview = oas.NewOptString(ci.Overview)
+						}
+						if ry := ci.ReleaseYear(); ry > 0 {
+							mi.ReleaseYear = oas.NewOptInt32(ry)
+						}
+						if ci.VoteAverage > 0 {
+							mi.Rating = oas.NewOptFloat64(ci.VoteAverage)
+						}
+						if ci.PosterURL() != "" {
+							mi.PosterUrl = oas.NewOptString(ci.PosterURL())
+						}
+						if ci.BackdropURL() != "" {
+							mi.BackdropUrl = oas.NewOptString(ci.BackdropURL())
+						}
+						out = append(out, mi)
 					}
+					return &oas.MediaListResponse{
+						Items:  out,
+						Total:  int64(len(out)),
+						Limit:  limit,
+						Offset: 0,
+					}, nil
 				}
-				items := toOASMediaSlice(ordered)
-				return &oas.MediaListResponse{
-					Items:  items,
-					Total:  int64(len(items)),
-					Limit:  limit,
-					Offset: 0,
-				}, nil
 			}
 		}
 	}
-	genres := item.Genres
-	if genres == nil {
-		genres = []string{}
-	}
-	rows, err := h.queries.ListSimilarMediaItems(ctx, gendb.ListSimilarMediaItemsParams{
-		ID:            item.ID,
-		Kind:          item.Kind,
-		Limit:         limit,
-		MaxRatingRank: maxRank,
-		Genres:        genres,
-	})
-	if err != nil {
-		e := errEnv("internal_error", err.Error())
-		return (*oas.GetSimilarMediaInternalServerError)(&e), nil
-	}
-	items := toOASMediaSlice(rows)
+
 	return &oas.MediaListResponse{
-		Items:  items,
-		Total:  int64(len(items)),
+		Items:  []oas.MediaItem{},
+		Total:  0,
 		Limit:  limit,
 		Offset: 0,
 	}, nil
 }
 
 func (h *Handler) ListMediaSegments(ctx context.Context, params oas.ListMediaSegmentsParams) (oas.ListMediaSegmentsRes, error) {
-	mediaID := fromOasUUID(params.MediaId)
+	if _, _, ok := parseCatalogRef(params.MediaId); ok {
+		return &oas.SegmentListResponse{Items: []oas.MediaSegment{}}, nil
+	}
+	mediaID, err := uuid.Parse(params.MediaId)
+	if err != nil {
+		e := errEnv("not_found", "media item not found")
+		return (*oas.ListMediaSegmentsNotFound)(&e), nil
+	}
 	if _, err := h.queries.GetMediaItem(ctx, mediaID); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			e := errEnv("not_found", "media item not found")
@@ -446,7 +481,11 @@ func (h *Handler) ReplaceMediaSegments(ctx context.Context, req *oas.UpsertSegme
 		e := errEnv("forbidden", "admin role required to modify media segments")
 		return (*oas.ReplaceMediaSegmentsForbidden)(&e), nil
 	}
-	mediaID := fromOasUUID(params.MediaId)
+	mediaID, err := uuid.Parse(params.MediaId)
+	if err != nil {
+		e := errEnv("not_found", "media item not found")
+		return (*oas.ReplaceMediaSegmentsNotFound)(&e), nil
+	}
 	if _, err := h.queries.GetMediaItem(ctx, mediaID); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			e := errEnv("not_found", "media item not found")

@@ -35,6 +35,7 @@ import {
   Input,
   PageHeader,
   ProgressBar,
+  SegmentedTabs,
   Select,
   Surface,
   SwapLabel,
@@ -581,7 +582,15 @@ function ConfigureEmbeddingsDialog({
   );
 }
 
+import { LibraryMgmtPage } from "@/pages/LibraryMgmtPage";
+
+const SOURCES_TABS = [
+  { value: "addons", label: "Add-ons & Debrid" },
+  { value: "local", label: "Local Folders" },
+] as const;
+
 export function SourcesPage() {
+  const [sourcesTab, setSourcesTab] = useState<"addons" | "local">("addons");
   const queryClient = useQueryClient();
   const user = useStore(appStore, (s) => s.user);
   const isAdmin = user?.role === "admin";
@@ -829,8 +838,30 @@ export function SourcesPage() {
     catalogSyncLoading ||
     embeddingsLoading;
 
+  if (sourcesTab === "local") {
+    return (
+      <div className="space-y-2">
+        <div className="px-6 sm:px-10 pt-6 sm:pt-10">
+          <SegmentedTabs
+            items={SOURCES_TABS}
+            value={sourcesTab}
+            onChange={setSourcesTab}
+            size="md"
+          />
+        </div>
+        <LibraryMgmtPage />
+      </div>
+    );
+  }
+
   return (
     <div className="p-6 sm:p-10 space-y-8">
+      <SegmentedTabs
+        items={SOURCES_TABS}
+        value={sourcesTab}
+        onChange={setSourcesTab}
+        size="md"
+      />
       <PageHeader
         icon={Server}
         title="Sources & Add-ons"

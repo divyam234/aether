@@ -1,11 +1,12 @@
 import { useMemo, useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Calendar, Sparkles } from "@gravity-ui/icons";
 import {
+  $api,
   api,
   type CatalogSourceSummary,
   type DiscoveryShelf,
+  type ExploreProviderFilter,
 } from "@/api/client";
 import { cn } from "@/lib/cn";
 import { useMaterializeCatalog } from "@/hooks/useMaterializeCatalog";
@@ -16,7 +17,7 @@ import { DiscoveryPosterCard } from "@/components/media/DiscoveryPosterCard";
 import { PosterCard } from "@/components/media/PosterCard";
 import {
   Badge,
-  Button,
+  ButtonLink,
   EmptyState,
   FilterPill,
   PageHeader,
@@ -83,7 +84,6 @@ function catalogSourceKey(c: CatalogSourceSummary): string {
 }
 
 export function DiscoverPage() {
-  const navigate = useNavigate();
   const openMedia = useOpenMedia();
   const { launchMedia } = usePlaybackLauncher();
   const { openCatalogItem, materializingId } = useMaterializeCatalog();
@@ -107,21 +107,59 @@ export function DiscoverPage() {
   const isExploreMode =
     mode === "explore" || mode === "catalog" || mode === "anilist";
 
-  const { data: genres = [], isLoading: genresLoading } = useQuery({
-    queryKey: ["genres"],
-    queryFn: async () => {
-      const { data } = await api.GET("/genres");
-      return data?.items ?? [];
-    },
-  });
+  const { data: genresRes } = $api.useSuspenseQuery("get", "/genres");
+  const genres = genresRes.items;
+  const genresLoading = false;
+
+  const exploreQueryParams = useMemo(() => {
+    const provider: ExploreProviderFilter | undefined =
+      mode === "catalog"
+        ? "catalog"
+        : mode === "anilist"
+          ? "anilist"
+          : undefined;
+    const minRating = Number(minRatingStr);
+    const query: {
+      provider?: ExploreProviderFilter;
+      kind?: "movie" | "series";
+      genre?: string;
+      minRating?: number;
+      season?: string;
+      sort?: string;
+    } = {};
+    if (provider) query.provider = provider;
+    if (kindFilter) query.kind = kindFilter;
+    if (selectedGenre !== "All") query.genre = selectedGenre;
+    if (minRating > 0) query.minRating = minRating;
+    if (mode === "anilist") query.season = animeSeason;
+    if (sort !== "featured") query.sort = sort;
+    return query;
+  }, [mode, kindFilter, selectedGenre, minRatingStr, animeSeason, sort]);
 
   const {
-    data: exploreData,
+    data: exploreRaw,
     isLoading: exploreLoading,
     isPlaceholderData: explorePlaceholder,
-  } = useQuery({
-    queryKey: [
-      "discover-explore",
+  } = $api.useQuery(
+    "get",
+    "/discover/explore",
+    {
+      params: { query: exploreQueryParams },
+    },
+    {
+      enabled: isExploreMode,
+      placeholderData: keepPreviousData,
+    },
+  );
+
+  const exploreData = useMemo(
+    () => ({
+      shelves: exploreRaw?.shelves ?? [],
+      providers: exploreRaw?.providers ?? [],
+      resultKey: `${mode}:${kindFilter}:${selectedGenre}:${minRatingStr}:${animeSeason}:${sort}`,
+    }),
+    [
+      exploreRaw,
       mode,
       kindFilter,
       selectedGenre,
@@ -129,35 +167,7 @@ export function DiscoverPage() {
       animeSeason,
       sort,
     ],
-    queryFn: async () => {
-      const provider =
-        mode === "catalog"
-          ? "catalog"
-          : mode === "anilist"
-            ? "anilist"
-            : undefined;
-      const minRating = Number(minRatingStr);
-      const { data } = await api.GET("/discover/explore", {
-        params: {
-          query: {
-            provider,
-            kind: kindFilter || undefined,
-            genre: selectedGenre === "All" ? undefined : selectedGenre,
-            minRating: minRating > 0 ? minRating : undefined,
-            season: mode === "anilist" ? animeSeason : undefined,
-            sort: sort === "featured" ? undefined : sort,
-          },
-        },
-      });
-      return {
-        shelves: data?.shelves ?? [],
-        providers: data?.providers ?? [],
-        resultKey: `${mode}:${kindFilter}:${selectedGenre}:${minRatingStr}:${animeSeason}:${sort}`,
-      };
-    },
-    enabled: isExploreMode,
-    placeholderData: keepPreviousData,
-  });
+  );
 
   const {
     data: mediaData,
@@ -291,13 +301,9 @@ export function DiscoverPage() {
         subtitle="Explore local catalog, AniList, add-on catalogs, and your library"
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant="surface"
-              size="sm"
-              onClick={() => void navigate({ to: "/calendar" })}
-            >
+            <ButtonLink variant="surface" size="sm" to="/calendar">
               <Calendar className="w-4 h-4" /> Calendar
-            </Button>
+            </ButtonLink>
             {(mode === "explore" || mode === "local" || mode === "catalog") && (
               <SegmentedTabs
                 items={SORT_ITEMS}
@@ -545,13 +551,9 @@ export function DiscoverPage() {
             icon={Sparkles}
             message="AniList discovery is currently disabled."
             action={
-              <Button
-                variant="accent"
-                size="sm"
-                onClick={() => void navigate({ to: "/sources" })}
-              >
+              <ButtonLink variant="accent" size="sm" to="/sources">
                 Configure in Sources &amp; Add-ons
-              </Button>
+              </ButtonLink>
             }
           />
         ) : visibleShelves.length === 0 ? (
@@ -577,20 +579,12 @@ export function DiscoverPage() {
           message="Sync the local catalog, enable AniList, or add a local media library to populate Discover."
           action={
             <div className="flex flex-wrap items-center justify-center gap-2">
-              <Button
-                variant="accent"
-                size="sm"
-                onClick={() => void navigate({ to: "/sources" })}
-              >
+              <ButtonLink variant="accent" size="sm" to="/sources">
                 Configure Sources
-              </Button>
-              <Button
-                variant="surface"
-                size="sm"
-                onClick={() => void navigate({ to: "/library-mgmt" })}
-              >
+              </ButtonLink>
+              <ButtonLink variant="surface" size="sm" to="/sources">
                 Add Media Library
-              </Button>
+              </ButtonLink>
             </div>
           }
         />

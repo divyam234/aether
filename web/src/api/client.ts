@@ -1,4 +1,5 @@
 import createClient, { type Middleware } from "openapi-fetch";
+import createQueryClient from "openapi-react-query";
 import type { components, paths } from "./schema";
 import { appStore, clearSession, setSession } from "@/state/store";
 
@@ -117,6 +118,8 @@ export const api = createClient<paths>({
 });
 
 api.use(authMiddleware);
+
+export const $api = createQueryClient(api);
 
 export function extractErrorMessage(
   error: unknown,

@@ -59,14 +59,11 @@ FROM /* TEMPLATE: schema */media_items m
 WHERE (sqlc.narg('kind')::text IS NULL OR m.kind = sqlc.narg('kind')::text)
   AND m.content_rating_rank <= sqlc.arg('max_rating_rank')::smallint
   AND (sqlc.narg('genre')::text IS NULL OR sqlc.narg('genre')::text = ANY(m.genres))
-  AND (
-      sqlc.narg('library_id')::uuid IS NULL
-      OR EXISTS (
-          SELECT 1 FROM /* TEMPLATE: schema */media_files mf
-          WHERE mf.media_item_id = m.id
-            AND mf.library_id = sqlc.narg('library_id')::uuid
-            AND mf.missing_since IS NULL
-      )
+  AND EXISTS (
+      SELECT 1 FROM /* TEMPLATE: schema */media_files mf
+      WHERE mf.media_item_id = m.id
+        AND (sqlc.narg('library_id')::uuid IS NULL OR mf.library_id = sqlc.narg('library_id')::uuid)
+        AND mf.missing_since IS NULL
   )
 ORDER BY
     CASE WHEN sqlc.arg('sort_by')::text = 'title' THEN m.title END ASC,
@@ -81,14 +78,11 @@ FROM /* TEMPLATE: schema */media_items m
 WHERE (sqlc.narg('kind')::text IS NULL OR m.kind = sqlc.narg('kind')::text)
   AND m.content_rating_rank <= sqlc.arg('max_rating_rank')::smallint
   AND (sqlc.narg('genre')::text IS NULL OR sqlc.narg('genre')::text = ANY(m.genres))
-  AND (
-      sqlc.narg('library_id')::uuid IS NULL
-      OR EXISTS (
-          SELECT 1 FROM /* TEMPLATE: schema */media_files mf
-          WHERE mf.media_item_id = m.id
-            AND mf.library_id = sqlc.narg('library_id')::uuid
-            AND mf.missing_since IS NULL
-      )
+  AND EXISTS (
+      SELECT 1 FROM /* TEMPLATE: schema */media_files mf
+      WHERE mf.media_item_id = m.id
+        AND (sqlc.narg('library_id')::uuid IS NULL OR mf.library_id = sqlc.narg('library_id')::uuid)
+        AND mf.missing_since IS NULL
   );
 
 -- name: SearchMediaItems :many
@@ -96,6 +90,11 @@ SELECT m.*
 FROM /* TEMPLATE: schema */media_items m
 WHERE (sqlc.narg('kind')::text IS NULL OR m.kind = sqlc.narg('kind')::text)
   AND m.content_rating_rank <= sqlc.arg('max_rating_rank')::smallint
+  AND EXISTS (
+      SELECT 1 FROM /* TEMPLATE: schema */media_files mf
+      WHERE mf.media_item_id = m.id
+        AND mf.missing_since IS NULL
+  )
   AND (
       m.search_vector @@ websearch_to_tsquery('english', sqlc.arg('query')::text)
       OR similarity(m.title, sqlc.arg('query')::text) > 0.2
