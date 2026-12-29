@@ -48,7 +48,7 @@
           desktop = pkgs.mkShell {
             packages = [ pkgs.go pkgs.just ];
             CGO_ENABLED = "0";
-            LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath (
+            LD_LIBRARY_PATH = "/run/opengl-driver/lib:" + pkgs.lib.makeLibraryPath (
               with pkgs; [
                 glib
                 cairo
@@ -56,6 +56,7 @@
                 gtk4
                 libepoxy
                 libglvnd
+                vulkan-loader
                 libsecret
                 gst_all_1.gstreamer
               ]
