@@ -240,6 +240,7 @@ const (
 	badgeSuccess
 	badgeWarning
 	badgeDanger
+	badgeInfo
 )
 
 func aetherBadge(text string, tone badgeTone, extra ...s.Attr) {
@@ -257,6 +258,8 @@ func aetherBadge(text string, tone badgeTone, extra ...s.Attr) {
 		bg, border, fg = colWarningSoft, colWarningBorder, colWarning
 	case badgeDanger:
 		bg, border, fg = colDangerSoft, colDangerBorder, colDanger
+	case badgeInfo:
+		bg, border, fg = colInfoSoft, colInfoBorder, colInfo
 	default:
 		bg, border, fg = surfaceHover, line, inkSecondary
 	}
@@ -271,6 +274,11 @@ func aetherBadge(text string, tone badgeTone, extra ...s.Attr) {
 	ui.Row().Style(attrs...).Children(func() {
 		ui.Text(text).Style(s.FontSize(10), s.FontWeight(s.Semibold), s.TextColor(fg), s.SingleLine(true))
 	})
+}
+
+func aetherTag(text string, tone badgeTone, extra ...s.Attr) {
+	attrs := append([]s.Attr{s.Radius(6), s.Padding(2, 7)}, extra...)
+	aetherBadge(text, tone, attrs...)
 }
 
 func aetherFilterPill(label string, active func() bool, onClick func()) {

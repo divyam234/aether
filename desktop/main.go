@@ -77,12 +77,21 @@ func main() {
 
 func newApp(base *url.URL, client *http.Client, path string) *app {
 	p := loadPreferences(path)
+	initialRoute := defaultInitialRoute()
 	return &app{
-		base: base, http: client, router: ui.NewRouter("/"), user: ui.NewSignal(session{}),
+		base: base, http: client, router: ui.NewRouter(initialRoute), user: ui.NewSignal(session{}),
 		railPinned: ui.NewSignal(p.RailPinned), spatialFocus: ui.NewSignal(p.SpatialFocus),
 		appearanceAccent: ui.NewSignal(p.Accent), subtitleSize: ui.NewSignal(p.SubtitleSize),
 		subtitleBackdrop: ui.NewSignal(p.SubtitleBackdrop), posterGlow: ui.NewSignal(p.PosterGlow), preferencePath: path,
 	}
+}
+
+func defaultInitialRoute() string {
+	r := strings.TrimSpace(os.Getenv("AETHER_DESKTOP_ROUTE"))
+	if r == "" || !strings.HasPrefix(r, "/") {
+		return "/"
+	}
+	return r
 }
 
 func (a *app) view() {

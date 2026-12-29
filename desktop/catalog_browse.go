@@ -44,7 +44,7 @@ func (a *app) catalogHome() {
 		})
 
 		// Main shelves below hero (px-10 space-y-10 mt-6)
-		ui.Column().Style(style.Width(style.Fill), style.MinWidth(0), style.Padding(28, 40, 56, 40), style.Gap(36)).Children(func() {
+		ui.Column().Style(style.Width(style.Fill), style.MinWidth(0), style.Padding(24, 48, 56, 48), style.Gap(40)).Children(func() {
 			catalogRenderAsync(home, a.catalogHomeLibrary)
 			catalogRenderAsync(explore, func(data *oas.DiscoveryExploreResponse) {
 				for _, shelf := range data.Shelves {
@@ -143,7 +143,7 @@ func (a *app) catalogHomeHero(slides []catalogMedia) {
 					})
 				}
 			}
-			a.catalogFullBleedHero(m, kicker, 500, false, nil, func() {
+			a.catalogFullBleedHero(m, kicker, 520, false, nil, func() {
 				a.catalogHeroPlayButton(m)
 				aetherButton(btnGlass, "Details & Streams", nil, func() { a.router.Push(m.detailPath()) })
 			}, bottomRight)
@@ -152,8 +152,8 @@ func (a *app) catalogHomeHero(slides []catalogMedia) {
 }
 
 func (a *app) catalogHomeLibrary(home *oas.HomeHubResponse) {
-	a.catalogWatchingRail("Continue Watching", "/continue", catalogMap(home.ContinueWatching, catalogFromContinue), true, nil)
-	a.catalogWatchingRail("Next Up", "/continue", catalogMap(home.NextUp, catalogFromNext), false, nil)
+	a.catalogWatchingRail("Continue Watching", "/library", catalogMap(home.ContinueWatching, catalogFromContinue), true, nil)
+	a.catalogNextUpGrid(home.NextUp)
 	a.catalogPosterRail("Recently Added Movies", "", "/movies", catalogMap(home.RecentlyAddedMovies, catalogFromMedia))
 	a.catalogPosterRail("Recently Added Series", "", "/tv", catalogMap(home.RecentlyAddedSeries, catalogFromMedia))
 	a.catalogPosterRail("Top Rated", "", "", catalogMap(home.TopRated, catalogFromMedia))

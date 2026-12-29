@@ -47,7 +47,11 @@ func (a *app) setSession(v *oas.AuthResponse) {
 	clear(a.api.cache)
 	a.api.mu.Unlock()
 	a.user.Set(next)
-	a.router.Reset("/")
+	if v != nil {
+		a.router.Reset(defaultInitialRoute())
+	} else {
+		a.router.Reset("/")
+	}
 	a.persistSession()
 }
 

@@ -10,6 +10,7 @@ import (
 	"github.com/divyam234/aether/gen/oas"
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
+	"os"
 )
 
 func (a *app) sessionKey() string {
@@ -38,7 +39,8 @@ func (a *app) persistSession() {
 }
 
 func (a *app) restoreSession() *ui.Signal[bool] {
-	loading := ui.NewSignal(a.preferencePath != "")
+	envToken := os.Getenv("AETHER_DESKTOP_REFRESH_TOKEN")
+	loading := ui.NewSignal(a.preferencePath != "" || envToken != "")
 	if !loading.Peek() {
 		return loading
 	}
@@ -46,7 +48,13 @@ func (a *app) restoreSession() *ui.Signal[bool] {
 	ctx, cancel := context.WithCancel(context.Background())
 	ui.OnCleanup(cancel)
 	go func() {
-		token, err := mygo.Secrets.Get(a.sessionKey())
+		var token []byte
+		var err error
+		if envToken != "" {
+			token = []byte(envToken)
+		} else {
+			token, err = mygo.Secrets.Get(a.sessionKey())
+		}
 		var saved *oas.AuthResponse
 		var expired bool
 		if err == nil && len(token) > 0 {
