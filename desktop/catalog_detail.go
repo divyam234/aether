@@ -1117,7 +1117,7 @@ func (a *app) catalogSimilarGrid(items []catalogMedia) {
 				for _, item := range row {
 					m := item
 					ui.Box().Style(style.Grow(1), style.MinWidth(0)).Children(func() {
-						a.catalogPoster(m, "")
+						a.catalogPosterHoverGlow(m, "")
 					})
 				}
 				for pad := len(row); pad < 6; pad++ {

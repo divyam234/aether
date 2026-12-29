@@ -305,26 +305,51 @@ func (a *app) catalogArtRounded(src, title string, width, height, radius float32
 // rating pill, bottom-left "On Server" pill when locally available, and crisp
 // 1-line title + Year · Kind + optional accent reason underneath.
 func (a *app) catalogPoster(m catalogMedia, extra string) {
+	a.catalogPosterCard(m, extra, false)
+}
+
+// catalogPosterHoverGlow matches web/src/components/media/PosterCard.tsx:
+// identical resting frame with accent underglow revealed only on hover.
+func (a *app) catalogPosterHoverGlow(m catalogMedia, extra string) {
+	a.catalogPosterCard(m, extra, true)
+}
+
+func (a *app) catalogPosterCard(m catalogMedia, extra string, hoverGlow bool) {
 	const width float32 = 168
 	const height float32 = 252
 	cardBody := func() {
-		glow := style.Palette.Accent
+		glow := colInfo
 		if color, err := style.ParseHex(m.AccentColor); err == nil {
 			glow = color
 		}
-		ui.Box().Style(
+		frameStyles := []style.Attr{
 			style.Width(width), style.Height(height),
 			style.Radius(16), style.Overflow(style.Clip),
 			style.Background(surface),
 			style.BorderWidth(1), style.BorderColor(line),
-			style.Hover(style.BorderColor(lineHover), style.Y(-2)), animUI,
-			style.Dynamic(func() style.Attr {
+			animUI,
+		}
+		if hoverGlow {
+			frameStyles = append(frameStyles, style.Dynamic(func() style.Attr {
 				strength := float32(a.posterGlow.Get() / 100)
 				if strength <= 0.01 {
-					return style.Shadow(shadowCard)
+					return style.Hover(style.BorderColor(lineHover), style.Y(-2))
 				}
-				return style.Shadow(style.BoxShadow{Y: 8, Blur: 20 * strength, Color: glow.Alpha(0.45 * strength)})
-			}),
+				return style.Hover(
+					style.BorderColor(lineHover),
+					style.Y(-2),
+					style.Shadow(style.BoxShadow{
+						Y:     12,
+						Blur:  28 * strength,
+						Color: glow.Alpha(0.45 * strength),
+					}),
+				)
+			}))
+		} else {
+			frameStyles = append(frameStyles, style.Hover(style.BorderColor(lineHover), style.Y(-2)))
+		}
+		ui.Box().Style(
+			frameStyles...,
 		).Children(func() {
 			a.catalogArtRounded(m.PosterURL, m.Title, width, height, 16)
 			if m.Rating > 0 {
