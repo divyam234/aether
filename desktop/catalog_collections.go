@@ -116,7 +116,7 @@ func (a *app) catalogCollection(id oas.UUID, onlyWatchlist bool, changed func())
 						a.catalogPoster(m, "")
 						if c.Kind != oas.CollectionKindSmart {
 							busy, notice, run := catalogAction()
-							ui.ButtonBase().Label("Remove " + m.Title + " from " + c.Name).Disabled(busy).Style(
+							ui.ButtonBase().Label("Remove "+m.Title+" from "+c.Name).Disabled(busy).Style(
 								style.AlignSelf(style.Start), style.Padding(4, 10), style.Radius(999),
 								style.Background(surfaceSubtle), style.BorderWidth(1), style.BorderColor(line),
 								style.Cursor(style.CursorPointer), style.Hover(style.BorderColor(colDangerBorder)),

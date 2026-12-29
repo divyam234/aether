@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/divyam234/aether/gen/oas"
 	"github.com/egoist/mygo/style"
@@ -345,7 +346,7 @@ func (a *app) catalogPoster(m catalogMedia, extra string) {
 					style.BorderWidth(1), style.BorderColor(colSuccessBorder),
 					style.Align(style.Center),
 				).Children(func() {
-				ui.Text("ON SERVER").Style(style.FontSize(9), style.FontWeight(style.Semibold), style.TextColor(colSuccess), style.SingleLine(true))
+					ui.Text("ON SERVER").Style(style.FontSize(9), style.FontWeight(style.Semibold), style.TextColor(colSuccess), style.SingleLine(true))
 				})
 			}
 		})
@@ -411,15 +412,16 @@ func (a *app) catalogRail(title, subtitle, link string, draw func()) {
 				}
 			})
 			ui.Row().Style(style.Align(style.Center), style.Gap(6)).Children(func() {
+				scrollAnim := ui.Animation{Duration: 280 * time.Millisecond, Ease: easeSilky}
 				aetherCircleIconButton(iconChevronLeft, "Scroll left",
 					func() bool { return scroll.X() <= 0 },
-					func() { scroll.ScrollTo(max(0, scroll.X()-680), 0) })
+					func() { scroll.ScrollTo(max(0, scroll.X()-680), 0, scrollAnim) })
 				aetherCircleIconButton(iconChevronRight, "Scroll right",
 					func() bool { return scroll.X() >= scroll.MaxX() },
-					func() { scroll.ScrollTo(min(scroll.MaxX(), scroll.X()+680), 0) })
+					func() { scroll.ScrollTo(min(scroll.MaxX(), scroll.X()+680), 0, scrollAnim) })
 			})
 		})
-		ui.Row().TrackScroll(scroll).Style(
+		ui.Row().TrackScroll(scroll).Scrollbars(false).Style(
 			style.Width(style.Fill), style.MinWidth(0), style.Overflow(style.ScrollX),
 			style.Align(style.Start), style.Gap(14), style.Padding(6, 0, 8, 0),
 		).Children(draw)

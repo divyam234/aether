@@ -34,7 +34,7 @@ func (a *app) authView() {
 		{key: "device", label: "TV Code"},
 	}
 
-	ui.ScrollView().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(canvas)).Children(func() {
+	ui.ScrollView().ScrollbarAxes(false, true).Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(canvas)).Children(func() {
 		ui.Column().Style(
 			s.Width(s.Fill), s.MinHeight(640), s.Align(s.Center), s.Justify(s.Center),
 			s.Padding(48, 24), s.Gap(24),

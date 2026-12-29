@@ -114,7 +114,7 @@ func (a *app) shell() {
 	}
 	openPalette := a.commandPalette()
 	ui.Shortcut(mods, ui.KeyK, openPalette)
-	ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(canvas)).Children(func() {
+	ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(canvas), s.Overflow(s.Clip)).Children(func() {
 		ui.Column().Style(
 			s.Width(s.Fill), s.Height(s.Fill), s.MinWidth(0), s.MinHeight(0),
 			s.PaddingLeft(func() float32 {

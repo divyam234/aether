@@ -122,7 +122,7 @@ func (a *app) managementForm(label, title string, form func(*managementAction, f
 		panel.Label(title).Style(
 			style.Radius(20), style.Background(surface), style.BorderWidth(1), style.BorderColor(lineStrong),
 		).Children(func() {
-			ui.ScrollView().Style(style.MaxHeight(func() float32 { return max(120, min(570, size.Get().Height-64)) })).Children(func() {
+			ui.ScrollView().ScrollbarAxes(false, true).Style(style.MaxHeight(func() float32 { return max(120, min(570, size.Get().Height-64)) })).Children(func() {
 				ui.Column().Style(style.Width(420), style.Gap(12), style.Padding(24)).Children(func() {
 					m := a.newManagementAction()
 					ui.Text(title).Style(style.FontSize(19), style.FontWeight(style.Bold), style.TextColor(ink))

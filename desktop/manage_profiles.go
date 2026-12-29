@@ -332,7 +332,7 @@ func (a *app) managementUsers() {
 						style.Width(style.Fill), style.Align(style.Center), style.Justify(style.SpaceBetween), style.Wrap(true), style.Gap(10),
 						style.Padding(10, 14), style.Radius(12), style.Background(canvas), style.BorderWidth(1), style.BorderColor(lineSubtle),
 					).Children(func() {
-						ui.Text(user.Username + " · " + user.Email + " · " + string(user.Role)).Style(style.FontSize(13), style.TextColor(ink))
+						ui.Text(user.Username+" · "+user.Email+" · "+string(user.Role)).Style(style.FontSize(13), style.TextColor(ink))
 						if user.ID != a.user.Get().User.ID {
 							managementRow(func() {
 								role, label := "admin", "Make Admin"

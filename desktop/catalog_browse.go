@@ -29,9 +29,7 @@ func (a *app) catalogHome() {
 		})
 
 		// Full-bleed hero carousel (matches HomePage.tsx)
-		ui.Loading(func() {
-			ui.Box().Style(style.Width(style.Fill), style.Height(500), style.Background(surface))
-		}, func() {
+		ui.Loading(func() {}, func() {
 			ui.Dynamic(func() {
 				if explore.Err() == nil {
 					if slides := catalogFeatured(explore.Get().Shelves); len(slides) != 0 {
@@ -46,7 +44,7 @@ func (a *app) catalogHome() {
 		})
 
 		// Main shelves below hero (px-10 space-y-10 mt-6)
-		ui.Column().Style(style.Width(style.Fill), style.Padding(28, 40, 56, 40), style.Gap(36)).Children(func() {
+		ui.Column().Style(style.Width(style.Fill), style.MinWidth(0), style.Padding(28, 40, 56, 40), style.Gap(36)).Children(func() {
 			catalogRenderAsync(home, a.catalogHomeLibrary)
 			catalogRenderAsync(explore, func(data *oas.DiscoveryExploreResponse) {
 				for _, shelf := range data.Shelves {

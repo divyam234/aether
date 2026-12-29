@@ -17,12 +17,20 @@ func (a *app) theme() *ui.Theme {
 	t.Border, t.Text, t.TextMuted, t.FontSize, t.Radius = line, ink, muted, 13, 12
 	col := a.activeAccentColor()
 	t.Accent, t.AccentHover, t.AccentPressed, t.AccentText, t.Focus = col, col, col, onAccent, ink
+	t.Scrollbar = s.RGBA(255, 255, 255, 0.16)
+	t.ScrollbarWidth = 6
+	t.ScrollbarStyle = ui.ScrollbarStyle{
+		ThumbWidth: 6,
+		Thumb:      s.RGBA(255, 255, 255, 0.16),
+		Hover:      s.RGBA(255, 255, 255, 0.28),
+		Active:     s.RGBA(255, 255, 255, 0.36),
+	}
 	return t
 }
 
 func page(title, subtitle string, content func()) {
-	ui.ScrollView().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Background(canvas)).Children(func() {
-		ui.Column().Style(s.Width(s.Fill), s.Padding(32, 40, 72, 40), s.Gap(24), s.Align(s.Stretch)).Children(func() {
+	ui.ScrollView().ScrollbarAxes(false, true).Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Background(canvas)).Children(func() {
+		ui.Column().Style(s.Width(s.Fill), s.MinWidth(0), s.Padding(32, 40, 72, 40), s.Gap(24), s.Align(s.Stretch)).Children(func() {
 			if title != "" || subtitle != "" {
 				aetherPageHeader(title, subtitle, nil)
 			}
@@ -50,13 +58,7 @@ func queryPanel(content func()) {
 			aetherButton(btnSurface, "Try again", iconRefresh, retry)
 		})
 	}, func() {
-		ui.Loading(func() {
-			ui.Row().Style(s.Padding(8, 0), s.Gap(14), s.Wrap(true)).Children(func() {
-				for range 5 {
-					aetherSkeleton(168, 252, 16)
-				}
-			})
-		}, content)
+		ui.Loading(func() {}, content)
 	})
 }
 
@@ -197,7 +199,7 @@ func (a *app) rail(openPalette func()) {
 					a.router.Push("/server")
 				}
 			}).Children(func() {
-			aetherLiveDot(colSuccess)
+				aetherLiveDot(colSuccess)
 				ui.Show(expanded, func() {
 					ui.Text("Server Online").Style(s.FontSize(11), s.FontWeight(s.Semibold), s.TextColor(colSuccess), s.SingleLine(true))
 				})

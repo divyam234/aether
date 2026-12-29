@@ -415,8 +415,8 @@ func profileInitials(name string) string {
 
 // pageFullBleed renders a scrollable route container with zero outer padding so hero sections bleed edge-to-edge.
 func pageFullBleed(content func()) {
-	ui.ScrollView().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Background(canvas)).Children(func() {
-		ui.Column().Style(s.Width(s.Fill), s.Align(s.Stretch), s.Padding(0, 0, 72, 0)).Children(content)
+	ui.ScrollView().ScrollbarAxes(false, true).Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Background(canvas)).Children(func() {
+		ui.Column().Style(s.Width(s.Fill), s.MinWidth(0), s.Align(s.Stretch), s.Padding(0, 0, 72, 0)).Children(content)
 	})
 }
 
@@ -428,19 +428,6 @@ func aetherLiveDot(color s.Color) {
 		s.Opacity(func() float32 {
 			t := float64(phase.Get())
 			return float32(0.725 + 0.275*math.Cos(t*2*math.Pi))
-		}),
-	)
-}
-
-// aetherSkeleton mirrors CSS .aether-skeleton (1.8s breathe animation).
-func aetherSkeleton(width, height, radius float32) {
-	phase := ui.Loop(1800*time.Millisecond, ui.Linear)
-	ui.Box().Style(
-		s.Width(width), s.Height(height), s.Radius(radius), s.Shrink(0),
-		s.Background(func() s.Color {
-			t := float64(phase.Get())
-			alpha := float32(0.0525 - 0.0175*math.Cos(t*2*math.Pi))
-			return s.RGBA(255, 255, 255, alpha)
 		}),
 	)
 }

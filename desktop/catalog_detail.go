@@ -140,7 +140,7 @@ func (a *app) catalogWatchingRail(title, link string, entries []catalogWatching,
 										style.Width(style.Fill), style.Height(3), style.Radius(999),
 										style.Background(ink.Alpha(0.22)), style.Overflow(style.Clip), style.Margin(4, 0, 0, 0),
 									).Children(func() {
-										ui.Box().Style(style.Width(pct * 252), style.Height(3), style.Radius(999), style.Background(style.Palette.Accent))
+										ui.Box().Style(style.Width(pct*252), style.Height(3), style.Radius(999), style.Background(style.Palette.Accent))
 									})
 								}
 							})
@@ -584,7 +584,7 @@ func (a *app) catalogSeasons(id string, media catalogMedia, seasons []oas.Season
 									style.Position(style.Absolute), style.Left(0), style.Right(0), style.Bottom(0), style.Height(3),
 									style.Background(canvas.Alpha(0.7)),
 								).Children(func() {
-									ui.Box().Style(style.Width(pct * 196), style.Height(3), style.Background(style.Palette.Accent))
+									ui.Box().Style(style.Width(pct*196), style.Height(3), style.Background(style.Palette.Accent))
 								})
 							}
 						})
@@ -658,7 +658,7 @@ func (a *app) catalogPersonCard(p oas.Person, role string) {
 				ui.Text(p.Name).Style(style.FontSize(22), style.FontWeight(style.Bold), style.TextColor(ink), style.Grow(1))
 				aetherButton(btnGhost, "Close", nil, func() { open.Set(false) })
 			})
-			ui.ScrollView().Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill)).Children(func() {
+			ui.ScrollView().ScrollbarAxes(false, true).Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill)).Children(func() {
 				ui.Column().Style(style.Width(style.Fill), style.Gap(16)).Children(func() {
 					catalogViewQuery(a, "person", func() oas.GetPersonDetailParams { return oas.GetPersonDetailParams{PersonId: p.ID} }, catalogCall[*oas.PersonDetailResponse](a.client.GetPersonDetail), func(data *oas.PersonDetailResponse) {
 						catalogRow(func() {
