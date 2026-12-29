@@ -1,7 +1,9 @@
 package main
 
 import (
+	"math"
 	"strings"
+	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -52,6 +54,12 @@ var (
 	colInfoSoft   = colInfoSolid.Alpha(0.15)
 	colInfoBorder = colInfo.Alpha(0.30)
 
+	shadowSpecular = s.BoxShadow{
+		Y: 1, Blur: 0, Color: s.RGBA(255, 255, 255, 0.07), Inset: true,
+	}
+	shadowSpecularStrong = s.BoxShadow{
+		Y: 1, Blur: 0, Color: s.RGBA(255, 255, 255, 0.14), Inset: true,
+	}
 	shadowRail = s.BoxShadow{
 		Y: 20, Blur: 50, Color: s.RGBA(0, 0, 0, 0.90),
 	}
@@ -59,14 +67,37 @@ var (
 		Y: 24, Blur: 80, Color: s.RGBA(0, 0, 0, 0.95),
 	}
 	shadowElevated = s.BoxShadow{
-		Y: 16, Blur: 42, Color: s.RGBA(0, 0, 0, 0.85),
+		Y: 20, Blur: 50, Color: s.RGBA(0, 0, 0, 0.85),
 	}
 	shadowAccentGlow = s.BoxShadow{
-		Y: 0, Blur: 22, Color: s.RGBA(255, 255, 255, 0.16),
+		Y: 0, Blur: 24, Color: s.RGBA(255, 255, 255, 0.16),
+	}
+	shadowAccentGlowHover = s.BoxShadow{
+		Y: 0, Blur: 28, Color: s.RGBA(255, 255, 255, 0.24),
 	}
 	shadowCard = s.BoxShadow{
-		Y: 8, Blur: 24, Color: s.RGBA(0, 0, 0, 0.55),
+		Y: 12, Blur: 32, Color: s.RGBA(0, 0, 0, 0.65),
 	}
+
+	// Exact --ease-silky and duration tokens from web/src/styles/tokens.css
+	easeSilky = ui.CubicBezier(.22, 1, .36, 1)
+	animPress = ui.Animate(&ui.Transition{
+		Colors: true, Opacity: true, Shadow: true, Pose: true,
+		Animation: ui.Animation{Duration: 150 * time.Millisecond, Ease: easeSilky},
+	})
+	animUI = ui.Animate(&ui.Transition{
+		Colors: true, Opacity: true, Radius: true, Shadow: true, Pose: true,
+		Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: easeSilky},
+	})
+	animModal = ui.Animate(&ui.Transition{
+		Opacity: true, Pose: true,
+		Animation:    ui.Animation{Duration: 220 * time.Millisecond, Ease: easeSilky},
+		ExitDuration: 160 * time.Millisecond, ExitEase: easeSilky,
+	})
+	animRail = ui.Animate(&ui.Transition{
+		Width: true, Colors: true, Shadow: true,
+		Animation: ui.Animation{Duration: 280 * time.Millisecond, Ease: easeSilky},
+	})
 )
 
 type btnVariant uint8
@@ -103,18 +134,19 @@ func aetherButton(variant btnVariant, label string, icon *ui.SVG, onClick func()
 			s.Radius(999), s.Padding(11, 24), s.Gap(8),
 			s.Background(s.Palette.Accent), s.TextColor(onAccent),
 			s.Shadow(shadowAccentGlow),
-			s.Hover(s.Opacity(0.92)), s.Pressed(s.Scale(0.98)),
-			s.Cursor(s.CursorPointer),
+			s.Hover(s.Shadow(shadowAccentGlowHover), s.Opacity(0.95)),
+			s.Pressed(s.Scale(0.97)),
+			s.Cursor(s.CursorPointer), animPress,
 		}
 	case btnGlass:
 		textCol = ink
 		base = []s.Attr{
 			s.Radius(999), s.Padding(11, 24), s.Gap(8),
 			s.Background(surfaceGlass), s.BorderWidth(1), s.BorderColor(lineStrong),
-			s.TextColor(ink),
+			s.Shadow(shadowSpecular), s.TextColor(ink),
 			s.Hover(s.BorderColor(lineHover), s.Background(surfaceElevated)),
-			s.Pressed(s.Scale(0.98)),
-			s.Cursor(s.CursorPointer),
+			s.Pressed(s.Scale(0.97)),
+			s.Cursor(s.CursorPointer), animPress,
 		}
 	case btnPill:
 		textCol = inkSecondary
@@ -123,8 +155,8 @@ func aetherButton(variant btnVariant, label string, icon *ui.SVG, onClick func()
 			s.Background(surface), s.BorderWidth(1), s.BorderColor(line),
 			s.TextColor(inkSecondary),
 			s.Hover(s.BorderColor(lineHover), s.TextColor(ink)),
-			s.Pressed(s.Scale(0.98)),
-			s.Cursor(s.CursorPointer),
+			s.Pressed(s.Scale(0.97)),
+			s.Cursor(s.CursorPointer), animPress,
 		}
 	case btnGhost:
 		textCol = muted
@@ -132,8 +164,8 @@ func aetherButton(variant btnVariant, label string, icon *ui.SVG, onClick func()
 			s.Radius(12), s.Padding(8, 12), s.Gap(6),
 			s.Background(s.Transparent), s.TextColor(muted),
 			s.Hover(s.Background(surfaceHover), s.TextColor(ink)),
-			s.Pressed(s.Scale(0.98)),
-			s.Cursor(s.CursorPointer),
+			s.Pressed(s.Scale(0.97)),
+			s.Cursor(s.CursorPointer), animPress,
 		}
 	case btnDanger:
 		textCol = colDanger
@@ -142,8 +174,8 @@ func aetherButton(variant btnVariant, label string, icon *ui.SVG, onClick func()
 			s.Background(colDangerSoft), s.BorderWidth(1), s.BorderColor(colDangerBorder),
 			s.TextColor(colDanger),
 			s.Hover(s.Background(colDangerHover)),
-			s.Pressed(s.Scale(0.98)),
-			s.Cursor(s.CursorPointer),
+			s.Pressed(s.Scale(0.97)),
+			s.Cursor(s.CursorPointer), animPress,
 		}
 	default: // btnSurface
 		textCol = inkSecondary
@@ -152,8 +184,8 @@ func aetherButton(variant btnVariant, label string, icon *ui.SVG, onClick func()
 			s.Background(canvas), s.BorderWidth(1), s.BorderColor(lineStrong),
 			s.TextColor(inkSecondary),
 			s.Hover(s.BorderColor(lineHover), s.TextColor(ink)),
-			s.Pressed(s.Scale(0.98)),
-			s.Cursor(s.CursorPointer),
+			s.Pressed(s.Scale(0.97)),
+			s.Cursor(s.CursorPointer), animPress,
 		}
 	}
 	base = append(base, extra...)
@@ -184,7 +216,7 @@ func aetherCircleIconButton(icon *ui.SVG, label string, disabled func() bool, on
 		s.Background(bg), s.BorderWidth(1), s.BorderColor(border),
 		s.TextColor(ink), s.Cursor(s.CursorPointer),
 		s.Hover(s.Background(surfaceHover), s.BorderColor(lineHover)),
-		s.Pressed(s.Scale(0.95)),
+		s.Pressed(s.Scale(0.95)), animPress,
 	}
 	if disabled != nil {
 		attrs = append(attrs, s.When(disabled, s.Opacity(0.35), s.Cursor(s.CursorDefault)))
@@ -257,7 +289,7 @@ func aetherFilterPill(label string, active func() bool, onClick func()) {
 			}
 			return line
 		}),
-		s.Hover(s.BorderColor(lineHover)),
+		s.Hover(s.BorderColor(lineHover)), animPress,
 	).OnClick(onClick).Children(func() {
 		ui.Text(label).Style(
 			s.FontSize(12), s.FontWeight(s.Semibold), s.SingleLine(true),
@@ -328,7 +360,8 @@ func aetherCard(content func(), extra ...s.Attr) {
 		s.Width(s.Fill), s.Background(surface),
 		s.BorderWidth(1), s.BorderColor(line),
 		s.Radius(18), s.Padding(20), s.Gap(14),
-		s.Align(s.Stretch),
+		s.Shadow(shadowSpecular),
+		s.Align(s.Stretch), animUI,
 	}
 	attrs = append(attrs, extra...)
 	ui.Column().Style(attrs...).Children(content)
@@ -385,4 +418,29 @@ func pageFullBleed(content func()) {
 	ui.ScrollView().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Background(canvas)).Children(func() {
 		ui.Column().Style(s.Width(s.Fill), s.Align(s.Stretch), s.Padding(0, 0, 72, 0)).Children(content)
 	})
+}
+
+// aetherLiveDot mirrors CSS @keyframes aether-live-pulse (2.2s ease-in-out infinite).
+func aetherLiveDot(color s.Color) {
+	phase := ui.Loop(2200*time.Millisecond, ui.Linear)
+	ui.Box().Style(
+		s.Width(8), s.Height(8), s.Radius(999), s.Background(color), s.Shrink(0),
+		s.Opacity(func() float32 {
+			t := float64(phase.Get())
+			return float32(0.725 + 0.275*math.Cos(t*2*math.Pi))
+		}),
+	)
+}
+
+// aetherSkeleton mirrors CSS .aether-skeleton (1.8s breathe animation).
+func aetherSkeleton(width, height, radius float32) {
+	phase := ui.Loop(1800*time.Millisecond, ui.Linear)
+	ui.Box().Style(
+		s.Width(width), s.Height(height), s.Radius(radius), s.Shrink(0),
+		s.Background(func() s.Color {
+			t := float64(phase.Get())
+			alpha := float32(0.0525 - 0.0175*math.Cos(t*2*math.Pi))
+			return s.RGBA(255, 255, 255, alpha)
+		}),
+	)
 }

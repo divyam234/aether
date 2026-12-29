@@ -316,7 +316,7 @@ func (a *app) catalogPoster(m catalogMedia, extra string) {
 			style.Radius(16), style.Overflow(style.Clip),
 			style.Background(surface),
 			style.BorderWidth(1), style.BorderColor(line),
-			style.Hover(style.BorderColor(lineHover)),
+			style.Hover(style.BorderColor(lineHover), style.Y(-2)), animUI,
 			style.Dynamic(func() style.Attr {
 				strength := float32(a.posterGlow.Get() / 100)
 				if strength <= 0.01 {
@@ -328,9 +328,9 @@ func (a *app) catalogPoster(m catalogMedia, extra string) {
 			a.catalogArtRounded(m.PosterURL, m.Title, width, height, 16)
 			if m.Rating > 0 {
 				ui.Row().Style(
-					style.Position(style.Absolute), style.Top(8), style.Right(8),
-					style.Padding(3, 7), style.Radius(999),
-					style.Background(canvas.Alpha(0.78)),
+					style.Position(style.Absolute), style.Top(10), style.Right(10),
+					style.Padding(2, 8), style.Radius(999),
+					style.Background(canvas.Alpha(0.85)),
 					style.BorderWidth(1), style.BorderColor(line),
 					style.Align(style.Center), style.Gap(3),
 				).Children(func() {
@@ -339,13 +339,13 @@ func (a *app) catalogPoster(m catalogMedia, extra string) {
 			}
 			if m.LocalMediaID != "" {
 				ui.Row().Style(
-					style.Position(style.Absolute), style.Bottom(8), style.Left(8),
-					style.Padding(3, 8), style.Radius(999),
-					style.Background(canvas.Alpha(0.82)),
+					style.Position(style.Absolute), style.Bottom(10), style.Left(10),
+					style.Padding(2, 8), style.Radius(6),
+					style.Background(colSuccessSoft),
 					style.BorderWidth(1), style.BorderColor(colSuccessBorder),
 					style.Align(style.Center),
 				).Children(func() {
-					ui.Text("On Server").Style(style.FontSize(10), style.FontWeight(style.Semibold), style.TextColor(colSuccess), style.SingleLine(true))
+				ui.Text("ON SERVER").Style(style.FontSize(9), style.FontWeight(style.Semibold), style.TextColor(colSuccess), style.SingleLine(true))
 				})
 			}
 		})
@@ -367,7 +367,7 @@ func (a *app) catalogPoster(m catalogMedia, extra string) {
 			style.Direction(style.Vertical), style.Align(style.Start),
 			style.Background(style.Transparent), style.Padding(0),
 			style.Cursor(style.CursorPointer),
-			style.Hover(style.Scale(1.02)), style.Pressed(style.Scale(0.98)),
+			style.Hover(style.Scale(1.02)), style.Pressed(style.Scale(0.985)), animUI,
 		).OnClick(func() { a.router.Push(target) }).Children(cardBody)
 	} else {
 		ui.Column().Style(style.Width(width), style.NoShrink(true), style.Align(style.Start)).Children(cardBody)
@@ -391,14 +391,14 @@ func (a *app) catalogGrid(items []catalogMedia, empty string) {
 // right-aligned pair of 32x32 circular chevron scroll buttons.
 func (a *app) catalogRail(title, subtitle, link string, draw func()) {
 	scroll := ui.NewScrollState()
-	ui.Column().Style(style.Width(style.Fill), style.MinWidth(0), style.Gap(14)).Children(func() {
+	ui.Column().Style(style.Width(style.Fill), style.MinWidth(0), style.Gap(12)).Children(func() {
 		ui.Row().Style(style.Width(style.Fill), style.Align(style.Center), style.Justify(style.SpaceBetween), style.Gap(12)).Children(func() {
 			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
 				if link != "" {
 					ui.ButtonBase().Label(title).Style(
 						style.AlignSelf(style.Start), style.Padding(0), style.Background(style.Transparent),
 						style.Align(style.Center), style.Gap(6), style.Cursor(style.CursorPointer),
-						style.Hover(style.Opacity(0.8)),
+						style.Hover(style.Opacity(0.85)), animPress,
 					).OnClick(func() { a.router.Push(link) }).Children(func() {
 						ui.Text(title).Style(style.FontSize(18), style.FontWeight(style.Bold), style.TextColor(ink), style.LetterSpacing(-0.2))
 						ui.Icon(iconChevronRight).Style(style.Width(16), style.Height(16), style.TextColor(inkSubtle))
@@ -421,7 +421,7 @@ func (a *app) catalogRail(title, subtitle, link string, draw func()) {
 		})
 		ui.Row().TrackScroll(scroll).Style(
 			style.Width(style.Fill), style.MinWidth(0), style.Overflow(style.ScrollX),
-			style.Align(style.Start), style.Gap(16), style.Padding(4, 0, 12, 0),
+			style.Align(style.Start), style.Gap(14), style.Padding(6, 0, 8, 0),
 		).Children(draw)
 	})
 }

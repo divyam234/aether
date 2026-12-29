@@ -123,6 +123,7 @@ func (a *app) shell() {
 				}
 				return 82
 			}),
+			ui.Animate(&ui.Transition{Width: true, Animation: ui.Animation{Duration: 280 * time.Millisecond, Ease: easeSilky}}),
 		).Children(func() {
 			a.router.View(func(r *ui.Route) {
 				r.Page().Style(s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0), s.Align(s.Stretch), s.Background(canvas))

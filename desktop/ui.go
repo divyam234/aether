@@ -51,9 +51,10 @@ func queryPanel(content func()) {
 		})
 	}, func() {
 		ui.Loading(func() {
-			ui.Row().Style(s.Padding(16, 0), s.Gap(10), s.Align(s.Center)).Children(func() {
-				ui.Box().Style(s.Width(8), s.Height(8), s.Radius(999), s.Background(inkSubtle))
-				ui.Text("Loading…").Style(s.FontSize(12), s.TextColor(inkSubtle))
+			ui.Row().Style(s.Padding(8, 0), s.Gap(14), s.Wrap(true)).Children(func() {
+				for range 5 {
+					aetherSkeleton(168, 252, 16)
+				}
 			})
 		}, content)
 	})
@@ -80,10 +81,7 @@ var secondaryRail = []railLink{
 func (a *app) rail(openPalette func()) {
 	hovered := ui.NewSignal(false)
 	expanded := func() bool { return a.railPinned.Get() || hovered.Get() }
-	railMotion := ui.Animate(&ui.Transition{
-		Width:     true,
-		Animation: ui.Animation{Duration: 280 * time.Millisecond, Ease: ui.CubicBezier(.22, 1, .36, 1)},
-	})
+	railMotion := animRail
 	shortcutHint := "Ctrl K"
 	if runtime.GOOS == "darwin" {
 		shortcutHint = "⌘K"
@@ -99,7 +97,7 @@ func (a *app) rail(openPalette func()) {
 		}),
 		s.Shrink(0), s.Gap(12), s.Align(s.Stretch), s.Padding(10),
 		s.Background(surfaceRail), s.Radius(22),
-		s.BorderWidth(1), s.BorderColor(line), s.Shadow(shadowRail),
+		s.BorderWidth(1), s.BorderColor(line), s.Shadow(shadowSpecularStrong, shadowRail),
 		s.Overflow(s.Clip), s.Justify(s.SpaceBetween), railMotion,
 	).OnHover(hovered.Set).Children(func() {
 		// Top section: Logo + Pin + Search + Primary/Secondary Nav
@@ -114,7 +112,7 @@ func (a *app) rail(openPalette func()) {
 					}
 				}).Children(func() {
 					ui.Column().Style(
-						s.Width(28), s.Height(28), s.Radius(10), s.Shrink(0),
+						s.Width(28), s.Height(28), s.Radius(12), s.Shrink(0),
 						s.Background(s.Palette.Accent), s.Align(s.Center), s.Justify(s.Center),
 					).Children(func() {
 						ui.Text("A").Style(s.FontSize(12), s.FontWeight(s.Bold), s.TextColor(onAccent), s.SingleLine(true))
@@ -193,13 +191,13 @@ func (a *app) rail(openPalette func()) {
 				s.Width(s.Fill), s.Height(34), s.Padding(0, 12), s.Radius(12),
 				s.Background(colSuccessSoft), s.BorderWidth(1), s.BorderColor(colSuccessBorder),
 				s.Align(s.Center), s.Justify(s.Start), s.Gap(10), s.Cursor(s.CursorPointer),
-				s.Hover(s.Opacity(0.9)), s.Pressed(s.Scale(0.98)),
+				s.Hover(s.Opacity(0.92)), s.Pressed(s.Scale(0.97)), animPress,
 			).OnClick(func() {
 				if a.router.Path() != "/server" {
 					a.router.Push("/server")
 				}
 			}).Children(func() {
-				ui.Box().Style(s.Width(8), s.Height(8), s.Radius(999), s.Background(colSuccess), s.Shrink(0))
+			aetherLiveDot(colSuccess)
 				ui.Show(expanded, func() {
 					ui.Text("Server Online").Style(s.FontSize(11), s.FontWeight(s.Semibold), s.TextColor(colSuccess), s.SingleLine(true))
 				})
@@ -296,8 +294,9 @@ func (a *app) railButton(item railLink, expanded func() bool) {
 			return s.Transparent
 		}),
 		s.When(isActive, s.Shadow(shadowAccentGlow)),
-		s.Hover(s.Opacity(0.9)),
-		s.Pressed(s.Scale(0.98)),
+		s.Hover(s.Opacity(0.92)),
+		s.Pressed(s.Scale(0.97)),
+		animPress,
 	).OnClick(func() {
 		if a.router.Path() != item.path {
 			a.router.Push(item.path)
