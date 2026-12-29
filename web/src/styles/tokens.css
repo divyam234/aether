@@ -189,14 +189,12 @@ main,
 .aether-rail-glass {
   background: oklch(0.165 0.007 285.8 / 0.75);
   backdrop-filter: blur(28px) saturate(180%);
-  -webkit-backdrop-filter: blur(28px) saturate(180%);
   box-shadow: var(--shadow-rail);
 }
 
 .aether-dock-glass {
   background: oklch(0.165 0.007 285.8 / 0.95);
   backdrop-filter: blur(28px) saturate(180%);
-  -webkit-backdrop-filter: blur(28px) saturate(180%);
 }
 
 /* Media Art & Subtitle Preview (Pure OKLCH + color-mix) */
