@@ -28,10 +28,16 @@ export function useWatchlist() {
     enabled: !!watchlistCol?.id,
   });
 
-  const watchlistIds: ReadonlySet<string> = useMemo(
-    () => new Set((watchlistDetail?.items ?? []).map((item) => item.id)),
-    [watchlistDetail?.items],
-  );
+  const watchlistIds: ReadonlySet<string> = useMemo(() => {
+    const ids = new Set<string>();
+    for (const item of watchlistDetail?.items ?? []) {
+      ids.add(item.id);
+      if (item.externalIds?.tmdb) {
+        ids.add(`tmdb:${item.kind}:${item.externalIds.tmdb}`);
+      }
+    }
+    return ids;
+  }, [watchlistDetail?.items]);
 
   const toggleWatchlist = useMutation({
     mutationFn: async (mediaItemId: string) => {

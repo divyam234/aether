@@ -200,9 +200,17 @@ func (h *Handler) GetMediaFeedback(ctx context.Context, params oas.GetMediaFeedb
 		return (*oas.GetMediaFeedbackUnauthorized)(&e), nil
 	}
 	if _, _, ok := parseCatalogRef(params.MediaId); ok {
-		return &oas.MediaFeedbackResponse{
+		res := &oas.MediaFeedbackResponse{
 			MediaItemId: toOasUUID(uuid.NewSHA1(uuid.NameSpaceURL, []byte(params.MediaId))),
-		}, nil
+		}
+		var fb string
+		if err := h.pool.QueryRow(ctx, gendb.RenderSchema(`
+SELECT feedback FROM /* TEMPLATE: schema */catalog_profile_feedback
+WHERE profile_id = $1 AND catalog_id = $2
+`), pid, params.MediaId).Scan(&fb); err == nil && fb != "" {
+			res.Feedback = oas.NewOptMediaFeedbackKind(oas.MediaFeedbackKind(fb))
+		}
+		return res, nil
 	}
 	mediaID, err := uuid.Parse(params.MediaId)
 	if err != nil {
@@ -247,6 +255,23 @@ func (h *Handler) SetMediaFeedback(ctx context.Context, req *oas.SetMediaFeedbac
 		e := errEnv("invalid_input", "feedback must be liked, disliked, or dismissed")
 		return (*oas.SetMediaFeedbackBadRequest)(&e), nil
 	}
+	if _, _, ok := parseCatalogRef(params.MediaId); ok {
+		if _, err := h.pool.Exec(ctx, gendb.RenderSchema(`
+INSERT INTO /* TEMPLATE: schema */catalog_profile_feedback (profile_id, catalog_id, feedback, updated_at)
+VALUES ($1, $2, $3, NOW())
+ON CONFLICT (profile_id, catalog_id) DO UPDATE SET feedback = EXCLUDED.feedback, updated_at = NOW()
+`), pid, params.MediaId, string(req.Feedback)); err != nil {
+			e := errEnv("internal_error", err.Error())
+			return (*oas.SetMediaFeedbackInternalServerError)(&e), nil
+		}
+		if h.discovery != nil {
+			h.discovery.InvalidateCache()
+		}
+		return &oas.MediaFeedbackResponse{
+			MediaItemId: toOasUUID(uuid.NewSHA1(uuid.NameSpaceURL, []byte(params.MediaId))),
+			Feedback:    oas.NewOptMediaFeedbackKind(req.Feedback),
+		}, nil
+	}
 	mediaID, err := uuid.Parse(params.MediaId)
 	if err != nil {
 		e := errEnv("not_found", "media item not found")
@@ -282,6 +307,16 @@ func (h *Handler) DeleteMediaFeedback(ctx context.Context, params oas.DeleteMedi
 	if err != nil {
 		e := errEnv("unauthorized", err.Error())
 		return (*oas.DeleteMediaFeedbackUnauthorized)(&e), nil
+	}
+	if _, _, ok := parseCatalogRef(params.MediaId); ok {
+		_, _ = h.pool.Exec(ctx, gendb.RenderSchema(`
+DELETE FROM /* TEMPLATE: schema */catalog_profile_feedback
+WHERE profile_id = $1 AND catalog_id = $2
+`), pid, params.MediaId)
+		if h.discovery != nil {
+			h.discovery.InvalidateCache()
+		}
+		return &oas.DeleteMediaFeedbackNoContent{}, nil
 	}
 	mediaID, err := uuid.Parse(params.MediaId)
 	if err != nil {

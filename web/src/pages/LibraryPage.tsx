@@ -8,7 +8,6 @@ import { usePlaybackLauncher } from "@/hooks/usePlaybackLauncher";
 import { MediaArt } from "@/components/media/MediaArt";
 import { PosterCard } from "@/components/media/PosterCard";
 import { WatchlistPage } from "@/pages/WatchlistPage";
-import { ContinuePage } from "@/pages/ContinuePage";
 import {
   BaseButton,
   EmptyState,
@@ -19,13 +18,12 @@ import {
   Surface,
 } from "@/components/ui/primitives";
 
-type LibraryTab = "watchlist" | "continue" | "local";
+type LibraryTab = "watchlist" | "local";
 type KindFilter = "" | "movie" | "series";
 type LibrarySort = "title" | "newest" | "rating" | "year";
 
 const LIBRARY_TABS = [
   { value: "watchlist", label: "Watchlist" },
-  { value: "continue", label: "Continue Watching" },
   { value: "local", label: "Local Files" },
 ] as const;
 
@@ -126,8 +124,6 @@ export function LibraryPage() {
 
       {tab === "watchlist" ? (
         <WatchlistPage />
-      ) : tab === "continue" ? (
-        <ContinuePage />
       ) : (
         <div className="p-6 sm:p-10 pt-4 space-y-6">
           <PageHeader

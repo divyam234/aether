@@ -186,6 +186,36 @@ func (h *Handler) UpdatePlaybackProgress(ctx context.Context, req *oas.UpdatePla
 		completed = true
 	}
 
+	if _, _, ok := parseCatalogRef(req.MediaItemId); ok {
+		seasonNum, epNum := 0, 0
+		if req.EpisodeId.Set {
+			if _, s, e, okEp := decodeCatalogEpisodeUUID(fromOasUUID(req.EpisodeId.Value)); okEp {
+				seasonNum, epNum = s, e
+			}
+		}
+		if err := h.upsertCatalogProgress(ctx, pid, req.MediaItemId, seasonNum, epNum, req.PositionSeconds, req.DurationSeconds, completed); err != nil {
+			e := errEnv("internal_error", err.Error())
+			return (*oas.UpdatePlaybackProgressInternalServerError)(&e), nil
+		}
+		out := oas.PlaybackProgress{
+			ProfileId:       toOasUUID(pid),
+			MediaItemId:     toOasUUID(uuid.NewSHA1(uuid.NameSpaceURL, []byte(req.MediaItemId))),
+			PositionSeconds: req.PositionSeconds,
+			DurationSeconds: req.DurationSeconds,
+			Completed:       completed,
+		}
+		if req.EpisodeId.Set {
+			out.EpisodeId = oas.NewOptUUID(req.EpisodeId.Value)
+		}
+		return &out, nil
+	}
+
+	mediaUUID, err := uuid.Parse(req.MediaItemId)
+	if err != nil {
+		e := errEnv("invalid_input", "invalid mediaItemId")
+		return (*oas.UpdatePlaybackProgressInternalServerError)(&e), nil
+	}
+
 	progID, err := uuid.NewV7()
 	if err != nil {
 		e := errEnv("internal_error", err.Error())
@@ -197,7 +227,7 @@ func (h *Handler) UpdatePlaybackProgress(ctx context.Context, req *oas.UpdatePla
 		row, err = h.queries.UpsertEpisodePlaybackProgress(ctx, gendb.UpsertEpisodePlaybackProgressParams{
 			ID:              progID,
 			ProfileID:       pid,
-			MediaItemID:     fromOasUUID(req.MediaItemId),
+			MediaItemID:     mediaUUID,
 			EpisodeID:       uuid.NullUUID{UUID: fromOasUUID(req.EpisodeId.Value), Valid: true},
 			PositionSeconds: req.PositionSeconds,
 			DurationSeconds: req.DurationSeconds,
@@ -207,7 +237,7 @@ func (h *Handler) UpdatePlaybackProgress(ctx context.Context, req *oas.UpdatePla
 		row, err = h.queries.UpsertMoviePlaybackProgress(ctx, gendb.UpsertMoviePlaybackProgressParams{
 			ID:              progID,
 			ProfileID:       pid,
-			MediaItemID:     fromOasUUID(req.MediaItemId),
+			MediaItemID:     mediaUUID,
 			PositionSeconds: req.PositionSeconds,
 			DurationSeconds: req.DurationSeconds,
 			Completed:       completed,
@@ -241,6 +271,9 @@ func (h *Handler) GetContinueWatching(ctx context.Context, params oas.GetContinu
 	}
 
 	items := make([]oas.ContinueWatchingItem, 0, len(rows))
+	if catItems, cErr := h.listCatalogContinueWatching(ctx, pid, int(limit)); cErr == nil && len(catItems) > 0 {
+		items = append(items, catItems...)
+	}
 	for _, r := range rows {
 		mi, err := h.queries.GetMediaItem(ctx, r.MediaItemID)
 		if err != nil {

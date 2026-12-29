@@ -335,7 +335,7 @@ func (s *AddCollectionItemRequest) Encode(e *jx.Encoder) {
 func (s *AddCollectionItemRequest) encodeFields(e *jx.Encoder) {
 	{
 		e.FieldStart("mediaItemId")
-		s.MediaItemId.Encode(e)
+		e.Str(s.MediaItemId)
 	}
 }
 
@@ -355,7 +355,9 @@ func (s *AddCollectionItemRequest) Decode(d *jx.Decoder) error {
 		case "mediaItemId":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				if err := s.MediaItemId.Decode(d); err != nil {
+				v, err := d.Str()
+				s.MediaItemId = string(v)
+				if err != nil {
 					return err
 				}
 				return nil
@@ -15011,7 +15013,7 @@ func (s *MarkPlayedRequest) Encode(e *jx.Encoder) {
 func (s *MarkPlayedRequest) encodeFields(e *jx.Encoder) {
 	{
 		e.FieldStart("mediaItemId")
-		s.MediaItemId.Encode(e)
+		e.Str(s.MediaItemId)
 	}
 	{
 		if s.EpisodeId.Set {
@@ -15050,7 +15052,9 @@ func (s *MarkPlayedRequest) Decode(d *jx.Decoder) error {
 		case "mediaItemId":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				if err := s.MediaItemId.Decode(d); err != nil {
+				v, err := d.Str()
+				s.MediaItemId = string(v)
+				if err != nil {
 					return err
 				}
 				return nil
@@ -27014,7 +27018,7 @@ func (s *UpdatePlaybackProgressRequest) Encode(e *jx.Encoder) {
 func (s *UpdatePlaybackProgressRequest) encodeFields(e *jx.Encoder) {
 	{
 		e.FieldStart("mediaItemId")
-		s.MediaItemId.Encode(e)
+		e.Str(s.MediaItemId)
 	}
 	{
 		if s.EpisodeId.Set {
@@ -27058,7 +27062,9 @@ func (s *UpdatePlaybackProgressRequest) Decode(d *jx.Decoder) error {
 		case "mediaItemId":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				if err := s.MediaItemId.Decode(d); err != nil {
+				v, err := d.Str()
+				s.MediaItemId = string(v)
+				if err != nil {
 					return err
 				}
 				return nil

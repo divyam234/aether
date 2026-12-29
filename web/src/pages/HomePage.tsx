@@ -1,13 +1,15 @@
-import { Link } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import {
   Bookmark,
   BookmarkFill,
+  ChevronLeft,
   ChevronRight,
   FolderPlus,
   PlayFill,
   Sparkles,
 } from "@gravity-ui/icons";
 import { $api } from "@/api/client";
+import { cn } from "@/lib/cn";
 import { useMaterializeCatalog } from "@/hooks/useMaterializeCatalog";
 import { useOpenMedia } from "@/hooks/useOpenMedia";
 import { usePlaybackLauncher } from "@/hooks/usePlaybackLauncher";
@@ -44,11 +46,39 @@ export function HomePage() {
   const catalogShelves = (exploreData.shelves ?? []).filter(
     (s) => s.items.length > 0,
   );
+  const HOME_SHELF_IDS = new Set([
+    "for-you",
+    "catalog-movies",
+    "catalog-series",
+  ]);
+  const homeShelves = catalogShelves.filter((s) => HOME_SHELF_IDS.has(s.id));
 
-  const catalogHero =
-    catalogShelves[0]?.items.find((i) => i.backdropUrl || i.posterUrl) ??
-    catalogShelves[0]?.items[0] ??
-    null;
+  const heroShelf =
+    catalogShelves.find((s) => s.id === "catalog-movies") ?? catalogShelves[0];
+
+  const heroSlides = (heroShelf?.items ?? [])
+    .filter((i) => i.backdropUrl || i.posterUrl)
+    .slice(0, 6);
+
+  const [heroIdx, setHeroIdx] = useState(0);
+  const [heroPaused, setHeroPaused] = useState(false);
+
+  const safeHeroIdx = heroSlides.length > 0 ? heroIdx % heroSlides.length : 0;
+  const catalogHero = heroSlides[safeHeroIdx] ?? null;
+
+  useEffect(() => {
+    if (heroSlides.length <= 1 || heroPaused) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const id = window.setInterval(() => {
+      setHeroIdx((i) => (i + 1) % heroSlides.length);
+    }, 7000);
+    return () => window.clearInterval(id);
+  }, [heroSlides.length, heroPaused]);
+
+  const stepHero = (dir: -1 | 1) => {
+    if (heroSlides.length <= 1) return;
+    setHeroIdx((i) => (i + dir + heroSlides.length) % heroSlides.length);
+  };
 
   const isEmpty =
     !catalogHero &&
@@ -95,24 +125,49 @@ export function HomePage() {
 
   return (
     <div className="pb-20">
-      {/* FULL-BLEED CINEMATIC HERO (always powered by TMDB catalog shelves) */}
+      {/* FULL-BLEED CINEMATIC HERO CAROUSEL (always powered by TMDB catalog shelves) */}
       {(catalogHero || hero) && (
-        <section className="relative h-[380px] sm:h-[460px] lg:h-[520px] w-full overflow-hidden">
-          <MediaArt
-            src={
-              catalogHero
-                ? catalogHero.backdropUrl || catalogHero.posterUrl
-                : hero?.backdropUrl || hero?.posterUrl
-            }
-            alt={catalogHero ? catalogHero.title : (hero?.title ?? "")}
-            accentColor={catalogHero ? undefined : hero?.accentColor}
-            aspect="backdrop"
-            className="w-full h-full"
-          />
+        <section
+          className="relative h-[380px] sm:h-[460px] lg:h-[520px] w-full overflow-hidden"
+          onMouseEnter={() => setHeroPaused(true)}
+          onMouseLeave={() => setHeroPaused(false)}
+        >
+          {heroSlides.length > 0 ? (
+            heroSlides.map((slide, idx) => (
+              <div
+                key={slide.id}
+                aria-hidden={idx !== safeHeroIdx}
+                className={cn(
+                  "absolute inset-0 transition-opacity duration-300 ease-[var(--ease-silky)]",
+                  idx === safeHeroIdx
+                    ? "opacity-100"
+                    : "opacity-0 pointer-events-none",
+                )}
+              >
+                <MediaArt
+                  src={slide.backdropUrl || slide.posterUrl}
+                  alt={slide.title}
+                  aspect="backdrop"
+                  className="w-full h-full"
+                />
+              </div>
+            ))
+          ) : (
+            <MediaArt
+              src={hero?.backdropUrl || hero?.posterUrl}
+              alt={hero?.title ?? ""}
+              accentColor={hero?.accentColor}
+              aspect="backdrop"
+              className="w-full h-full"
+            />
+          )}
           <div className="absolute inset-0 bg-gradient-to-r from-canvas via-canvas/65 to-transparent" />
           <div className="absolute inset-0 bg-gradient-to-t from-canvas via-canvas/25 to-transparent" />
 
-          <div className="absolute inset-0 flex flex-col justify-end p-6 sm:p-10 lg:p-12 max-w-2xl">
+          <div
+            key={catalogHero?.id ?? hero?.id}
+            className="aether-enter absolute inset-0 flex flex-col justify-end p-6 sm:p-10 lg:p-12 max-w-2xl"
+          >
             <div className="flex items-center flex-wrap gap-2 mb-3">
               <Badge
                 tone="glass"
@@ -212,109 +267,128 @@ export function HomePage() {
               )}
             </div>
           </div>
+
+          {/* Hero Carousel Controls (dots + prev/next) */}
+          {heroSlides.length > 1 && (
+            <div className="absolute bottom-6 sm:bottom-10 right-6 sm:right-10 lg:right-12 z-20 flex items-center gap-3">
+              <div className="flex items-center gap-1.5">
+                {heroSlides.map((slide, idx) => (
+                  <BaseButton
+                    key={slide.id}
+                    type="button"
+                    aria-label={`Show ${slide.title}`}
+                    aria-current={idx === safeHeroIdx ? "true" : undefined}
+                    onClick={() => setHeroIdx(idx)}
+                    className={cn(
+                      "h-1.5 rounded-full transition-[width,background-color] duration-200 ease-[var(--ease-silky)] cursor-pointer",
+                      idx === safeHeroIdx
+                        ? "w-6 bg-accent"
+                        : "w-1.5 bg-ink/30 hover:bg-ink/60",
+                    )}
+                  />
+                ))}
+              </div>
+              <div className="hidden sm:flex items-center gap-1.5">
+                <BaseButton
+                  type="button"
+                  aria-label="Previous featured title"
+                  onClick={() => stepHero(-1)}
+                  className="w-8 h-8 rounded-full border border-line-strong bg-surface-elevated/75 backdrop-blur-md text-ink hover:bg-surface-hover hover:border-line-hover flex items-center justify-center transition-[background-color,border-color,transform] duration-150 ease-[var(--ease-silky)] aether-press cursor-pointer"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </BaseButton>
+                <BaseButton
+                  type="button"
+                  aria-label="Next featured title"
+                  onClick={() => stepHero(1)}
+                  className="w-8 h-8 rounded-full border border-line-strong bg-surface-elevated/75 backdrop-blur-md text-ink hover:bg-surface-hover hover:border-line-hover flex items-center justify-center transition-[background-color,border-color,transform] duration-150 ease-[var(--ease-silky)] aether-press cursor-pointer"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </BaseButton>
+              </div>
+            </div>
+          )}
         </section>
       )}
 
       <div className="px-6 sm:px-10 lg:px-12 space-y-10 mt-6">
         {/* CONTINUE WATCHING */}
         {continueWatching.length > 0 && (
-          <section className="space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold tracking-tight">
-                Continue Watching
-              </h2>
-              <Link
-                to="/library"
-                className="group text-xs text-ink-subtle hover:text-ink flex items-center gap-1 transition-colors duration-150 aether-press cursor-pointer"
-              >
-                View All{" "}
-                <ChevronRight className="w-3.5 h-3.5 aether-nudge-right" />
-              </Link>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {continueWatching.slice(0, 6).map((cw) => {
-                const pct =
-                  cw.progress.durationSeconds > 0
-                    ? Math.min(
-                        100,
-                        Math.round(
-                          (cw.progress.positionSeconds /
-                            cw.progress.durationSeconds) *
-                            100,
-                        ),
-                      )
-                    : 0;
-                const remainingMin = Math.max(
-                  1,
-                  Math.round(
-                    (cw.progress.durationSeconds -
-                      cw.progress.positionSeconds) /
-                      60,
-                  ),
-                );
-                return (
-                  <BaseButton
-                    key={`${cw.media.id}-${cw.episode?.id ?? "movie"}`}
-                    type="button"
-                    onClick={() =>
-                      void launchMedia(cw.media, {
-                        episode: cw.episode,
-                        startPositionSeconds: cw.progress.positionSeconds,
-                      })
-                    }
-                    className={surfaceVariants({
-                      variant: "card",
-                      radius: "2xl",
-                      padding: "none",
-                      interactive: true,
-                      className:
-                        "group relative text-left overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus cursor-pointer",
-                    })}
-                  >
-                    <div className="relative aspect-[16/9] overflow-hidden">
-                      <MediaArt
-                        src={
-                          cw.episode?.stillUrl ||
-                          cw.media.backdropUrl ||
-                          cw.media.posterUrl
-                        }
-                        alt={cw.media.title}
-                        accentColor={cw.media.accentColor}
-                        aspect="backdrop"
-                        className="aether-media-zoom w-full h-full"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-canvas via-canvas/30 to-transparent" />
-                      <div className="aether-play-overlay absolute inset-0 flex items-center justify-center">
-                        <div className="aether-play-badge w-11 h-11 rounded-full bg-ink text-canvas flex items-center justify-center shadow-elevated">
-                          <PlayFill className="w-4 h-4 ml-0.5" />
-                        </div>
-                      </div>
-                      <div className="absolute bottom-3 left-3.5 right-3.5 flex items-end justify-between gap-2">
-                        <div className="min-w-0">
-                          <div className="text-xs font-semibold truncate">
-                            {cw.media.title}
-                          </div>
-                          <div className="font-mono tabular-nums text-[10px] text-ink-muted truncate">
-                            {cw.episode
-                              ? `S${String(cw.episode.seasonNumber).padStart(2, "0")}E${String(cw.episode.episodeNumber).padStart(2, "0")} · ${cw.episode.title}`
-                              : `${remainingMin}m remaining`}
-                          </div>
-                        </div>
-                        <span className="font-mono tabular-nums text-[10px] text-ink-secondary shrink-0">
-                          {pct}%
-                        </span>
+          <HorizontalShelf title="Continue Watching" to="/library">
+            {continueWatching.slice(0, 12).map((cw) => {
+              const pct =
+                cw.progress.durationSeconds > 0
+                  ? Math.min(
+                      100,
+                      Math.round(
+                        (cw.progress.positionSeconds /
+                          cw.progress.durationSeconds) *
+                          100,
+                      ),
+                    )
+                  : 0;
+              const remainingMin = Math.max(
+                1,
+                Math.round(
+                  (cw.progress.durationSeconds - cw.progress.positionSeconds) /
+                    60,
+                ),
+              );
+              return (
+                <BaseButton
+                  key={`${cw.media.id}-${cw.episode?.id ?? "movie"}`}
+                  type="button"
+                  onClick={() =>
+                    void launchMedia(cw.media, {
+                      episode: cw.episode,
+                      startPositionSeconds: cw.progress.positionSeconds,
+                    })
+                  }
+                  className="aether-poster-frame bg-surface rounded-2xl w-[240px] sm:w-[270px] shrink-0 group relative text-left overflow-hidden isolate focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus cursor-pointer"
+                >
+                  <div className="relative aspect-[16/9] overflow-hidden">
+                    <MediaArt
+                      src={
+                        cw.episode?.stillUrl ||
+                        cw.media.backdropUrl ||
+                        cw.media.posterUrl
+                      }
+                      alt={cw.media.title}
+                      accentColor={cw.media.accentColor}
+                      aspect="backdrop"
+                      className="aether-media-zoom w-full h-full"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-canvas via-canvas/30 to-transparent" />
+                    <div className="aether-play-overlay absolute inset-0 flex items-center justify-center">
+                      <div className="aether-play-badge w-11 h-11 rounded-full bg-surface-elevated/80 backdrop-blur-md border border-line-hover text-ink flex items-center justify-center shadow-elevated">
+                        <PlayFill className="w-4 h-4 ml-0.5" />
                       </div>
                     </div>
-                    <ProgressBar
-                      value={pct}
-                      size="sm"
-                      ariaLabel={`${cw.media.title} progress`}
-                    />
-                  </BaseButton>
-                );
-              })}
-            </div>
-          </section>
+                    <div className="absolute bottom-2.5 left-3 right-3 flex items-end justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold truncate">
+                          {cw.media.title}
+                        </div>
+                        <div className="font-mono tabular-nums text-[10px] text-ink-muted truncate">
+                          {cw.episode
+                            ? `S${String(cw.episode.seasonNumber).padStart(2, "0")}E${String(cw.episode.episodeNumber).padStart(2, "0")} · ${cw.episode.title}`
+                            : `${remainingMin}m left`}
+                        </div>
+                      </div>
+                      <span className="font-mono tabular-nums text-[10px] text-ink-secondary shrink-0">
+                        {pct}%
+                      </span>
+                    </div>
+                  </div>
+                  <ProgressBar
+                    value={pct}
+                    size="sm"
+                    ariaLabel={`${cw.media.title} progress`}
+                  />
+                </BaseButton>
+              );
+            })}
+          </HorizontalShelf>
         )}
 
         {/* NEXT UP */}
@@ -371,8 +445,8 @@ export function HomePage() {
           </section>
         )}
 
-        {/* CATALOG SHELVES (Trending, Popular, Now Playing, For You) */}
-        {catalogShelves.slice(0, 6).map((shelf) => (
+        {/* HOME SHELVES (For You + Trending Movies + Trending Series) */}
+        {homeShelves.map((shelf) => (
           <HorizontalShelf
             key={shelf.id}
             title={shelf.title}

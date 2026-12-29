@@ -492,11 +492,11 @@ export const mediaCardVariants = tv({
     root: "group relative text-left space-y-2 aether-press-subtle rounded-2xl",
     glow: "aether-poster-glow pointer-events-none absolute inset-0 rounded-2xl",
     frame:
-      "aether-poster-frame relative aspect-[2/3] rounded-2xl overflow-hidden bg-surface border border-line ring-1 ring-inset ring-line-subtle",
+      "aether-poster-frame relative aspect-[2/3] rounded-2xl overflow-hidden bg-surface isolate",
     playOverlay:
       "aether-play-overlay pointer-events-none absolute inset-0 bg-canvas/35 flex items-center justify-center",
     playBadge:
-      "aether-play-badge aether-press pointer-events-auto relative z-20 w-11 h-11 rounded-full bg-ink text-canvas flex items-center justify-center shadow-elevated cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
+      "aether-play-badge aether-press pointer-events-auto relative z-20 w-11 h-11 rounded-full bg-surface-elevated/80 backdrop-blur-md border border-line-hover text-ink hover:bg-accent hover:text-on-accent hover:border-transparent flex items-center justify-center shadow-elevated transition-[background-color,color,border-color,transform] duration-150 ease-[var(--ease-silky)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
   },
   variants: {
     tvMode: {

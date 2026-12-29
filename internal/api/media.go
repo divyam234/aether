@@ -94,18 +94,20 @@ func (h *Handler) GetMediaDetail(ctx context.Context, params oas.GetMediaDetailP
 		return (*oas.GetMediaDetailForbidden)(&e), nil
 	}
 
-	files, err := h.queries.ListMediaFilesByMediaItem(ctx, uuid.NullUUID{UUID: item.ID, Valid: true})
-	if err != nil {
-		e := errEnv("internal_error", err.Error())
-		return (*oas.GetMediaDetailInternalServerError)(&e), nil
-	}
-	oasFiles := make([]oas.MediaFile, 0, len(files))
+	oasFiles := []oas.MediaFile{}
 	filesByEp := make(map[uuid.UUID][]oas.MediaFile)
-	for _, f := range files {
-		mf := toOASMediaFile(f)
-		oasFiles = append(oasFiles, mf)
-		if f.EpisodeID.Valid {
-			filesByEp[f.EpisodeID.UUID] = append(filesByEp[f.EpisodeID.UUID], mf)
+	if !isVirtual {
+		files, err := h.queries.ListMediaFilesByMediaItem(ctx, uuid.NullUUID{UUID: item.ID, Valid: true})
+		if err != nil {
+			e := errEnv("internal_error", err.Error())
+			return (*oas.GetMediaDetailInternalServerError)(&e), nil
+		}
+		for _, f := range files {
+			mf := toOASMediaFile(f)
+			oasFiles = append(oasFiles, mf)
+			if f.EpisodeID.Valid {
+				filesByEp[f.EpisodeID.UUID] = append(filesByEp[f.EpisodeID.UUID], mf)
+			}
 		}
 	}
 
@@ -114,7 +116,10 @@ func (h *Handler) GetMediaDetail(ctx context.Context, params oas.GetMediaDetailP
 		epProgress     = make(map[uuid.UUID]oas.PlaybackProgress)
 	)
 	if pid, err := h.requireProfileID(ctx); err == nil {
-		if progs, err := h.queries.ListPlaybackProgressByMediaItem(ctx, gendb.ListPlaybackProgressByMediaItemParams{
+		if isVirtual {
+			_, tmdbID, _ := parseCatalogRef(params.MediaId)
+			latestProgress, epProgress = h.listCatalogProgressForItem(ctx, pid, params.MediaId, item.ID, tmdbID)
+		} else if progs, err := h.queries.ListPlaybackProgressByMediaItem(ctx, gendb.ListPlaybackProgressByMediaItemParams{
 			ProfileID:   pid,
 			MediaItemID: item.ID,
 		}); err == nil && len(progs) > 0 {
@@ -238,6 +243,9 @@ func (h *Handler) GetMediaDetail(ctx context.Context, params oas.GetMediaDetailP
 						EpisodeNumber: int32(epNum),
 						Title:         fmt.Sprintf("Episode %d", epNum),
 						Files:         []oas.MediaFile{},
+					}
+					if p, ok := epProgress[epID]; ok {
+						oep.Progress = oas.NewOptPlaybackProgress(p)
 					}
 					if ce, ok := cinemetaEps[fmt.Sprintf("%d:%d", s.SeasonNumber, epNum)]; ok {
 						if t := strings.TrimSpace(ce.Title); t != "" {

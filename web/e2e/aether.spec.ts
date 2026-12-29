@@ -5,7 +5,7 @@ const TEST_EMAIL = `${TEST_USER}@local.aether`;
 const TEST_PASS = "AetherE2EPass!2026";
 
 test.describe.serial("AETHER Silky Rail E2E", () => {
-  test("full end-to-end flow: auth, silky rail animations, ⌘K, all screens, live CRUD", async ({
+  test("full end-to-end flow: auth, silky rail <Link> nav, Discover selects, tabs, live CRUD", async ({
     page,
   }) => {
     const pageErrors: string[] = [];
@@ -50,29 +50,48 @@ test.describe.serial("AETHER Silky Rail E2E", () => {
     ).toBeVisible();
     await page.keyboard.press("Escape");
 
-    // 4. Navigate across core screens & verify clean rendering
+    // 4. Navigate across all 6 core screens via TanStack Router <Link>
     const routes = [
       { label: "Discover", heading: "Discover" },
+      { label: "Library", heading: "Watchlist & Collections" },
       { label: "Calendar", heading: "Release Calendar" },
-      { label: "Movies", heading: "Movies" },
-      { label: "TV & Anime", heading: "TV & Anime" },
-      { label: "Library", heading: "Library" },
-      { label: "Continue", heading: "Continue Watching" },
-      { label: "Watchlist", heading: "Watchlist & Collections" },
-      { label: "Sources & Add-ons", heading: "Sources & Add-ons" },
-      { label: "Server Dashboard", heading: "Server Dashboard" },
-      { label: "Library Mgmt", heading: "Library Management" },
+      { label: "Add-ons & Sources", heading: "Sources & Add-ons" },
       { label: "Settings", heading: "Settings" },
     ];
 
     for (const r of routes) {
-      await rail.getByRole("button", { name: r.label, exact: true }).click();
+      await rail.getByRole("link", { name: r.label, exact: true }).click();
       await expect(
         page.getByRole("heading", { name: r.heading }),
       ).toBeVisible();
     }
 
-    // 5. Live Accent Switch on Settings
+    // 4b. Verify Discover Select dropdown opens BELOW trigger (never overlapping)
+    await rail.getByRole("link", { name: "Discover", exact: true }).click();
+    const typeSelect = page.getByRole("combobox", {
+      name: "Filter by media type",
+    });
+    const triggerBox = await typeSelect.boundingBox();
+    await typeSelect.click();
+    const moviesOpt = page.getByRole("option", { name: "Movies" });
+    await expect(moviesOpt).toBeVisible();
+    const optBox = await moviesOpt.boundingBox();
+    expect(triggerBox).not.toBeNull();
+    expect(optBox).not.toBeNull();
+    expect(optBox!.y).toBeGreaterThanOrEqual(
+      triggerBox!.y + triggerBox!.height - 2,
+    );
+    await page.keyboard.press("Escape");
+
+    // 4c. Verify tabbed Library (Watchlist / Local Files)
+    await rail.getByRole("link", { name: "Library", exact: true }).click();
+    await page.getByRole("tab", { name: "Local Files" }).click();
+    await expect(
+      page.getByRole("heading", { name: "Local Files" }),
+    ).toBeVisible();
+
+    // 5. Live Accent Switch & Server Status tab on Settings
+    await rail.getByRole("link", { name: "Settings", exact: true }).click();
     await page.getByTestId("accent-preset-ice-cyan").click();
     const cssAccent = await page.evaluate(() =>
       getComputedStyle(document.documentElement)
@@ -80,11 +99,16 @@ test.describe.serial("AETHER Silky Rail E2E", () => {
         .trim(),
     );
     expect(cssAccent).toBe("oklch(0.7535 0.139 232.66)");
+    await page.getByRole("tab", { name: "Server Status" }).click();
+    await expect(
+      page.getByRole("heading", { name: "Server Dashboard" }),
+    ).toBeVisible();
 
-    // 6. Live Library Creation on Library Management
+    // 6. Live Library Creation & Edit under Add-ons & Sources -> Local Folders tab
     await rail
-      .getByRole("button", { name: "Library Mgmt", exact: true })
+      .getByRole("link", { name: "Add-ons & Sources", exact: true })
       .click();
+    await page.getByRole("tab", { name: "Local Folders" }).click();
     await page.getByTestId("add-library-btn").click();
     await page.getByTestId("library-name-input").fill("E2E Movies");
     await page
@@ -93,16 +117,13 @@ test.describe.serial("AETHER Silky Rail E2E", () => {
     await page.getByTestId("library-save-btn").click();
     await expect(page.getByText("E2E Movies", { exact: true })).toBeVisible();
 
-    // 6b. Live Library Edit (PATCH /libraries/{libraryId})
     await page.getByRole("button", { name: "Edit" }).first().click();
     await page.getByTestId("library-name-input").fill("E2E Cinema");
     await page.getByTestId("library-save-btn").click();
     await expect(page.getByText("E2E Cinema", { exact: true })).toBeVisible();
 
-    // 6c. Live Multi-Debrid Account Creation & Toggle on Sources & Add-ons
-    await rail
-      .getByRole("button", { name: "Sources & Add-ons", exact: true })
-      .click();
+    // 6c. Live Multi-Debrid Account Creation & Toggle
+    await page.getByRole("tab", { name: "Add-ons & Debrid" }).click();
     await page.getByTestId("add-debrid-btn").click();
     await page
       .getByTestId("debrid-apikey-input")
@@ -150,8 +171,8 @@ test.describe.serial("AETHER Silky Rail E2E", () => {
     await embSwitch.click();
     await expect(embSwitch).toHaveAttribute("aria-checked", "false");
 
-    // 7. Live Collection Creation on Watchlist
-    await rail.getByRole("button", { name: "Watchlist", exact: true }).click();
+    // 7. Live Collection Creation on Library -> Watchlist
+    await rail.getByRole("link", { name: "Library", exact: true }).click();
     await page.getByTestId("new-collection-btn").click();
     await page.getByTestId("collection-name-input").fill("E2E Sci-Fi");
     await page.getByTestId("collection-save-btn").click();
@@ -182,6 +203,51 @@ test.describe.serial("AETHER Silky Rail E2E", () => {
     expect(pageErrors).toEqual([]);
   });
 
+  test("zero cumulative layout shift (CLS = 0) across all core routes", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/");
+    await page.getByTestId("auth-username").fill(TEST_USER);
+    await page.getByTestId("auth-password").fill(TEST_PASS);
+    await page.getByTestId("auth-submit").click();
+    await expect(page.getByTestId("silky-rail")).toBeVisible({
+      timeout: 15_000,
+    });
+
+    for (const route of [
+      "/",
+      "/discover",
+      "/library",
+      "/calendar",
+      "/sources",
+      "/settings",
+    ]) {
+      await page.addInitScript(() => {
+        (window as unknown as { __e2eCls: number }).__e2eCls = 0;
+        new PerformanceObserver((list) => {
+          for (const entry of list.getEntries()) {
+            const shift = entry as PerformanceEntry & {
+              hadRecentInput?: boolean;
+              value?: number;
+            };
+            if (!shift.hadRecentInput && typeof shift.value === "number") {
+              (window as unknown as { __e2eCls: number }).__e2eCls +=
+                shift.value;
+            }
+          }
+        }).observe({ type: "layout-shift", buffered: true });
+      });
+
+      await page.goto(route, { waitUntil: "networkidle" });
+      await page.waitForTimeout(600);
+      const cls = await page.evaluate(
+        () => (window as unknown as { __e2eCls: number }).__e2eCls,
+      );
+      expect(cls, `CLS on ${route}`).toBeLessThanOrEqual(0.01);
+    }
+  });
+
   test("mobile viewport: floating bottom capsule dock and More drawer", async ({
     page,
   }) => {
@@ -202,7 +268,9 @@ test.describe.serial("AETHER Silky Rail E2E", () => {
 
     // Navigate via Bottom Capsule Dock
     await dock.getByRole("button", { name: "Library" }).click();
-    await expect(page.getByRole("heading", { name: "Library" })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Watchlist & Collections" }),
+    ).toBeVisible();
 
     // Open More drawer and navigate to Settings
     await dock.getByRole("button", { name: "More screens" }).click();

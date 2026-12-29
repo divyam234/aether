@@ -100,7 +100,7 @@ model IdentifyMediaRequest {
 }
 
 model MarkPlayedRequest {
-  mediaItemId: Uuid;
+  mediaItemId: string;
   episodeId?: Uuid;
   seasonNumber?: int32;
   played: boolean;

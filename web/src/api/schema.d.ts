@@ -1092,7 +1092,7 @@ export interface components {
             startedAt: string;
         };
         AddCollectionItemRequest: {
-            mediaItemId: components["schemas"]["Uuid"];
+            mediaItemId: string;
         };
         Addon: {
             id: components["schemas"]["Uuid"];
@@ -1505,7 +1505,7 @@ export interface components {
             refreshToken: string;
         };
         MarkPlayedRequest: {
-            mediaItemId: components["schemas"]["Uuid"];
+            mediaItemId: string;
             episodeId?: components["schemas"]["Uuid"];
             /** Format: int32 */
             seasonNumber?: number;
@@ -1901,7 +1901,7 @@ export interface components {
             metadataLocked?: boolean;
         };
         UpdatePlaybackProgressRequest: {
-            mediaItemId: components["schemas"]["Uuid"];
+            mediaItemId: string;
             episodeId?: components["schemas"]["Uuid"];
             /** Format: double */
             positionSeconds: number;
@@ -3334,7 +3334,7 @@ export interface operations {
             header?: never;
             path: {
                 collectionId: components["schemas"]["Uuid"];
-                mediaItemId: components["schemas"]["Uuid"];
+                mediaItemId: string;
             };
             cookie?: never;
         };

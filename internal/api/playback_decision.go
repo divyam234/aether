@@ -196,7 +196,24 @@ func (h *Handler) MarkPlayed(ctx context.Context, req *oas.MarkPlayedRequest) (o
 		e := errEnv("unauthorized", err.Error())
 		return (*oas.MarkPlayedUnauthorized)(&e), nil
 	}
-	mediaID := fromOasUUID(req.MediaItemId)
+	if _, _, ok := parseCatalogRef(req.MediaItemId); ok {
+		seasonNum, epNum := 0, 0
+		if req.EpisodeId.Set {
+			if _, s, e, okEp := decodeCatalogEpisodeUUID(fromOasUUID(req.EpisodeId.Value)); okEp {
+				seasonNum, epNum = s, e
+			}
+		}
+		if err := h.upsertCatalogProgress(ctx, pid, req.MediaItemId, seasonNum, epNum, 0, 0, req.Played); err != nil {
+			e := errEnv("internal_error", err.Error())
+			return (*oas.MarkPlayedInternalServerError)(&e), nil
+		}
+		return &oas.MarkPlayedNoContent{}, nil
+	}
+	mediaID, err := uuid.Parse(req.MediaItemId)
+	if err != nil {
+		e := errEnv("not_found", "media item not found")
+		return (*oas.MarkPlayedNotFound)(&e), nil
+	}
 	item, err := h.queries.GetMediaItem(ctx, mediaID)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {

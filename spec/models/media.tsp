@@ -191,7 +191,7 @@ model PlaybackProgress {
 }
 
 model UpdatePlaybackProgressRequest {
-  mediaItemId: Uuid;
+  mediaItemId: string;
   episodeId?: Uuid;
   positionSeconds: float64;
   durationSeconds: float64;
@@ -243,7 +243,7 @@ model UpdateCollectionRequest {
 }
 
 model AddCollectionItemRequest {
-  mediaItemId: Uuid;
+  mediaItemId: string;
 }
 
 model CollectionDetailResponse {

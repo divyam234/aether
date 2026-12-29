@@ -157,7 +157,7 @@ interface CollectionRoutes {
   @operationId("removeCollectionItem")
   removeItem(
     @path collectionId: Uuid,
-    @path mediaItemId: Uuid,
+    @path mediaItemId: string,
   ): EmptyResponse<204> | UnauthorizedError | NotFoundError | InternalError;
 }
 

@@ -8,6 +8,7 @@ import {
 } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useStore } from "@tanstack/react-store";
+import { Container, Gesture, Hotkey } from "@videojs/react";
 import { Video, VideoPlayer } from "@videojs/react/video";
 import { HlsJsVideo } from "@videojs/react/media/hlsjs-video";
 import {
@@ -104,6 +105,9 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
 
   const [paused, setPaused] = useState(false);
   const [muted, setMuted] = useState(false);
+  const [buffering, setBuffering] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const hudHoveredRef = useRef(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [speed, setSpeed] = useState(1);
@@ -424,17 +428,18 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
       if (dur <= 0) return;
       await api.PUT("/playback/progress", {
         body: {
-          mediaItemId: player.media.id,
+          mediaItemId: playerMediaId,
           episodeId: player.episode?.id,
           positionSeconds: pos,
           durationSeconds: dur,
           completed,
         },
       });
+      void queryClient.invalidateQueries({ queryKey: ["get", "/home"] });
       void queryClient.invalidateQueries({ queryKey: ["home"] });
       void queryClient.invalidateQueries({ queryKey: ["playback"] });
     },
-    [player.media.id, player.episode?.id, queryClient],
+    [playerMediaId, player.episode?.id, queryClient],
   );
 
   const knownRuntime =
@@ -458,52 +463,61 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
     return () => window.clearInterval(id);
   }, [syncProgress, effectiveDuration]);
 
-  // Escape & keyboard shortcuts (respect inputs & open popovers)
+  // Sync fullscreen state across F hotkey, double-click, button, and Esc
+  useEffect(() => {
+    const onFsChange = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener("fullscreenchange", onFsChange);
+    return () => document.removeEventListener("fullscreenchange", onFsChange);
+  }, []);
+
+  // Escape closes the player overlay (when not in fullscreen and no popover is open);
+  // all playback hotkeys (Space/K/J/L/M/F/C/I/Arrows) are handled natively by Video.js 10 <Hotkey>.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      const isFormEl =
-        target &&
-        (target.tagName === "INPUT" ||
-          target.tagName === "TEXTAREA" ||
-          target.tagName === "SELECT" ||
-          target.isContentEditable);
-
-      if (e.key === "Escape") {
-        if (popover !== null) return;
-        const v = videoRef.current;
-        if (v && v.duration > 0) void syncProgress(v.currentTime, v.duration);
-        closePlayer();
-      } else if (isFormEl) {
+      if (e.key !== "Escape" || popover !== null || document.fullscreenElement) {
         return;
-      } else if (e.key === " ") {
-        e.preventDefault();
-        const v = videoRef.current;
-        if (v) {
-          if (v.paused) void v.play();
-          else v.pause();
-        }
-      } else if (e.key === "ArrowLeft") {
-        const v = videoRef.current;
-        if (v) v.currentTime = Math.max(0, v.currentTime - 10);
-      } else if (e.key === "ArrowRight") {
-        const v = videoRef.current;
-        if (v) v.currentTime = Math.min(v.duration || 0, v.currentTime + 10);
       }
+      e.preventDefault();
+      const v = videoRef.current;
+      if (v && v.duration > 0) void syncProgress(v.currentTime, v.duration);
+      closePlayer();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [popover, syncProgress]);
 
-  const bumpHud = useCallback(() => {
-    setShowHud(true);
+  const scheduleHudHide = useCallback(() => {
     if (hideHudTimer.current !== null) {
       window.clearTimeout(hideHudTimer.current);
+      hideHudTimer.current = null;
     }
-    hideHudTimer.current = window.setTimeout(() => {
-      if (!paused && popover === null) setShowHud(false);
-    }, 3500);
+    if (!paused && popover === null && !hudHoveredRef.current) {
+      hideHudTimer.current = window.setTimeout(() => {
+        if (!hudHoveredRef.current) {
+          setShowHud(false);
+        }
+      }, 3000);
+    }
   }, [paused, popover]);
+
+  const bumpHud = useCallback(() => {
+    setShowHud(true);
+    scheduleHudHide();
+  }, [scheduleHudHide]);
+
+  // Auto-hide HUD after 3s whenever playback starts or popover closes
+  useEffect(() => {
+    if (paused || popover !== null) {
+      if (hideHudTimer.current !== null) {
+        window.clearTimeout(hideHudTimer.current);
+        hideHudTimer.current = null;
+      }
+      return;
+    }
+    scheduleHudHide();
+  }, [paused, popover, showHud, scheduleHudHide]);
 
   // Auto-skip intro/credits when enabled in active profile preferences
   useEffect(() => {
@@ -545,6 +559,9 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
   const hudVisible = showHud || paused || popover !== null;
 
   const handleClose = () => {
+    if (document.fullscreenElement) {
+      void document.exitFullscreen().catch(() => undefined);
+    }
     if (effectiveDuration > 0) {
       void syncProgress(effectiveCurrentTime, effectiveDuration);
     }
@@ -691,14 +708,30 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
     },
     onCanPlay: () => {
       setLoadStage(null);
+      setBuffering(false);
       setPlaybackError(null);
     },
     onPlaying: () => {
       setLoadStage(null);
+      setBuffering(false);
       setPlaybackError(null);
+    },
+    onWaiting: () => setBuffering(true),
+    onSeeked: () => setBuffering(false),
+    onVolumeChange: (e: React.SyntheticEvent<HTMLVideoElement>) => {
+      const el = e.currentTarget;
+      setMuted(el.muted || el.volume === 0);
     },
     onPlay: () => setPaused(false),
     onPause: () => setPaused(true),
+    onEnded: () => {
+      setPaused(true);
+      setBuffering(false);
+      setShowHud(true);
+      if (effectiveDuration > 0) {
+        void syncProgress(effectiveDuration, effectiveDuration, true);
+      }
+    },
     onError: (e: React.SyntheticEvent<HTMLVideoElement>) => {
       if (!resolvedSrc) return;
       if (isBrowserMse && !fallbackTriedRef.current) {
@@ -741,19 +774,105 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
 
   return (
     <TooltipProvider delay={450} closeDelay={0} timeout={350}>
-      <div
-        ref={containerRef}
-        data-testid="aether-player-overlay"
-        style={cueStyle}
-        className="aether-player-overlay fixed inset-0 z-50 bg-canvas text-ink overflow-hidden select-none"
-        onMouseMove={bumpHud}
-      >
-        {/* Video.js 10 Player Surface */}
-        <div
-          onClick={() => setShowHud((h) => !h)}
-          className="absolute inset-0 flex items-center justify-center bg-canvas cursor-pointer"
+      <VideoPlayer>
+        <Container
+          ref={containerRef}
+          data-testid="aether-player-overlay"
+          style={cueStyle}
+          className={cn(
+            "aether-player-overlay fixed inset-0 z-50 bg-canvas text-ink overflow-hidden select-none",
+            !hudVisible && !paused && "cursor-none",
+          )}
+          onMouseMove={bumpHud}
         >
-          <VideoPlayer>
+          <Hotkey
+            target="document"
+            disabled={popover !== null}
+            keys="Space"
+            action="togglePaused"
+          />
+          <Hotkey
+            target="document"
+            disabled={popover !== null}
+            keys="k"
+            action="togglePaused"
+          />
+          <Hotkey
+            target="document"
+            disabled={popover !== null}
+            keys="m"
+            action="toggleMuted"
+          />
+          <Hotkey
+            target="document"
+            disabled={popover !== null}
+            keys="f"
+            action="toggleFullscreen"
+          />
+          <Hotkey
+            target="document"
+            disabled={popover !== null}
+            keys="c"
+            action="toggleSubtitles"
+          />
+          <Hotkey
+            target="document"
+            disabled={popover !== null}
+            keys="i"
+            action="togglePictureInPicture"
+          />
+          <Hotkey
+            target="document"
+            disabled={popover !== null}
+            keys="ArrowLeft"
+            action="seekStep"
+            value={-10}
+          />
+          <Hotkey
+            target="document"
+            disabled={popover !== null}
+            keys="ArrowRight"
+            action="seekStep"
+            value={10}
+          />
+          <Hotkey
+            target="document"
+            disabled={popover !== null}
+            keys="j"
+            action="seekStep"
+            value={-10}
+          />
+          <Hotkey
+            target="document"
+            disabled={popover !== null}
+            keys="l"
+            action="seekStep"
+            value={10}
+          />
+          <Hotkey
+            target="document"
+            disabled={popover !== null}
+            keys="ArrowUp"
+            action="volumeStep"
+            value={0.1}
+          />
+          <Hotkey
+            target="document"
+            disabled={popover !== null}
+            keys="ArrowDown"
+            action="volumeStep"
+            value={-0.1}
+          />
+          <Gesture type="doubletap" action="toggleFullscreen" />
+
+          {/* Video.js 10 Player Surface */}
+          <div
+            onClick={() => setShowHud((h) => !h)}
+            className={cn(
+              "absolute inset-0 flex items-center justify-center bg-canvas",
+              hudVisible || paused ? "cursor-pointer" : "cursor-none",
+            )}
+          >
             {isHLS ? (
               <HlsJsVideo {...mediaProps}>
                 {selectedSubUrl &&
@@ -781,16 +900,17 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
                   )}
               </Video>
             )}
-          </VideoPlayer>
-        </div>
+          </div>
 
-        {/* Loading stage indicator before first frame */}
-        {loadStage && !playbackError && (
+        {/* Loading / buffering indicator */}
+        {(loadStage || (buffering && !paused)) && !playbackError && (
           <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
             <Badge tone="glass" shape="pill" mono className="px-4 py-2">
               {loadStage === "preparing"
                 ? "Preparing browser audio…"
-                : "Inspecting tracks…"}
+                : loadStage === "tracks"
+                  ? "Inspecting tracks…"
+                  : "Buffering…"}
             </Badge>
           </div>
         )}
@@ -879,6 +999,17 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
         {/* Top Glass HUD */}
         <div
           data-hidden={!hudVisible ? "true" : undefined}
+          onMouseEnter={() => {
+            hudHoveredRef.current = true;
+            if (hideHudTimer.current !== null) {
+              window.clearTimeout(hideHudTimer.current);
+              hideHudTimer.current = null;
+            }
+          }}
+          onMouseLeave={() => {
+            hudHoveredRef.current = false;
+            scheduleHudHide();
+          }}
           className="aether-player-hud aether-player-hud-top absolute inset-x-0 top-0 z-30 p-5 sm:p-7 flex items-center justify-between gap-3 bg-gradient-to-b from-canvas/90 to-transparent"
         >
           <div className="flex items-center gap-3 min-w-0">
@@ -939,6 +1070,17 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
         {/* Bottom Silky Glass HUD */}
         <div
           data-hidden={!hudVisible ? "true" : undefined}
+          onMouseEnter={() => {
+            hudHoveredRef.current = true;
+            if (hideHudTimer.current !== null) {
+              window.clearTimeout(hideHudTimer.current);
+              hideHudTimer.current = null;
+            }
+          }}
+          onMouseLeave={() => {
+            hudHoveredRef.current = false;
+            scheduleHudHide();
+          }}
           className="aether-player-hud aether-player-hud-bottom absolute inset-x-0 bottom-0 z-30 px-5 sm:px-8 pb-6 pt-10 bg-gradient-to-t from-canvas via-canvas/80 to-transparent"
         >
           <Surface
@@ -1073,12 +1215,19 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
                   subtitleSettings={subtitleSettings}
                 />
 
-                <Tooltip content="Fullscreen" container={containerRef}>
+                <Tooltip
+                  content={
+                    isFullscreen ? "Exit Fullscreen (F)" : "Fullscreen (F)"
+                  }
+                  container={containerRef}
+                >
                   <Button
                     variant="iconSubtle"
                     size="none"
                     onClick={handleFullscreen}
-                    aria-label="Toggle fullscreen"
+                    aria-label={
+                      isFullscreen ? "Exit fullscreen" : "Enter fullscreen"
+                    }
                     className="p-2"
                   >
                     <ArrowsExpand className="w-4 h-4" />
@@ -1088,7 +1237,8 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
             </div>
           </Surface>
         </div>
-      </div>
+      </Container>
+      </VideoPlayer>
     </TooltipProvider>
   );
 }

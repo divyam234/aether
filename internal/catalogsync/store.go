@@ -685,6 +685,53 @@ LIMIT $3
 	return scanMetadataItems(rows)
 }
 
+// RecommendForProfile returns personalized recommendations using the profile's
+// watched, watchlisted, and liked catalog_items 768-D embeddings (vchordrq),
+// excluding already watched/watchlisted/disliked items.
+func (s *Syncer) RecommendForProfile(ctx context.Context, profileID string, kind string, limit int) ([]CatalogItem, error) {
+	if limit <= 0 || limit > 50 {
+		limit = 24
+	}
+	rows, err := s.pool.Query(ctx, gendb.RenderSchema(`
+WITH pos_ids AS (
+    SELECT catalog_id FROM /* TEMPLATE: schema */catalog_playback_progress
+    WHERE profile_id = $1::uuid AND (completed = TRUE OR position_seconds > 60)
+    UNION
+    SELECT ci.catalog_id FROM /* TEMPLATE: schema */catalog_collection_items ci
+    JOIN /* TEMPLATE: schema */collections col ON col.id = ci.collection_id
+    WHERE col.profile_id = $1::uuid
+    UNION
+    SELECT catalog_id FROM /* TEMPLATE: schema */catalog_profile_feedback
+    WHERE profile_id = $1::uuid AND feedback = 'liked'
+),
+neg_ids AS (
+    SELECT catalog_id FROM /* TEMPLATE: schema */catalog_profile_feedback
+    WHERE profile_id = $1::uuid AND feedback IN ('disliked', 'dismissed')
+),
+centroid AS (
+    SELECT AVG(c.embedding)::halfvec(768) AS vec
+    FROM /* TEMPLATE: schema */catalog_items c
+    JOIN pos_ids p ON p.catalog_id = c.id
+    WHERE c.embedding IS NOT NULL AND c.dimensions = 768
+)
+SELECT c.metadata
+FROM /* TEMPLATE: schema */catalog_items c, centroid
+WHERE centroid.vec IS NOT NULL
+  AND c.embedding IS NOT NULL
+  AND c.dimensions = 768
+  AND ($2 = '' OR c.kind = $2)
+  AND c.id NOT IN (SELECT catalog_id FROM pos_ids)
+  AND c.id NOT IN (SELECT catalog_id FROM neg_ids)
+ORDER BY (c.embedding::halfvec(768)) <=> centroid.vec
+LIMIT $3
+`), profileID, kind, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	return scanMetadataItems(rows)
+}
+
 func scanMetadataItems(rows pgx.Rows) ([]CatalogItem, error) {
 	var out []CatalogItem
 	for rows.Next() {

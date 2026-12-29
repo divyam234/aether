@@ -1028,7 +1028,7 @@ paths:
           in: path
           required: true
           schema:
-            $ref: '#/components/schemas/Uuid'
+            type: string
       responses:
         '204':
           description: 'There is no content to send for this request, but the headers may be useful. '
@@ -3507,7 +3507,7 @@ components:
         - mediaItemId
       properties:
         mediaItemId:
-          $ref: '#/components/schemas/Uuid'
+          type: string
     Addon:
       type: object
       required:
@@ -4524,7 +4524,7 @@ components:
         - played
       properties:
         mediaItemId:
-          $ref: '#/components/schemas/Uuid'
+          type: string
         episodeId:
           $ref: '#/components/schemas/Uuid'
         seasonNumber:
@@ -5474,7 +5474,7 @@ components:
         - durationSeconds
       properties:
         mediaItemId:
-          $ref: '#/components/schemas/Uuid'
+          type: string
         episodeId:
           $ref: '#/components/schemas/Uuid'
         positionSeconds:

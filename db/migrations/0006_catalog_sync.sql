@@ -119,10 +119,47 @@ CREATE TABLE IF NOT EXISTS /* TEMPLATE: schema */catalog_calendar (
 
 CREATE INDEX IF NOT EXISTS idx_catalog_calendar_release_date
     ON /* TEMPLATE: schema */catalog_calendar(release_date ASC);
+
+CREATE TABLE IF NOT EXISTS /* TEMPLATE: schema */catalog_playback_progress (
+    profile_id       UUID NOT NULL REFERENCES /* TEMPLATE: schema */profiles(id) ON DELETE CASCADE,
+    catalog_id       TEXT NOT NULL REFERENCES /* TEMPLATE: schema */catalog_items(id) ON DELETE CASCADE,
+    season_number    INTEGER NOT NULL DEFAULT 0,
+    episode_number   INTEGER NOT NULL DEFAULT 0,
+    position_seconds DOUBLE PRECISION NOT NULL DEFAULT 0,
+    duration_seconds DOUBLE PRECISION NOT NULL DEFAULT 0,
+    completed        BOOLEAN NOT NULL DEFAULT FALSE,
+    updated_at       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (profile_id, catalog_id, season_number, episode_number)
+);
+CREATE INDEX IF NOT EXISTS idx_catalog_playback_progress_profile_updated
+    ON /* TEMPLATE: schema */catalog_playback_progress(profile_id, updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS /* TEMPLATE: schema */catalog_collection_items (
+    collection_id UUID NOT NULL REFERENCES /* TEMPLATE: schema */collections(id) ON DELETE CASCADE,
+    catalog_id    TEXT NOT NULL REFERENCES /* TEMPLATE: schema */catalog_items(id) ON DELETE CASCADE,
+    position      INTEGER NOT NULL DEFAULT 0,
+    added_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (collection_id, catalog_id)
+);
+CREATE INDEX IF NOT EXISTS idx_catalog_collection_items_catalog_id
+    ON /* TEMPLATE: schema */catalog_collection_items(catalog_id);
+
+CREATE TABLE IF NOT EXISTS /* TEMPLATE: schema */catalog_profile_feedback (
+    profile_id UUID NOT NULL REFERENCES /* TEMPLATE: schema */profiles(id) ON DELETE CASCADE,
+    catalog_id TEXT NOT NULL REFERENCES /* TEMPLATE: schema */catalog_items(id) ON DELETE CASCADE,
+    feedback   TEXT NOT NULL CHECK (feedback IN ('liked', 'disliked', 'dismissed')),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (profile_id, catalog_id)
+);
+CREATE INDEX IF NOT EXISTS idx_catalog_profile_feedback_profile
+    ON /* TEMPLATE: schema */catalog_profile_feedback(profile_id, feedback);
 -- +goose StatementEnd
 
 -- +goose Down
 -- +goose StatementBegin
+DROP TABLE IF EXISTS /* TEMPLATE: schema */catalog_profile_feedback;
+DROP TABLE IF EXISTS /* TEMPLATE: schema */catalog_collection_items;
+DROP TABLE IF EXISTS /* TEMPLATE: schema */catalog_playback_progress;
 DROP TABLE IF EXISTS /* TEMPLATE: schema */catalog_calendar;
 DROP TABLE IF EXISTS /* TEMPLATE: schema */catalog_shelves;
 DROP TABLE IF EXISTS /* TEMPLATE: schema */catalog_items;

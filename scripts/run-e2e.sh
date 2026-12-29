@@ -54,7 +54,7 @@ if ! curl -sf "${AETHER_API_URL}/api/v1/health" >/dev/null 2>&1; then
 fi
 
 echo "Starting Vite dev server on ${AETHER_WEB_URL}..."
-bunx --cwd "$ROOT_DIR/web" vite --host 127.0.0.1 --port "$WEB_PORT" --strictPort >"$AETHER_DATA_DIR/web.log" 2>&1 &
+bun run --cwd "$ROOT_DIR/web" vite --host 127.0.0.1 --port "$WEB_PORT" --strictPort --bypass-lock >"$AETHER_DATA_DIR/web.log" 2>&1 &
 WEB_PID=$!
 
 for i in $(seq 1 60); do
@@ -63,6 +63,12 @@ for i in $(seq 1 60); do
   fi
   sleep 0.25
 done
+
+if ! curl -sf "${AETHER_WEB_URL}" >/dev/null 2>&1; then
+  echo "Vite failed to start. Log:"
+  cat "$AETHER_DATA_DIR/web.log"
+  exit 1
+fi
 
 echo "Running Playwright Chromium E2E tests..."
 bun run --cwd "$ROOT_DIR/web" test:e2e

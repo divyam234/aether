@@ -23,76 +23,23 @@ func (h *Handler) GetHomeHub(ctx context.Context) (oas.GetHomeHubRes, error) {
 		e := errEnv("unauthorized", err.Error())
 		return (*oas.GetHomeHubUnauthorized)(&e), nil
 	}
-	maxRank := h.maxRatingRankForProfile(ctx)
 
-	cwRows, err := h.queries.ListContinueWatching(ctx, gendb.ListContinueWatchingParams{
-		ProfileID: pid,
-		Limit:     12,
-	})
+	cwItems, err := h.listCatalogContinueWatching(ctx, pid, 12)
 	if err != nil {
 		e := errEnv("internal_error", err.Error())
 		return (*oas.GetHomeHubInternalServerError)(&e), nil
 	}
-	cwItems := make([]oas.ContinueWatchingItem, 0, len(cwRows))
-	for _, r := range cwRows {
-		m, mErr := h.queries.GetMediaItem(ctx, r.MediaItemID)
-		if mErr != nil || m.ContentRatingRank > maxRank {
-			continue
-		}
-		cwItems = append(cwItems, oas.ContinueWatchingItem{
-			Progress: toOASProgress(r),
-			Media:    toOASMediaItem(m),
-		})
+	if cwItems == nil {
+		cwItems = []oas.ContinueWatchingItem{}
 	}
 
-	nextUpItems, err := h.computeNextUp(ctx, pid, maxRank, 12)
-	if err != nil {
-		e := errEnv("internal_error", err.Error())
-		return (*oas.GetHomeHubInternalServerError)(&e), nil
-	}
-
-	recentMovies, err := h.queries.ListRecentlyAddedMedia(ctx, gendb.ListRecentlyAddedMediaParams{
-		Kind:          "movie",
-		Limit:         16,
-		MaxRatingRank: maxRank,
-	})
-	if err != nil {
-		e := errEnv("internal_error", err.Error())
-		return (*oas.GetHomeHubInternalServerError)(&e), nil
-	}
-	recentSeries, err := h.queries.ListRecentlyAddedMedia(ctx, gendb.ListRecentlyAddedMediaParams{
-		Kind:          "series",
-		Limit:         16,
-		MaxRatingRank: maxRank,
-	})
-	if err != nil {
-		e := errEnv("internal_error", err.Error())
-		return (*oas.GetHomeHubInternalServerError)(&e), nil
-	}
-	topRated, err := h.queries.ListTopRatedMedia(ctx, gendb.ListTopRatedMediaParams{
-		Limit:         16,
-		MaxRatingRank: maxRank,
-	})
-	if err != nil {
-		e := errEnv("internal_error", err.Error())
-		return (*oas.GetHomeHubInternalServerError)(&e), nil
-	}
-
-	res := &oas.HomeHubResponse{
+	return &oas.HomeHubResponse{
 		ContinueWatching:    cwItems,
-		NextUp:              nextUpItems,
-		RecentlyAddedMovies: toOASMediaSlice(recentMovies),
-		RecentlyAddedSeries: toOASMediaSlice(recentSeries),
-		TopRated:            toOASMediaSlice(topRated),
-	}
-	if len(res.TopRated) > 0 {
-		res.Hero = oas.NewOptMediaItem(res.TopRated[0])
-	} else if len(res.RecentlyAddedMovies) > 0 {
-		res.Hero = oas.NewOptMediaItem(res.RecentlyAddedMovies[0])
-	} else if len(res.RecentlyAddedSeries) > 0 {
-		res.Hero = oas.NewOptMediaItem(res.RecentlyAddedSeries[0])
-	}
-	return res, nil
+		NextUp:              []oas.NextUpItem{},
+		RecentlyAddedMovies: []oas.MediaItem{},
+		RecentlyAddedSeries: []oas.MediaItem{},
+		TopRated:            []oas.MediaItem{},
+	}, nil
 }
 
 func (h *Handler) ListGenres(ctx context.Context) (oas.ListGenresRes, error) {

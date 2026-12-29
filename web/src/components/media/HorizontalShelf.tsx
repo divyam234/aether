@@ -8,6 +8,7 @@ interface HorizontalShelfProps {
   title: string;
   subtitle?: string;
   shelfId?: string;
+  to?: "/library" | "/discover";
   children: React.ReactNode;
   className?: string;
 }
@@ -16,6 +17,7 @@ export function HorizontalShelf({
   title,
   subtitle,
   shelfId,
+  to,
   children,
   className,
 }: HorizontalShelfProps) {
@@ -76,6 +78,14 @@ export function HorizontalShelf({
               <span className="truncate">{title}</span>
               <ChevronRight className="w-4 h-4 text-ink-subtle group-hover:text-ink aether-nudge-right shrink-0" />
             </Link>
+          ) : to ? (
+            <Link
+              to={to}
+              className="group inline-flex items-center gap-1.5 text-base sm:text-lg font-bold tracking-tight text-ink hover:text-ink/85 transition-colors duration-150"
+            >
+              <span className="truncate">{title}</span>
+              <ChevronRight className="w-4 h-4 text-ink-subtle group-hover:text-ink aether-nudge-right shrink-0" />
+            </Link>
           ) : (
             <h2 className="text-base sm:text-lg font-bold tracking-tight text-ink truncate">
               {title}
@@ -121,7 +131,7 @@ export function HorizontalShelf({
       <div
         ref={railRef}
         onScroll={handleScroll}
-        className="flex gap-3.5 overflow-x-auto no-scrollbar pb-1"
+        className="flex gap-3.5 overflow-x-auto no-scrollbar pt-1.5 -mt-1.5 pb-1"
         style={{ contain: "layout style" }}
       >
         {children}

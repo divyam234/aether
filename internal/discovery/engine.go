@@ -491,6 +491,24 @@ func (e *Engine) buildForYouShelf(ctx context.Context, profileID uuid.UUID, maxR
 	if opts.Provider != "" {
 		return nil
 	}
+	// Catalog-first personalized recommendations directly from catalog_items 768-D embeddings
+	// using catalog_playback_progress, catalog_collection_items, and catalog_profile_feedback.
+	if e.catalog != nil {
+		if recs, err := e.catalog.RecommendForProfile(ctx, profileID.String(), opts.Kind, 24); err == nil && len(recs) > 0 {
+			items := make([]Item, 0, len(recs))
+			for _, ci := range recs {
+				items = append(items, catalogItemToDiscoveryItem(ci, "Picked for you"))
+			}
+			return &Shelf{
+				ID:       "for-you",
+				Title:    "For You",
+				Subtitle: "Personalized from your watch history, watchlist, and likes",
+				Provider: "for-you",
+				Kind:     opts.Kind,
+				Items:    items,
+			}
+		}
+	}
 	signals, err := e.queries.ListProfileTasteSignals(ctx, gendb.ListProfileTasteSignalsParams{
 		ProfileID:         profileID,
 		ContentRatingRank: maxRatingRank,

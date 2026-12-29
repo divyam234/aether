@@ -217,13 +217,27 @@ export function DiscoverPage() {
     [catalogData?.items],
   );
 
+  const hasActiveFilter =
+    kindFilter !== "" ||
+    selectedGenre !== "All" ||
+    Number(minRatingStr) > 0 ||
+    sort !== "featured";
+
   const visibleShelves = useMemo<DiscoveryShelf[]>(() => {
     const all = exploreData?.shelves ?? [];
     if (mode === "catalog") {
       return all.filter((sh) => sh.provider === "catalog");
     }
+    if (mode === "explore" && !hasActiveFilter) {
+      const homeOnly = new Set([
+        "for-you",
+        "catalog-movies",
+        "catalog-series",
+      ]);
+      return all.filter((sh) => !homeOnly.has(sh.id));
+    }
     return all;
-  }, [exploreData?.shelves, mode]);
+  }, [exploreData?.shelves, mode, hasActiveFilter]);
 
   const dedupedCatalogItems = useMemo(() => {
     if (mode !== "explore") return rawCatalogItems;

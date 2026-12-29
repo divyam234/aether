@@ -180,9 +180,15 @@ func (h *Handler) GetCollection(ctx context.Context, params oas.GetCollectionPar
 	}
 
 	items := make([]oas.MediaItem, 0, len(mediaRows))
+	if row.Kind != "smart" {
+		if catItems, cErr := h.listCatalogCollectionItems(ctx, row.ID); cErr == nil && len(catItems) > 0 {
+			items = append(items, catItems...)
+		}
+	}
 	for _, m := range mediaRows {
 		items = append(items, toOASMediaItem(m))
 	}
+	col.ItemCount = int64(len(items))
 	return &oas.CollectionDetailResponse{
 		Collection: col,
 		Items:      items,
@@ -199,9 +205,21 @@ func (h *Handler) AddCollectionItem(ctx context.Context, req *oas.AddCollectionI
 		e := errEnv("internal_error", err.Error())
 		return (*oas.AddCollectionItemInternalServerError)(&e), nil
 	}
+	if _, _, ok := parseCatalogRef(req.MediaItemId); ok {
+		if err := h.addCatalogCollectionItem(ctx, colID, req.MediaItemId); err != nil {
+			e := errEnv("internal_error", err.Error())
+			return (*oas.AddCollectionItemInternalServerError)(&e), nil
+		}
+		return &oas.AddCollectionItemNoContent{}, nil
+	}
+	mediaUUID, err := uuid.Parse(req.MediaItemId)
+	if err != nil {
+		e := errEnv("not_found", "media item not found")
+		return (*oas.AddCollectionItemNotFound)(&e), nil
+	}
 	if err := h.queries.AddCollectionItem(ctx, gendb.AddCollectionItemParams{
 		CollectionID: colID,
-		MediaItemID:  fromOasUUID(req.MediaItemId),
+		MediaItemID:  mediaUUID,
 		Position:     0,
 	}); err != nil {
 		e := errEnv("internal_error", err.Error())
@@ -211,9 +229,22 @@ func (h *Handler) AddCollectionItem(ctx context.Context, req *oas.AddCollectionI
 }
 
 func (h *Handler) RemoveCollectionItem(ctx context.Context, params oas.RemoveCollectionItemParams) (oas.RemoveCollectionItemRes, error) {
+	colID := fromOasUUID(params.CollectionId)
+	if _, _, ok := parseCatalogRef(params.MediaItemId); ok {
+		if err := h.removeCatalogCollectionItem(ctx, colID, params.MediaItemId); err != nil {
+			e := errEnv("internal_error", err.Error())
+			return (*oas.RemoveCollectionItemInternalServerError)(&e), nil
+		}
+		return &oas.RemoveCollectionItemNoContent{}, nil
+	}
+	mediaUUID, err := uuid.Parse(params.MediaItemId)
+	if err != nil {
+		e := errEnv("not_found", "item not in collection")
+		return (*oas.RemoveCollectionItemNotFound)(&e), nil
+	}
 	n, err := h.queries.RemoveCollectionItem(ctx, gendb.RemoveCollectionItemParams{
-		CollectionID: fromOasUUID(params.CollectionId),
-		MediaItemID:  fromOasUUID(params.MediaItemId),
+		CollectionID: colID,
+		MediaItemID:  mediaUUID,
 	})
 	if err != nil {
 		e := errEnv("internal_error", err.Error())

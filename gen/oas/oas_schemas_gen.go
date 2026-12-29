@@ -109,16 +109,16 @@ func (*AddCollectionItemNotFound) addCollectionItemRes() {}
 
 // Ref: #/components/schemas/AddCollectionItemRequest
 type AddCollectionItemRequest struct {
-	MediaItemId UUID `json:"mediaItemId"`
+	MediaItemId string `json:"mediaItemId"`
 }
 
 // GetMediaItemId returns the value of MediaItemId.
-func (s *AddCollectionItemRequest) GetMediaItemId() UUID {
+func (s *AddCollectionItemRequest) GetMediaItemId() string {
 	return s.MediaItemId
 }
 
 // SetMediaItemId sets the value of MediaItemId.
-func (s *AddCollectionItemRequest) SetMediaItemId(val UUID) {
+func (s *AddCollectionItemRequest) SetMediaItemId(val string) {
 	s.MediaItemId = val
 }
 
@@ -4168,14 +4168,14 @@ func (*MarkPlayedNotFound) markPlayedRes() {}
 
 // Ref: #/components/schemas/MarkPlayedRequest
 type MarkPlayedRequest struct {
-	MediaItemId  UUID     `json:"mediaItemId"`
+	MediaItemId  string   `json:"mediaItemId"`
 	EpisodeId    OptUUID  `json:"episodeId"`
 	SeasonNumber OptInt32 `json:"seasonNumber"`
 	Played       bool     `json:"played"`
 }
 
 // GetMediaItemId returns the value of MediaItemId.
-func (s *MarkPlayedRequest) GetMediaItemId() UUID {
+func (s *MarkPlayedRequest) GetMediaItemId() string {
 	return s.MediaItemId
 }
 
@@ -4195,7 +4195,7 @@ func (s *MarkPlayedRequest) GetPlayed() bool {
 }
 
 // SetMediaItemId sets the value of MediaItemId.
-func (s *MarkPlayedRequest) SetMediaItemId(val UUID) {
+func (s *MarkPlayedRequest) SetMediaItemId(val string) {
 	s.MediaItemId = val
 }
 
@@ -8588,7 +8588,7 @@ func (*UpdatePlaybackProgressInternalServerError) updatePlaybackProgressRes() {}
 
 // Ref: #/components/schemas/UpdatePlaybackProgressRequest
 type UpdatePlaybackProgressRequest struct {
-	MediaItemId     UUID    `json:"mediaItemId"`
+	MediaItemId     string  `json:"mediaItemId"`
 	EpisodeId       OptUUID `json:"episodeId"`
 	PositionSeconds float64 `json:"positionSeconds"`
 	DurationSeconds float64 `json:"durationSeconds"`
@@ -8596,7 +8596,7 @@ type UpdatePlaybackProgressRequest struct {
 }
 
 // GetMediaItemId returns the value of MediaItemId.
-func (s *UpdatePlaybackProgressRequest) GetMediaItemId() UUID {
+func (s *UpdatePlaybackProgressRequest) GetMediaItemId() string {
 	return s.MediaItemId
 }
 
@@ -8621,7 +8621,7 @@ func (s *UpdatePlaybackProgressRequest) GetCompleted() OptBool {
 }
 
 // SetMediaItemId sets the value of MediaItemId.
-func (s *UpdatePlaybackProgressRequest) SetMediaItemId(val UUID) {
+func (s *UpdatePlaybackProgressRequest) SetMediaItemId(val string) {
 	s.MediaItemId = val
 }
 

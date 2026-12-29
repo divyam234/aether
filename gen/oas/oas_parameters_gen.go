@@ -3498,7 +3498,7 @@ func decodeRefreshMediaParams(args [1]string, argsEscaped bool, r *http.Request)
 // RemoveCollectionItemParams is parameters of removeCollectionItem operation.
 type RemoveCollectionItemParams struct {
 	CollectionId UUID
-	MediaItemId  UUID
+	MediaItemId  string
 }
 
 func unpackRemoveCollectionItemParams(packed middleware.Parameters) (params RemoveCollectionItemParams) {
@@ -3514,7 +3514,7 @@ func unpackRemoveCollectionItemParams(packed middleware.Parameters) (params Remo
 			Name: "mediaItemId",
 			In:   "path",
 		}
-		params.MediaItemId = packed[key].(UUID)
+		params.MediaItemId = packed[key].(string)
 	}
 	return params
 }
@@ -3591,24 +3591,17 @@ func decodeRemoveCollectionItemParams(args [2]string, argsEscaped bool, r *http.
 			})
 
 			if err := func() error {
-				var paramsDotMediaItemIdVal uuid.UUID
-				if err := func() error {
-					val, err := d.DecodeValue()
-					if err != nil {
-						return err
-					}
-
-					c, err := conv.ToUUID(val)
-					if err != nil {
-						return err
-					}
-
-					paramsDotMediaItemIdVal = c
-					return nil
-				}(); err != nil {
+				val, err := d.DecodeValue()
+				if err != nil {
 					return err
 				}
-				params.MediaItemId = UUID(paramsDotMediaItemIdVal)
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.MediaItemId = c
 				return nil
 			}(); err != nil {
 				return err
