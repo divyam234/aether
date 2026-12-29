@@ -265,7 +265,7 @@ ON CONFLICT (profile_id, catalog_id) DO UPDATE SET feedback = EXCLUDED.feedback,
 			return (*oas.SetMediaFeedbackInternalServerError)(&e), nil
 		}
 		if h.discovery != nil {
-			h.discovery.InvalidateCache()
+			h.discovery.InvalidateForYouCache(pid)
 		}
 		return &oas.MediaFeedbackResponse{
 			MediaItemId: toOasUUID(uuid.NewSHA1(uuid.NameSpaceURL, []byte(params.MediaId))),
@@ -294,7 +294,7 @@ ON CONFLICT (profile_id, catalog_id) DO UPDATE SET feedback = EXCLUDED.feedback,
 		return (*oas.SetMediaFeedbackInternalServerError)(&e), nil
 	}
 	if h.discovery != nil {
-		h.discovery.InvalidateCache()
+		h.discovery.InvalidateForYouCache(pid)
 	}
 	return &oas.MediaFeedbackResponse{
 		MediaItemId: toOasUUID(mediaID),
@@ -314,7 +314,7 @@ DELETE FROM /* TEMPLATE: schema */catalog_profile_feedback
 WHERE profile_id = $1 AND catalog_id = $2
 `), pid, params.MediaId)
 		if h.discovery != nil {
-			h.discovery.InvalidateCache()
+			h.discovery.InvalidateForYouCache(pid)
 		}
 		return &oas.DeleteMediaFeedbackNoContent{}, nil
 	}
@@ -339,7 +339,7 @@ WHERE profile_id = $1 AND catalog_id = $2
 		return (*oas.DeleteMediaFeedbackInternalServerError)(&e), nil
 	}
 	if h.discovery != nil {
-		h.discovery.InvalidateCache()
+		h.discovery.InvalidateForYouCache(pid)
 	}
 	return &oas.DeleteMediaFeedbackNoContent{}, nil
 }

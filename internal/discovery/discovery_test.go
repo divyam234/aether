@@ -255,3 +255,42 @@ func TestShelfCacheTTLAndNoEmptyPoisoning(t *testing.T) {
 		t.Fatalf("expected 2 stale fallback shelves on failed refresh, got %d", len(stale))
 	}
 }
+
+func TestInvalidateForYouCachePreservesShelfCache(t *testing.T) {
+	eng, err := NewEngine(nil, "test-jwt-secret")
+	if err != nil {
+		t.Fatalf("NewEngine error: %v", err)
+	}
+	p1 := uuid.New()
+	p2 := uuid.New()
+	exp := time.Now().Add(time.Hour)
+
+	eng.mu.Lock()
+	eng.shelfCache["global"] = cacheEntry[[]Shelf]{
+		value:     []Shelf{{ID: "catalog-movies"}},
+		expiresAt: exp,
+	}
+	eng.forYouCache[p1.String()+"||0.0|100"] = cacheEntry[*Shelf]{
+		value:     &Shelf{ID: "for-you"},
+		expiresAt: exp,
+	}
+	eng.forYouCache[p2.String()+"||0.0|100"] = cacheEntry[*Shelf]{
+		value:     &Shelf{ID: "for-you"},
+		expiresAt: exp,
+	}
+	eng.mu.Unlock()
+
+	eng.InvalidateForYouCache(p1)
+
+	eng.mu.RLock()
+	defer eng.mu.RUnlock()
+	if _, ok := eng.forYouCache[p1.String()+"||0.0|100"]; ok {
+		t.Fatalf("expected p1 forYouCache entry to be cleared")
+	}
+	if _, ok := eng.forYouCache[p2.String()+"||0.0|100"]; !ok {
+		t.Fatalf("expected p2 forYouCache entry to remain intact")
+	}
+	if _, ok := eng.shelfCache["global"]; !ok {
+		t.Fatalf("expected global shelfCache to remain intact")
+	}
+}

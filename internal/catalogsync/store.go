@@ -415,6 +415,62 @@ LIMIT $2 OFFSET $3
 	return items, total, err
 }
 
+// ListShelfTop returns the first limit full CatalogItems for a shelf preserving exact shelf order
+// without computing total shelf cardinality or unnesting thousands of trailing IDs.
+func (s *Syncer) ListShelfTop(ctx context.Context, shelfKey string, limit int) ([]CatalogItem, error) {
+	if limit <= 0 || limit > 100 {
+		limit = 20
+	}
+	window := limit * 4
+	rows, err := s.pool.Query(ctx, gendb.RenderSchema(`
+SELECT c.metadata
+FROM /* TEMPLATE: schema */catalog_shelves s,
+     unnest(s.item_ids[1:$2]) WITH ORDINALITY AS u(id, ord)
+JOIN /* TEMPLATE: schema */catalog_items c ON c.id = u.id
+WHERE s.shelf_key = $1
+ORDER BY u.ord
+LIMIT $3
+`), shelfKey, window, limit)
+	if err != nil {
+		return nil, err
+	}
+	items, err := scanMetadataItems(rows)
+	rows.Close()
+	if err != nil || len(items) >= limit {
+		return items, err
+	}
+
+	var totalIDs int
+	if err := s.pool.QueryRow(ctx, gendb.RenderSchema(`
+SELECT COALESCE(cardinality(item_ids), 0)
+FROM /* TEMPLATE: schema */catalog_shelves
+WHERE shelf_key = $1
+`), shelfKey).Scan(&totalIDs); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return items, nil
+		}
+		return items, nil
+	}
+	if totalIDs <= window {
+		return items, nil
+	}
+
+	fullRows, err := s.pool.Query(ctx, gendb.RenderSchema(`
+SELECT c.metadata
+FROM /* TEMPLATE: schema */catalog_shelves s,
+     unnest(s.item_ids) WITH ORDINALITY AS u(id, ord)
+JOIN /* TEMPLATE: schema */catalog_items c ON c.id = u.id
+WHERE s.shelf_key = $1
+ORDER BY u.ord
+LIMIT $2
+`), shelfKey, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer fullRows.Close()
+	return scanMetadataItems(fullRows)
+}
+
 // LookupByTMDBID returns the full typed CatalogItem from local Postgres catalog_items.
 func (s *Syncer) LookupByTMDBID(ctx context.Context, kind, tmdbID string) (*CatalogItem, error) {
 	id := fmt.Sprintf("tmdb:%s:%s", kind, strings.TrimSpace(tmdbID))
@@ -658,26 +714,49 @@ WHERE c.id = $1
 }
 
 // RecommendByTMDBID returns semantically similar items using local pgvector cosine distance.
+// Splits seed lookup from ANN scan so PostgreSQL uses idx_catalog_items_vchordrq_768.
 func (s *Syncer) RecommendByTMDBID(ctx context.Context, kind, tmdbID string, limit int) ([]CatalogItem, error) {
 	if limit <= 0 || limit > 50 {
 		limit = 20
 	}
 	seedID := fmt.Sprintf("tmdb:%s:%s", kind, strings.TrimSpace(tmdbID))
-	rows, err := s.pool.Query(ctx, gendb.RenderSchema(`
-WITH seed AS (
-    SELECT embedding
-    FROM /* TEMPLATE: schema */catalog_items
-    WHERE id = $1 AND embedding IS NOT NULL AND dimensions = 768
-)
+
+	var seedVec pgvector.HalfVector
+	err := s.pool.QueryRow(ctx, gendb.RenderSchema(`
+SELECT embedding::halfvec(768)
+FROM /* TEMPLATE: schema */catalog_items
+WHERE id = $1 AND embedding IS NOT NULL AND dimensions = 768
+`), seedID).Scan(&seedVec)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	var rows pgx.Rows
+	if kind != "" {
+		rows, err = s.pool.Query(ctx, gendb.RenderSchema(`
 SELECT c.metadata
-FROM /* TEMPLATE: schema */catalog_items c, seed
+FROM /* TEMPLATE: schema */catalog_items c
 WHERE c.id <> $1
   AND c.embedding IS NOT NULL
   AND c.dimensions = 768
-  AND ($2 = '' OR c.kind = $2)
-ORDER BY (c.embedding::halfvec(768)) <=> (seed.embedding::halfvec(768))
+  AND c.kind = $3
+ORDER BY (c.embedding::halfvec(768)) <=> $2::halfvec(768)
+LIMIT $4
+`), seedID, seedVec, kind, limit)
+	} else {
+		rows, err = s.pool.Query(ctx, gendb.RenderSchema(`
+SELECT c.metadata
+FROM /* TEMPLATE: schema */catalog_items c
+WHERE c.id <> $1
+  AND c.embedding IS NOT NULL
+  AND c.dimensions = 768
+ORDER BY (c.embedding::halfvec(768)) <=> $2::halfvec(768)
 LIMIT $3
-`), seedID, kind, limit)
+`), seedID, seedVec, limit)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -688,11 +767,18 @@ LIMIT $3
 // RecommendForProfile returns personalized recommendations using the profile's
 // watched, watchlisted, and liked catalog_items 768-D embeddings (vchordrq),
 // excluding already watched/watchlisted/disliked items.
+// Splits centroid computation from the ANN scan so PostgreSQL uses idx_catalog_items_vchordrq_768
+// instead of falling back to a full sequential scan over catalog_items.
 func (s *Syncer) RecommendForProfile(ctx context.Context, profileID string, kind string, limit int) ([]CatalogItem, error) {
 	if limit <= 0 || limit > 50 {
 		limit = 24
 	}
-	rows, err := s.pool.Query(ctx, gendb.RenderSchema(`
+
+	var (
+		centroid   pgvector.HalfVector
+		excludeIDs []string
+	)
+	err := s.pool.QueryRow(ctx, gendb.RenderSchema(`
 WITH pos_ids AS (
     SELECT catalog_id FROM /* TEMPLATE: schema */catalog_playback_progress
     WHERE profile_id = $1::uuid AND (completed = TRUE OR position_seconds > 60)
@@ -714,17 +800,41 @@ centroid AS (
     JOIN pos_ids p ON p.catalog_id = c.id
     WHERE c.embedding IS NOT NULL AND c.dimensions = 768
 )
-SELECT c.metadata
-FROM /* TEMPLATE: schema */catalog_items c, centroid
+SELECT centroid.vec,
+       COALESCE(ARRAY(SELECT catalog_id FROM pos_ids UNION SELECT catalog_id FROM neg_ids), ARRAY[]::text[])
+FROM centroid
 WHERE centroid.vec IS NOT NULL
-  AND c.embedding IS NOT NULL
+`), profileID).Scan(&centroid, &excludeIDs)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	var rows pgx.Rows
+	if kind != "" {
+		rows, err = s.pool.Query(ctx, gendb.RenderSchema(`
+SELECT c.metadata
+FROM /* TEMPLATE: schema */catalog_items c
+WHERE c.embedding IS NOT NULL
   AND c.dimensions = 768
-  AND ($2 = '' OR c.kind = $2)
-  AND c.id NOT IN (SELECT catalog_id FROM pos_ids)
-  AND c.id NOT IN (SELECT catalog_id FROM neg_ids)
-ORDER BY (c.embedding::halfvec(768)) <=> centroid.vec
+  AND c.kind = $2
+  AND NOT (c.id = ANY($3::text[]))
+ORDER BY (c.embedding::halfvec(768)) <=> $1::halfvec(768)
+LIMIT $4
+`), centroid, kind, excludeIDs, limit)
+	} else {
+		rows, err = s.pool.Query(ctx, gendb.RenderSchema(`
+SELECT c.metadata
+FROM /* TEMPLATE: schema */catalog_items c
+WHERE c.embedding IS NOT NULL
+  AND c.dimensions = 768
+  AND NOT (c.id = ANY($2::text[]))
+ORDER BY (c.embedding::halfvec(768)) <=> $1::halfvec(768)
 LIMIT $3
-`), profileID, kind, limit)
+`), centroid, excludeIDs, limit)
+	}
 	if err != nil {
 		return nil, err
 	}

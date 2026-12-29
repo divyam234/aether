@@ -24,6 +24,9 @@ ON CONFLICT (profile_id, catalog_id, season_number, episode_number) DO UPDATE SE
   completed = EXCLUDED.completed,
   updated_at = NOW()
 `), profileID, catalogID, season, episode, pos, dur, completed)
+	if err == nil && (completed || pos > 60) && h.discovery != nil {
+		h.discovery.InvalidateForYouCache(profileID)
+	}
 	return err
 }
 
