@@ -85,20 +85,29 @@ func managementMutation[T any](m *managementAction, fetch func(context.Context) 
 
 func (m *managementAction) status() {
 	ui.Show(m.busy, func() { managementMuted("Working…") })
-	ui.Show(func() bool { return m.err.Get() != "" }, func() { ui.Text(m.err).Style(style.TextColor(style.Palette.Danger)) })
+	ui.Show(func() bool { return m.err.Get() != "" }, func() {
+		ui.Text(m.err).Style(style.FontSize(12), style.TextColor(colDanger))
+	})
 }
 
 func managementConfirm(label, title, detail string, disabled *ui.Signal[bool], fn func()) {
 	open := ui.NewSignal(false)
-	ui.Button(label).Disabled(disabled).OnClick(func() { open.Set(true) })
+	aetherButton(btnDanger, label, nil, func() {
+		if disabled != nil && disabled.Get() {
+			return
+		}
+		open.Set(true)
+	})
 	ui.Dialog(open, func(panel ui.Element) {
-		panel.Label(title).Children(func() {
-			ui.Column().Style(style.Width(390), style.Gap(12), style.Padding(20)).Children(func() {
-				ui.Text(title).Style(style.FontSize(18))
+		panel.Label(title).Style(
+			style.Radius(20), style.Background(surface), style.BorderWidth(1), style.BorderColor(lineStrong),
+		).Children(func() {
+			ui.Column().Style(style.Width(400), style.Gap(12), style.Padding(24)).Children(func() {
+				ui.Text(title).Style(style.FontSize(18), style.FontWeight(style.Bold), style.TextColor(ink))
 				managementMuted(detail)
 				managementRow(func() {
-					ui.Button("Cancel").OnClick(func() { open.Set(false) })
-					ui.PrimaryButton(label).OnClick(func() { open.Set(false); fn() })
+					aetherButton(btnGhost, "Cancel", nil, func() { open.Set(false) })
+					aetherButton(btnDanger, label, nil, func() { open.Set(false); fn() })
 				})
 			})
 		})
@@ -107,14 +116,16 @@ func managementConfirm(label, title, detail string, disabled *ui.Signal[bool], f
 
 func (a *app) managementForm(label, title string, form func(*managementAction, func())) {
 	open := ui.NewSignal(false)
-	ui.Button(label).OnClick(func() { open.Set(true) })
+	aetherButton(btnSurface, label, nil, func() { open.Set(true) })
 	ui.Dialog(open, func(panel ui.Element) {
 		size := ui.Current().Size()
-		panel.Label(title).Children(func() {
+		panel.Label(title).Style(
+			style.Radius(20), style.Background(surface), style.BorderWidth(1), style.BorderColor(lineStrong),
+		).Children(func() {
 			ui.ScrollView().Style(style.MaxHeight(func() float32 { return max(120, min(570, size.Get().Height-64)) })).Children(func() {
-				ui.Column().Style(style.Width(390), style.Gap(12), style.Padding(20)).Children(func() {
+				ui.Column().Style(style.Width(420), style.Gap(12), style.Padding(24)).Children(func() {
 					m := a.newManagementAction()
-					ui.Text(title).Style(style.FontSize(19))
+					ui.Text(title).Style(style.FontSize(19), style.FontWeight(style.Bold), style.TextColor(ink))
 					m.status()
 					form(m, func() { open.Set(false) })
 				})
@@ -125,38 +136,59 @@ func (a *app) managementForm(label, title string, form func(*managementAction, f
 
 func managementSubmit(m *managementAction, close func(), label string, valid func() bool, save func()) {
 	managementRow(func() {
-		ui.Button("Cancel").OnClick(close)
-		ui.PrimaryButton(label).Disabled(func() bool { return m.busy.Get() || !valid() }).OnClick(save)
+		aetherButton(btnGhost, "Cancel", nil, close)
+		aetherButton(btnAccent, label, nil, func() {
+			if m.busy.Get() || !valid() {
+				return
+			}
+			save()
+		})
 	})
 }
 
 func managementRow(fn func()) {
-	ui.Row().Style(style.Gap(8), style.Wrap(true)).Children(fn)
+	ui.Row().Style(style.Gap(8), style.Wrap(true), style.Align(style.Center)).Children(fn)
 }
 
 func managementCard(title string, body func()) {
-	ui.Column().Style(style.Width(style.Fill), style.Padding(16), style.Gap(10), style.Align(style.Stretch),
-		style.Background(surface), style.Radius(14), style.BorderWidth(1), style.BorderColor(line)).Children(func() {
+	ui.Column().Style(
+		style.Width(style.Fill), style.Padding(18, 20), style.Gap(10), style.Align(style.Stretch),
+		style.Background(surface), style.Radius(18), style.BorderWidth(1), style.BorderColor(line),
+	).Children(func() {
 		if title != "" {
-			ui.Text(title).Style(style.FontSize(16), style.FontWeight(style.Bold))
+			ui.Text(title).Style(style.FontSize(15), style.FontWeight(style.Bold), style.TextColor(ink))
 		}
 		body()
 	})
 }
 
 func managementMuted(text string) {
-	ui.Text(text).Style(style.TextColor(muted))
+	ui.Text(text).Style(style.FontSize(12), style.TextColor(muted))
 }
 
 func managementInput(label, initial string, secret bool) *ui.Signal[string] {
 	value := ui.NewSignal(initial)
-	ui.Field(label, func() { ui.TextInput(value).Password(secret) })
+	ui.Column().Style(style.Width(style.Fill), style.Gap(5)).Children(func() {
+		ui.Text(label).Style(style.FontSize(11), style.FontWeight(style.Semibold), style.TextColor(muted))
+		ui.TextInput(value).Password(secret).Label(label).Style(
+			style.Width(style.Fill), style.Height(38), style.Radius(12), style.Padding(0, 12),
+			style.Background(canvas), style.BorderWidth(1), style.BorderColor(line),
+			style.TextColor(ink), style.FontSize(13),
+		)
+	})
 	return value
 }
 
 func managementChoice(label, initial string, options []string) *ui.Signal[string] {
 	value := ui.NewSignal(initial)
-	ui.Field(label, func() { ui.Select(value, options) })
+	ui.Column().Style(style.Width(style.Fill), style.Gap(5)).Children(func() {
+		ui.Text(label).Style(style.FontSize(11), style.FontWeight(style.Semibold), style.TextColor(muted))
+		ui.Select(value, options).Label(label).Style(
+			style.Width(style.Fill), style.Radius(12),
+			style.Background(canvas), style.BorderWidth(1), style.BorderColor(line),
+			style.TextColor(ink), style.FontSize(13),
+		)
+	})
 	return value
 }
 

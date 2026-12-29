@@ -214,7 +214,7 @@ func catalogStatic[T any, R any](a *app, name string, call func(context.Context)
 }
 
 func catalogMessage(text string) {
-	ui.Text(text).Style(style.TextColor(muted), style.Padding(0, 0, 8, 0))
+	ui.Text(text).Style(style.FontSize(13), style.TextColor(muted), style.Padding(4, 0, 8, 0))
 }
 
 func catalogRow(content func()) {
@@ -229,19 +229,43 @@ func catalogSelect(value *ui.Signal[string], label string, options []catalogOpti
 	for i, option := range options {
 		values[i], labels[option.value] = option.value, option.label
 	}
-	ui.SelectNamed(value, values, func(v string) string { return labels[v] }).Label(label).Style(style.MinWidth(120), style.MaxWidth(250))
+	ui.SelectNamed(value, values, func(v string) string { return labels[v] }).Label(label).Style(
+		style.MinWidth(130), style.MaxWidth(240),
+		style.Radius(999), style.Background(surface),
+		style.BorderWidth(1), style.BorderColor(line),
+		style.TextColor(ink), style.FontSize(12),
+	)
 }
 
 var catalogKinds = []catalogOption{{"", "All titles"}, {"movie", "Movies"}, {"series", "Series"}}
 var catalogRatings = []catalogOption{{"", "Any rating"}, {"7", "★ 7.0+"}, {"8", "★ 8.0+"}}
 var catalogSorts = []catalogOption{{"newest", "Recently added"}, {"rating", "Highest rated"}, {"year", "Release year"}, {"title", "Title A–Z"}}
 
+func (m catalogMedia) kindLabel() string {
+	if m.Kind == "series" {
+		return "Series"
+	}
+	if m.Kind == "movie" {
+		return "Movie"
+	}
+	return ""
+}
+
+func (m catalogMedia) subtitleLine() string {
+	var parts []string
+	if m.ReleaseYear > 0 {
+		parts = append(parts, strconv.Itoa(int(m.ReleaseYear)))
+	}
+	if k := m.kindLabel(); k != "" {
+		parts = append(parts, k)
+	}
+	return strings.Join(parts, " · ")
+}
+
 func (m catalogMedia) meta() string {
 	var parts []string
-	if m.Kind == "movie" {
-		parts = append(parts, "Movie")
-	} else if m.Kind == "series" {
-		parts = append(parts, "Series")
+	if k := m.kindLabel(); k != "" {
+		parts = append(parts, k)
 	}
 	if m.ReleaseYear > 0 {
 		parts = append(parts, strconv.Itoa(int(m.ReleaseYear)))
@@ -256,43 +280,98 @@ func (m catalogMedia) meta() string {
 }
 
 func (a *app) catalogArt(src, title string, width, height float32) {
+	a.catalogArtRounded(src, title, width, height, 12)
+}
+
+func (a *app) catalogArtRounded(src, title string, width, height, radius float32) {
 	if uri := a.assetURL(src); uri != "" {
 		netimage.Image(uri, netimage.Options{Fit: ui.Cover, MaxSide: int(max(width, height) * 2), Placeholder: surface}).
-			Label(title).Style(style.Width(width), style.Height(height), style.Radius(8), style.NoShrink(true))
+			Label(title).Style(style.Width(width), style.Height(height), style.Radius(radius), style.NoShrink(true))
 		return
 	}
-	ui.Column().Style(style.Width(width), style.Height(height), style.NoShrink(true), style.Radius(8), style.Padding(12), style.Align(style.Center), style.Justify(style.Center), style.Background(surface)).Children(func() {
-		ui.Text(title).Style(style.TextColor(muted), style.TextAlign(style.Center), style.MaxLines(3), style.Ellipsis("…"))
+	ui.Column().Style(
+		style.Width(width), style.Height(height), style.NoShrink(true),
+		style.Radius(radius), style.Padding(12), style.Align(style.Center), style.Justify(style.Center),
+		style.Background(surface),
+	).Children(func() {
+		ui.Icon(iconFilm).Style(style.Width(22), style.Height(22), style.TextColor(inkFaint))
+		ui.Text(title).Style(style.FontSize(11), style.TextColor(inkSubtle), style.TextAlign(style.Center), style.MaxLines(2), style.Ellipsis("…"), style.Padding(6, 0, 0, 0))
 	})
 }
 
+// catalogPoster matches web/src/components/media/DiscoveryPosterCard.tsx:
+// Clean 168x252 (2:3) rounded-2xl poster frame with subtle border, top-right
+// rating pill, bottom-left "On Server" pill when locally available, and crisp
+// 1-line title + Year · Kind + optional accent reason underneath.
 func (a *app) catalogPoster(m catalogMedia, extra string) {
-	const width = 138
-	ui.Column().Style(style.Width(width), style.NoShrink(true), style.Gap(5)).Children(func() {
-		content := func() {
-			glow := style.Palette.Accent
-			if color, err := style.ParseHex(m.AccentColor); err == nil {
-				glow = color
-			}
-			ui.Box().Style(style.Width(width), style.Height(204), style.Radius(8), style.Dynamic(func() style.Attr {
+	const width float32 = 168
+	const height float32 = 252
+	cardBody := func() {
+		glow := style.Palette.Accent
+		if color, err := style.ParseHex(m.AccentColor); err == nil {
+			glow = color
+		}
+		ui.Box().Style(
+			style.Width(width), style.Height(height),
+			style.Radius(16), style.Overflow(style.Clip),
+			style.Background(surface),
+			style.BorderWidth(1), style.BorderColor(line),
+			style.Hover(style.BorderColor(lineHover)),
+			style.Dynamic(func() style.Attr {
 				strength := float32(a.posterGlow.Get() / 100)
-				return style.Shadow(style.BoxShadow{Y: 6, Blur: 16 * strength, Color: glow.Alpha(0.55 * strength)})
-			})).Children(func() { a.catalogArt(m.PosterURL, m.Title, width, 204) })
-			ui.Text(m.Title).Style(style.Width(style.Fill), style.FontWeight(style.Semibold), style.MaxLines(2), style.Ellipsis("…"))
-		}
-		if target := m.detailPath(); target != "" {
-			ui.Button("").Label(m.Title).OnClick(func() { a.router.Push(target) }).Style(style.Direction(style.Vertical), style.Align(style.Start), style.Padding(0), style.Gap(5), style.BorderWidth(0), style.Width(width)).Children(content)
-		} else {
-			content()
-		}
-		ui.Text(m.meta()).Style(style.FontSize(11), style.TextColor(muted), style.MaxLines(1), style.Ellipsis("…"))
-		if extra != "" {
-			ui.Text(extra).Style(style.FontSize(11), style.TextColor(muted), style.MaxLines(2), style.Ellipsis("…"))
-		}
-		if m.detailPath() != "" {
-			a.catalogQuickPlay(m)
-		}
-	})
+				if strength <= 0.01 {
+					return style.Shadow(shadowCard)
+				}
+				return style.Shadow(style.BoxShadow{Y: 8, Blur: 20 * strength, Color: glow.Alpha(0.45 * strength)})
+			}),
+		).Children(func() {
+			a.catalogArtRounded(m.PosterURL, m.Title, width, height, 16)
+			if m.Rating > 0 {
+				ui.Row().Style(
+					style.Position(style.Absolute), style.Top(8), style.Right(8),
+					style.Padding(3, 7), style.Radius(999),
+					style.Background(canvas.Alpha(0.78)),
+					style.BorderWidth(1), style.BorderColor(line),
+					style.Align(style.Center), style.Gap(3),
+				).Children(func() {
+					ui.Text(fmt.Sprintf("★ %.1f", m.Rating)).Style(style.FontSize(10), style.FontWeight(style.Semibold), style.TextColor(colWarning), style.SingleLine(true))
+				})
+			}
+			if m.LocalMediaID != "" {
+				ui.Row().Style(
+					style.Position(style.Absolute), style.Bottom(8), style.Left(8),
+					style.Padding(3, 8), style.Radius(999),
+					style.Background(canvas.Alpha(0.82)),
+					style.BorderWidth(1), style.BorderColor(colSuccessBorder),
+					style.Align(style.Center),
+				).Children(func() {
+					ui.Text("On Server").Style(style.FontSize(10), style.FontWeight(style.Semibold), style.TextColor(colSuccess), style.SingleLine(true))
+				})
+			}
+		})
+
+		ui.Column().Style(style.Width(style.Fill), style.Padding(8, 2, 0, 2), style.Gap(2)).Children(func() {
+			ui.Text(m.Title).Style(style.FontSize(12), style.FontWeight(style.Bold), style.TextColor(ink), style.SingleLine(true), style.Ellipsis("…"))
+			if sub := m.subtitleLine(); sub != "" {
+				ui.Text(sub).Style(style.FontSize(10), style.TextColor(inkSubtle), style.SingleLine(true), style.Ellipsis("…"))
+			}
+			if extra != "" {
+				ui.Text(extra).Style(style.FontSize(10), style.FontWeight(style.Medium), style.TextColor(style.Palette.Accent), style.SingleLine(true), style.Ellipsis("…"))
+			}
+		})
+	}
+
+	if target := m.detailPath(); target != "" {
+		ui.ButtonBase().Label(m.Title).Style(
+			style.Width(width), style.NoShrink(true),
+			style.Direction(style.Vertical), style.Align(style.Start),
+			style.Background(style.Transparent), style.Padding(0),
+			style.Cursor(style.CursorPointer),
+			style.Hover(style.Scale(1.02)), style.Pressed(style.Scale(0.98)),
+		).OnClick(func() { a.router.Push(target) }).Children(cardBody)
+	} else {
+		ui.Column().Style(style.Width(width), style.NoShrink(true), style.Align(style.Start)).Children(cardBody)
+	}
 }
 
 func (a *app) catalogGrid(items []catalogMedia, empty string) {
@@ -307,23 +386,43 @@ func (a *app) catalogGrid(items []catalogMedia, empty string) {
 	})
 }
 
+// catalogRail matches web/src/components/media/HorizontalShelf.tsx:
+// Clickable bold shelf title with subtle chevron, optional subtitle, and
+// right-aligned pair of 32x32 circular chevron scroll buttons.
 func (a *app) catalogRail(title, subtitle, link string, draw func()) {
 	scroll := ui.NewScrollState()
-	ui.Column().Style(style.Width(style.Fill), style.MinWidth(0), style.Gap(10)).Children(func() {
-		ui.Row().Style(style.Width(style.Fill), style.Align(style.Center), style.Justify(style.SpaceBetween), style.Gap(8)).Children(func() {
-			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(4)).Children(func() {
-				ui.Text(title).Style(style.FontSize(20), style.FontWeight(style.Bold))
+	ui.Column().Style(style.Width(style.Fill), style.MinWidth(0), style.Gap(14)).Children(func() {
+		ui.Row().Style(style.Width(style.Fill), style.Align(style.Center), style.Justify(style.SpaceBetween), style.Gap(12)).Children(func() {
+			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+				if link != "" {
+					ui.ButtonBase().Label(title).Style(
+						style.AlignSelf(style.Start), style.Padding(0), style.Background(style.Transparent),
+						style.Align(style.Center), style.Gap(6), style.Cursor(style.CursorPointer),
+						style.Hover(style.Opacity(0.8)),
+					).OnClick(func() { a.router.Push(link) }).Children(func() {
+						ui.Text(title).Style(style.FontSize(18), style.FontWeight(style.Bold), style.TextColor(ink), style.LetterSpacing(-0.2))
+						ui.Icon(iconChevronRight).Style(style.Width(16), style.Height(16), style.TextColor(inkSubtle))
+					})
+				} else {
+					ui.Text(title).Style(style.FontSize(18), style.FontWeight(style.Bold), style.TextColor(ink), style.LetterSpacing(-0.2))
+				}
 				if subtitle != "" {
 					ui.Text(subtitle).Style(style.FontSize(12), style.TextColor(muted))
 				}
 			})
-			if link != "" {
-				ui.Button("See all").OnClick(func() { a.router.Push(link) })
-			}
-			ui.Button("‹").Label("Scroll left").Disabled(func() bool { return scroll.X() <= 0 }).OnClick(func() { scroll.ScrollTo(max(0, scroll.X()-450), 0) })
-			ui.Button("›").Label("Scroll right").Disabled(func() bool { return scroll.X() >= scroll.MaxX() }).OnClick(func() { scroll.ScrollTo(min(scroll.MaxX(), scroll.X()+450), 0) })
+			ui.Row().Style(style.Align(style.Center), style.Gap(6)).Children(func() {
+				aetherCircleIconButton(iconChevronLeft, "Scroll left",
+					func() bool { return scroll.X() <= 0 },
+					func() { scroll.ScrollTo(max(0, scroll.X()-680), 0) })
+				aetherCircleIconButton(iconChevronRight, "Scroll right",
+					func() bool { return scroll.X() >= scroll.MaxX() },
+					func() { scroll.ScrollTo(min(scroll.MaxX(), scroll.X()+680), 0) })
+			})
 		})
-		ui.Row().TrackScroll(scroll).Style(style.Width(style.Fill), style.MinWidth(0), style.Overflow(style.ScrollX), style.Align(style.Start), style.Gap(14), style.Padding(0, 0, 12, 0)).Children(draw)
+		ui.Row().TrackScroll(scroll).Style(
+			style.Width(style.Fill), style.MinWidth(0), style.Overflow(style.ScrollX),
+			style.Align(style.Start), style.Gap(16), style.Padding(4, 0, 12, 0),
+		).Children(draw)
 	})
 }
 
@@ -338,31 +437,117 @@ func (a *app) catalogPosterRail(title, subtitle, link string, items []catalogMed
 	})
 }
 
-func (a *app) catalogHero(m catalogMedia, kicker string, showPoster bool, controls func()) {
-	ui.Column().Style(style.Width(style.Fill), style.MinWidth(0), style.MinHeight(330), style.Radius(16), style.Overflow(style.Clip), style.Background(surface), style.Justify(style.End)).Children(func() {
+// catalogFullBleedHero matches HomePage.tsx & MovieDetailPage.tsx full-bleed
+// hero banners with dual pitch-black canvas gradients, glass eyebrow pills,
+// large display title, 2–3 line overview, pill actions, and optional top-left
+// / bottom-right overlays.
+func (a *app) catalogFullBleedHero(m catalogMedia, kicker string, height float32, showPoster bool, topLeft func(), controls func(), bottomRight func()) {
+	ui.Box().Style(
+		style.Width(style.Fill), style.MinWidth(0), style.Height(height),
+		style.Overflow(style.Clip), style.Background(surface),
+	).Children(func() {
 		if uri := a.assetURL(firstCatalogText(m.BackdropURL, m.PosterURL)); uri != "" {
-			netimage.Image(uri, netimage.Options{Fit: ui.Cover, MaxSide: 1920, Placeholder: surface}).Style(style.Position(style.Absolute), style.Insets(0), style.Width(style.Fill), style.Height(style.Fill))
+			netimage.Image(uri, netimage.Options{Fit: ui.Cover, MaxSide: 1920, Placeholder: surface}).
+				Style(style.Position(style.Absolute), style.Insets(0), style.Width(style.Fill), style.Height(style.Fill))
 		}
-		ui.Box().Style(style.Position(style.Absolute), style.Insets(0), style.Width(style.Fill), style.Height(style.Fill),
-			ui.GradientFill(ui.LinearGradient{Angle: 90, From: style.RGBA(5, 6, 9, 0.95), To: style.RGBA(5, 6, 9, 0.24)}))
-		ui.Box().Style(style.Position(style.Absolute), style.Insets(0), style.Width(style.Fill), style.Height(style.Fill),
-			ui.GradientFill(ui.LinearGradient{Angle: 180, From: style.RGBA(5, 6, 9, 0.05), To: style.RGBA(5, 6, 9, 0.89)}))
-		ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.End), style.Padding(24), style.Gap(20)).Children(func() {
+		// Left-to-right canvas gradient for headline readability
+		ui.Box().Style(
+			style.Position(style.Absolute), style.Insets(0), style.Width(style.Fill), style.Height(style.Fill),
+			ui.GradientFill(ui.LinearGradient{Angle: 90, From: canvas, To: canvas.Alpha(0.08)}),
+		)
+		// Bottom-to-top canvas fade into pitch-black page background
+		ui.Box().Style(
+			style.Position(style.Absolute), style.Insets(0), style.Width(style.Fill), style.Height(style.Fill),
+			ui.GradientFill(ui.LinearGradient{Angle: 180, From: canvas.Alpha(0.08), To: canvas}),
+		)
+
+		if topLeft != nil {
+			ui.Row().Style(style.Position(style.Absolute), style.Top(24), style.Left(40), style.ZIndex(5)).Children(topLeft)
+		}
+
+		// Foreground hero content anchored to bottom-left
+		ui.Row().Style(
+			style.Position(style.Absolute), style.Left(40), style.Right(40), style.Bottom(36),
+			style.Align(style.End), style.Gap(28), style.ZIndex(4),
+		).Children(func() {
 			if showPoster && m.PosterURL != "" {
-				a.catalogArt(m.PosterURL, m.Title, 126, 189)
+				ui.Box().Style(
+					style.Width(160), style.Height(240), style.NoShrink(true),
+					style.Radius(16), style.Overflow(style.Clip),
+					style.BorderWidth(1), style.BorderColor(lineStrong),
+					style.Shadow(shadowElevated),
+				).Children(func() {
+					a.catalogArtRounded(m.PosterURL, m.Title, 160, 240, 16)
+				})
 			}
-			ui.Column().Style(style.Grow(1), style.MinWidth(180), style.MaxWidth(660), style.Gap(10)).Children(func() {
-				white := style.RGB(247, 247, 251)
-				ui.Text(kicker).Style(style.FontSize(12), style.FontWeight(style.Bold), style.TextColor(white))
-				ui.Text(m.Title).Style(style.FontSize(34), style.FontWeight(style.Bold), style.TextColor(white))
-				ui.Text(m.meta()).Style(style.TextColor(white))
-				if m.Overview != "" {
-					ui.Text(m.Overview).Style(style.TextColor(white), style.MaxLines(4), style.Ellipsis("…"))
+			ui.Column().Style(style.Grow(1), style.MinWidth(220), style.MaxWidth(640), style.Gap(10)).Children(func() {
+				// Eyebrow row: glass pill kicker + rating + year + contentRating
+				ui.Row().Style(style.Align(style.Center), style.Wrap(true), style.Gap(8)).Children(func() {
+					if kicker != "" {
+						aetherBadge(strings.ToUpper(kicker), badgeGlass)
+					}
+					if m.Rating > 0 {
+						ui.Text(fmt.Sprintf("★ %.1f", m.Rating)).Style(style.FontSize(12), style.FontWeight(style.Semibold), style.TextColor(colWarning))
+					}
+					if m.ReleaseYear > 0 {
+						ui.Text(strconv.Itoa(int(m.ReleaseYear))).Style(style.FontSize(12), style.FontWeight(style.Medium), style.TextColor(inkSecondary))
+					}
+					if m.ContentRating != "" {
+						aetherBadge(m.ContentRating, badgeNeutral)
+					}
+					if m.RuntimeSeconds > 0 {
+						mins := m.RuntimeSeconds / 60
+						if mins >= 60 {
+							ui.Text(fmt.Sprintf("%dh %dm", mins/60, mins%60)).Style(style.FontSize(12), style.TextColor(inkSecondary))
+						} else if mins > 0 {
+							ui.Text(fmt.Sprintf("%dm", mins)).Style(style.FontSize(12), style.TextColor(inkSecondary))
+						}
+					}
+				})
+
+				ui.Text(m.Title).Style(
+					style.FontSize(42), style.FontWeight(style.Bold),
+					style.TextColor(ink), style.LetterSpacing(-0.8),
+					style.MaxLines(2), style.Ellipsis("…"),
+				)
+
+				if m.Tagline != "" && showPoster {
+					ui.Text(m.Tagline).Style(style.FontSize(13), style.FontWeight(style.Medium), style.TextColor(inkSecondary), style.MaxLines(1), style.Ellipsis("…"))
 				}
-				catalogRow(controls)
+
+				if m.Overview != "" {
+					maxLines := 2
+					if showPoster {
+						maxLines = 3
+					}
+					ui.Text(m.Overview).Style(style.FontSize(13), style.TextColor(inkSecondary), style.MaxLines(maxLines), style.Ellipsis("…"))
+				}
+
+				if showPoster && len(m.Genres) > 0 {
+					ui.Row().Style(style.Wrap(true), style.Gap(6), style.Padding(2, 0, 0, 0)).Children(func() {
+						for _, g := range m.Genres[:min(5, len(m.Genres))] {
+							aetherBadge(g, badgeNeutral)
+						}
+					})
+				}
+
+				if controls != nil {
+					ui.Row().Style(style.Wrap(true), style.Align(style.Center), style.Gap(10), style.Padding(6, 0, 0, 0)).Children(controls)
+				}
 			})
 		})
+
+		if bottomRight != nil {
+			ui.Row().Style(
+				style.Position(style.Absolute), style.Right(40), style.Bottom(36),
+				style.Align(style.Center), style.Gap(12), style.ZIndex(6),
+			).Children(bottomRight)
+		}
 	})
+}
+
+func (a *app) catalogHero(m catalogMedia, kicker string, showPoster bool, controls func()) {
+	a.catalogFullBleedHero(m, kicker, 460, showPoster, nil, controls, nil)
 }
 
 func firstCatalogText(values ...string) string {
@@ -416,5 +601,7 @@ func catalogAction() (busy *ui.Signal[bool], notice *ui.Signal[string], run func
 }
 
 func catalogNotice(notice *ui.Signal[string]) {
-	ui.Show(func() bool { return notice.Get() != "" }, func() { ui.Text(notice).Style(style.TextColor(muted)) })
+	ui.Show(func() bool { return notice.Get() != "" }, func() {
+		ui.Text(notice).Style(style.FontSize(12), style.TextColor(colDanger))
+	})
 }

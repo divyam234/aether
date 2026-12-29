@@ -10,21 +10,29 @@ import (
 	"time"
 
 	"github.com/divyam234/aether/gen/oas"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
 func (a *app) managementSources(local bool) {
-	title, desc := "Add-ons & Sources", "Manage add-ons, streaming accounts, discovery providers, and semantic search."
+	title, desc := "Add-ons & Sources", "Manage add-ons, debrid accounts, discovery providers, catalog sync, and semantic search"
 	if local {
-		title, desc = "Library Management", "Manage local folders and scan media into your library."
+		title, desc = "Library Management", "Manage local media folders and scan files into your library"
 	}
-	page(title, desc, func() {
-		managementRow(func() {
-			if local {
-				ui.Button("Add-ons & Sources").OnClick(func() { a.router.Push("/sources") })
-			} else {
-				ui.Button("Local Libraries").OnClick(func() { a.router.Push("/library-mgmt") })
-			}
+	page("", "", func() {
+		aetherPageHeader(title, desc, func() {
+			ui.Row().Style(style.Gap(8)).Children(func() {
+				aetherFilterPill("Add-ons & Sources", func() bool { return !local }, func() {
+					if local {
+						a.router.Push("/sources")
+					}
+				})
+				aetherFilterPill("Local Libraries", func() bool { return local }, func() {
+					if !local {
+						a.router.Push("/library-mgmt")
+					}
+				})
+			})
 		})
 		if local {
 			a.managementLibraries()
@@ -64,11 +72,20 @@ func (a *app) managementAddons() {
 				if len(items) == 0 {
 					managementMuted("No add-ons installed.")
 				}
-				for _, addon := range items {
-					managementCard(addon.Name, func() {
-						managementMuted(fmt.Sprintf("%s · %s · v%s · Priority %d", managementState(addon.Enabled), addon.AddonId, addon.Version, addon.Priority))
+				for _, ad := range items {
+					addon := ad
+					managementCard("", func() {
+						ui.Row().Style(style.Width(style.Fill), style.Align(style.Center), style.Justify(style.SpaceBetween), style.Gap(8)).Children(func() {
+							ui.Text(addon.Name).Style(style.FontSize(15), style.FontWeight(style.Bold), style.TextColor(ink))
+							if addon.Enabled {
+								aetherBadge("Enabled", badgeSuccess)
+							} else {
+								aetherBadge("Disabled", badgeNeutral)
+							}
+						})
+						managementMuted(fmt.Sprintf("%s · v%s · Priority %d", addon.AddonId, addon.Version, addon.Priority))
 						if desc, ok := addon.Description.Get(); ok {
-							ui.Text(desc)
+							ui.Text(desc).Style(style.FontSize(12), style.TextColor(inkSecondary))
 						}
 						if len(addon.Resources) != 0 {
 							managementMuted("Resources: " + strings.Join(addon.Resources, ", "))
@@ -81,7 +98,10 @@ func (a *app) managementAddons() {
 						}
 						ui.Show(a.isAdmin, func() {
 							managementRow(func() {
-								ui.Button(managementToggleLabel(addon.Enabled)).Disabled(m.busy).OnClick(func() {
+								aetherButton(btnSurface, managementToggleLabel(addon.Enabled), nil, func() {
+									if m.busy.Get() {
+										return
+									}
 									req := &oas.UpdateAddonRequest{Enabled: oas.NewOptBool(!addon.Enabled)}
 									managementMutation(m, func(ctx context.Context) (*oas.Addon, error) {
 										return expect[*oas.Addon](a.client.UpdateAddon(ctx, req, oas.UpdateAddonParams{AddonId: addon.ID}))
@@ -89,7 +109,7 @@ func (a *app) managementAddons() {
 								})
 								a.managementAddonForm(addon, refresh)
 								if link, ok := addon.ConfigureUrl.Get(); addon.Configurable && ok && managementWebURL(link) {
-									ui.Button("Configure in Browser").OnClick(func() {
+									aetherButton(btnGlass, "Configure in Browser", nil, func() {
 										view.OpenURLThen(link, func(err error) {
 											if err != nil {
 												view.Toast("Could not open add-on configuration")
@@ -165,9 +185,18 @@ func (a *app) managementDebrid() {
 				if len(items) == 0 {
 					managementMuted("No debrid accounts configured.")
 				}
-				for _, account := range items {
-					managementCard(account.Label, func() {
-						managementMuted(fmt.Sprintf("%s · %s · Priority %d · %s", account.Provider, managementState(account.Enabled), account.Priority, account.AccountStatus.Or("Not tested")))
+				for _, acc := range items {
+					account := acc
+					managementCard("", func() {
+						ui.Row().Style(style.Width(style.Fill), style.Align(style.Center), style.Justify(style.SpaceBetween), style.Gap(8)).Children(func() {
+							ui.Text(account.Label).Style(style.FontSize(15), style.FontWeight(style.Bold), style.TextColor(ink))
+							if account.Enabled {
+								aetherBadge("Enabled", badgeSuccess)
+							} else {
+								aetherBadge("Disabled", badgeNeutral)
+							}
+						})
+						managementMuted(fmt.Sprintf("%s · Priority %d · %s", account.Provider, account.Priority, account.AccountStatus.Or("Not tested")))
 						managementMuted("Key: " + account.KeyPreview + " · Proxy: " + account.ProxyPreview.Or("None"))
 						if name, ok := account.AccountUsername.Get(); ok {
 							managementMuted("Account: " + name)
@@ -177,14 +206,20 @@ func (a *app) managementDebrid() {
 						}
 						ui.Show(a.isAdmin, func() {
 							managementRow(func() {
-								ui.Button(managementToggleLabel(account.Enabled)).Disabled(m.busy).OnClick(func() {
+								aetherButton(btnSurface, managementToggleLabel(account.Enabled), nil, func() {
+									if m.busy.Get() {
+										return
+									}
 									req := &oas.UpdateDebridAccountRequest{Enabled: oas.NewOptBool(!account.Enabled)}
 									managementMutation(m, func(ctx context.Context) (*oas.DebridAccount, error) {
 										return expect[*oas.DebridAccount](a.client.UpdateDebridAccount(ctx, req, oas.UpdateDebridAccountParams{AccountId: account.ID}))
 									}, "Debrid account updated", refresh)
 								})
 								a.managementDebridForm(account, refresh)
-								ui.Button("Test Account").Disabled(m.busy).OnClick(func() {
+								aetherButton(btnGlass, "Test Account", nil, func() {
+									if m.busy.Get() {
+										return
+									}
 									managementRun(m, func(ctx context.Context) (*oas.DebridTestResponse, error) {
 										return expect[*oas.DebridTestResponse](a.client.TestDebridAccount(ctx, oas.TestDebridAccountParams{AccountId: account.ID}))
 									}, func(result *oas.DebridTestResponse) {
@@ -283,17 +318,26 @@ func (a *app) managementDiscovery() {
 				if len(items) == 0 {
 					managementMuted("No discovery providers available.")
 				}
-				for _, provider := range items {
+				for _, prov := range items {
+					provider := prov
 					label := string(provider.Provider)
 					if label == "anilist" {
 						label = "AniList"
 					}
-					managementCard(label, func() {
-						status := managementState(provider.Enabled)
+					managementCard("", func() {
+						ui.Row().Style(style.Width(style.Fill), style.Align(style.Center), style.Justify(style.SpaceBetween), style.Gap(8)).Children(func() {
+							ui.Text(label).Style(style.FontSize(15), style.FontWeight(style.Bold), style.TextColor(ink))
+							if provider.Enabled {
+								aetherBadge("Enabled", badgeSuccess)
+							} else {
+								aetherBadge("Disabled", badgeNeutral)
+							}
+						})
+						status := ""
 						if provider.RequiresKey {
-							status += " · Key: " + provider.KeyPreview.Or("Not configured")
+							status = "Key: " + provider.KeyPreview.Or("Not configured")
 						} else {
-							status += " · Public GraphQL"
+							status = "Public GraphQL"
 						}
 						if provider.FromEnv {
 							status += " · From server environment"
@@ -302,13 +346,19 @@ func (a *app) managementDiscovery() {
 						ui.Show(a.isAdmin, func() {
 							managementRow(func() {
 								params := oas.UpsertDiscoveryProviderParams{Provider: provider.Provider}
-								ui.Button(managementToggleLabel(provider.Enabled)).Disabled(m.busy).OnClick(func() {
+								aetherButton(btnSurface, managementToggleLabel(provider.Enabled), nil, func() {
+									if m.busy.Get() {
+										return
+									}
 									req := &oas.UpsertDiscoveryProviderRequest{Enabled: oas.NewOptBool(!provider.Enabled)}
 									managementMutation(m, func(ctx context.Context) (*oas.DiscoveryProviderConfig, error) {
 										return expect[*oas.DiscoveryProviderConfig](a.client.UpsertDiscoveryProvider(ctx, req, params))
 									}, "Discovery provider updated", refresh)
 								})
-								ui.Button("Test Provider").Disabled(m.busy).OnClick(func() {
+								aetherButton(btnGlass, "Test Provider", nil, func() {
+									if m.busy.Get() {
+										return
+									}
 									managementRun(m, func(ctx context.Context) (*oas.DiscoveryProviderTestResponse, error) {
 										return expect[*oas.DiscoveryProviderTestResponse](a.client.TestDiscoveryProvider(ctx, oas.TestDiscoveryProviderParams{Provider: provider.Provider}))
 									}, func(result *oas.DiscoveryProviderTestResponse) {
@@ -336,7 +386,7 @@ func (a *app) managementDiscovery() {
 }
 
 func (a *app) managementCatalogSync() {
-	section("Local Discovery Catalog", func() {
+	managementCard("Local Discovery Catalog", func() {
 		queryPanel(func() {
 			status := managementLive(5*time.Second, func(ctx context.Context) (*oas.CatalogSyncStatus, error) {
 				return expect[*oas.CatalogSyncStatus](a.client.GetCatalogSyncStatus(ctx))
@@ -350,13 +400,16 @@ func (a *app) managementCatalogSync() {
 					state = "Syncing"
 				}
 				return fmt.Sprintf("%s · %d titles · %d shelves · %d calendar entries · Last sync: %s", state, s.ItemCount, s.ShelfCount, s.CalendarCount, managementDate(s.LastSyncedAt.Value))
-			})
+			}).Style(style.FontSize(13), style.TextColor(ink))
 			ui.Text(func() string {
 				s := status.Get()
 				return fmt.Sprintf("Epoch %s · Model %s · %d records applied · %s fetched", s.Epoch, s.Model, s.LastRecordsApplied, managementBytes(s.LastBytesFetched))
-			})
+			}).Style(style.FontSize(12), style.TextColor(muted))
 			ui.Show(a.isAdmin, func() {
-				ui.Button("Sync Catalog").Disabled(func() bool { s := status.Get(); return m.busy.Get() || s.Syncing }).OnClick(func() {
+				aetherButton(btnAccent, "Sync Catalog", iconRefresh, func() {
+					if m.busy.Get() || status.Peek().Syncing {
+						return
+					}
 					managementEnqueue(m, func(ctx context.Context) (*oas.ScanTriggerResponse, error) {
 						return expect[*oas.ScanTriggerResponse](a.client.TriggerCatalogSync(ctx))
 					}, "Catalog sync", func() { ui.Refresh(status) })
@@ -377,7 +430,7 @@ var managementEmbeddingModels = []string{
 }
 
 func (a *app) managementEmbeddings() {
-	section("Semantic Search Embeddings", func() {
+	managementCard("Semantic Search Embeddings", func() {
 		queryPanel(func() {
 			status := managementLive(5*time.Second, func(ctx context.Context) (*oas.EmbeddingStatus, error) {
 				return expect[*oas.EmbeddingStatus](a.client.GetEmbeddingStatus(ctx))
@@ -398,15 +451,20 @@ func (a *app) managementEmbeddings() {
 					state += " · From server environment"
 				}
 				return fmt.Sprintf("%s · %d / %d titles indexed · Last run: %s", state, s.IndexedCount, s.TotalMediaCount, managementDate(s.LastRunAt.Value))
-			})
+			}).Style(style.FontSize(13), style.TextColor(ink))
 			ui.Text(func() string {
 				s := status.Get()
 				return fmt.Sprintf("Model: %s · %d dimensions · API key: %s", s.Model, s.Dimensions, s.KeyPreview.Or("None"))
+			}).Style(style.FontSize(12), style.TextColor(muted))
+			ui.Show(func() bool { return status.Get().LastError.Or("") != "" }, func() {
+				ui.Text(func() string { return status.Get().LastError.Or("") }).Style(style.FontSize(12), style.TextColor(colDanger))
 			})
-			ui.Text(func() string { return status.Get().LastError.Or("") })
 			ui.Show(a.isAdmin, func() {
 				managementRow(func() {
-					ui.Button(func() string { return managementToggleLabel(status.Get().Enabled) }).Disabled(m.busy).OnClick(func() {
+					aetherButton(btnSurface, "Toggle Enabled", nil, func() {
+						if m.busy.Get() {
+							return
+						}
 						req := &oas.UpdateEmbeddingConfigRequest{Enabled: oas.NewOptBool(!status.Peek().Enabled)}
 						managementMutation(m, func(ctx context.Context) (*oas.EmbeddingStatus, error) {
 							return expect[*oas.EmbeddingStatus](a.client.UpdateEmbeddingConfig(ctx, req))
@@ -441,7 +499,10 @@ func (a *app) managementEmbeddings() {
 							}, "Embedding provider saved", func() { close(); refresh() })
 						})
 					})
-					ui.Button("Test Connection").Disabled(func() bool { return !status.Get().Configured || m.busy.Get() }).OnClick(func() {
+					aetherButton(btnGlass, "Test Connection", nil, func() {
+						if !status.Peek().Configured || m.busy.Get() {
+							return
+						}
 						managementRun(m, func(ctx context.Context) (*oas.EmbeddingTestResponse, error) {
 							return expect[*oas.EmbeddingTestResponse](a.client.TestEmbeddingProvider(ctx))
 						}, func(result *oas.EmbeddingTestResponse) {
@@ -449,10 +510,11 @@ func (a *app) managementEmbeddings() {
 							refresh()
 						})
 					})
-					ui.Button("Rebuild Semantic Index").Disabled(func() bool {
-						s := status.Get()
-						return !s.Enabled || !s.Configured || s.Indexing || m.busy.Get()
-					}).OnClick(func() {
+					aetherButton(btnAccent, "Rebuild Semantic Index", iconRefresh, func() {
+						s := status.Peek()
+						if !s.Enabled || !s.Configured || s.Indexing || m.busy.Get() {
+							return
+						}
 						managementMutation(m, func(ctx context.Context) (*oas.EmbeddingStatus, error) {
 							return expect[*oas.EmbeddingStatus](a.client.ReindexEmbeddings(ctx))
 						}, "Semantic reindex started", refresh)

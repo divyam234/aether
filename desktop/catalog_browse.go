@@ -16,7 +16,7 @@ import (
 )
 
 func (a *app) catalogHome() {
-	page("Home", "Pick up where you left off or find something new", func() {
+	pageFullBleed(func() {
 		explore := ui.NewAsync(nil, func(ctx context.Context, _ struct{}) (*oas.DiscoveryExploreResponse, error) {
 			return cached(ctx, a, "/discover/explore", func(ctx context.Context) (*oas.DiscoveryExploreResponse, error) {
 				return expect[*oas.DiscoveryExploreResponse](a.client.ExploreDiscovery(ctx, oas.ExploreDiscoveryParams{}))
@@ -27,7 +27,11 @@ func (a *app) catalogHome() {
 				return expect[*oas.HomeHubResponse](a.client.GetHomeHub(ctx))
 			})
 		})
-		ui.Loading(func() {}, func() {
+
+		// Full-bleed hero carousel (matches HomePage.tsx)
+		ui.Loading(func() {
+			ui.Box().Style(style.Width(style.Fill), style.Height(500), style.Background(surface))
+		}, func() {
 			ui.Dynamic(func() {
 				if explore.Err() == nil {
 					if slides := catalogFeatured(explore.Get().Shelves); len(slides) != 0 {
@@ -40,14 +44,18 @@ func (a *app) catalogHome() {
 				}
 			})
 		})
-		catalogRenderAsync(home, a.catalogHomeLibrary)
-		catalogRenderAsync(explore, func(data *oas.DiscoveryExploreResponse) {
-			for _, shelf := range data.Shelves {
-				switch shelf.ID {
-				case "for-you", "catalog-movies", "catalog-series":
-					a.catalogDiscoveryRail(shelf, discoverFilters{})
+
+		// Main shelves below hero (px-10 space-y-10 mt-6)
+		ui.Column().Style(style.Width(style.Fill), style.Padding(28, 40, 56, 40), style.Gap(36)).Children(func() {
+			catalogRenderAsync(home, a.catalogHomeLibrary)
+			catalogRenderAsync(explore, func(data *oas.DiscoveryExploreResponse) {
+				for _, shelf := range data.Shelves {
+					switch shelf.ID {
+					case "for-you", "catalog-movies", "catalog-series":
+						a.catalogDiscoveryRail(shelf, discoverFilters{})
+					}
 				}
-			}
+			})
 		})
 	})
 }
@@ -83,7 +91,7 @@ func (a *app) catalogHomeHero(slides []catalogMedia) {
 		return
 	}
 	selected := ui.NewSignal(0)
-	paused, hovered := ui.NewSignal(false), ui.NewSignal(false)
+	hovered := ui.NewSignal(false)
 	step := func(delta int) { selected.Set((selected.Get() + delta + len(slides)) % len(slides)) }
 	c := ui.Current()
 	if len(slides) > 1 {
@@ -98,35 +106,50 @@ func (a *app) catalogHomeHero(slides []catalogMedia) {
 				cancel()
 				cancel = nil
 			}
-			selected.Get() // A manual step restarts the timer.
-			if !paused.Get() && !hovered.Get() && !c.Preferences().ReduceMotion {
-				cancel = c.After(7*time.Second, func() { step(1) })
+			selected.Get()
+			if !hovered.Get() && !c.Preferences().ReduceMotion {
+				cancel = c.After(8*time.Second, func() { step(1) })
 			}
 		})
 	}
-	ui.Column().Style(style.Width(style.Fill), style.Gap(8)).OnHover(hovered.Set).Children(func() {
+	ui.Box().Style(style.Width(style.Fill)).OnHover(hovered.Set).Children(func() {
 		ui.DynamicOn(selected.Get, func(i int) {
 			m := slides[i]
-			a.catalogHero(m, "Featured · "+m.Kind, false, func() {
-				ui.PrimaryButton("Details").OnClick(func() { a.router.Push(m.detailPath()) })
-				a.catalogQuickPlay(m)
-			})
-		})
-		if len(slides) > 1 {
-			catalogRow(func() {
-				ui.Button("‹").Label("Previous featured title").OnClick(func() { step(-1) })
-				ui.Text(func() string { return fmt.Sprintf("%d / %d", selected.Get()+1, len(slides)) }).Style(style.TextColor(muted))
-				ui.Button("›").Label("Next featured title").OnClick(func() { step(1) })
-				ui.Show(func() bool { return !c.Preferences().ReduceMotion }, func() {
-					ui.Button(func() string {
-						if paused.Get() {
-							return "Resume carousel"
+			kicker := "Trending · Movie"
+			if m.Kind == "series" {
+				kicker = "Trending · Series"
+			}
+			var bottomRight func()
+			if len(slides) > 1 {
+				bottomRight = func() {
+					ui.Row().Style(style.Align(style.Center), style.Gap(6)).Children(func() {
+						for idx := range slides {
+							n := idx
+							active := n == i
+							w := float32(6)
+							bg := ink.Alpha(0.32)
+							if active {
+								w = 24
+								bg = style.Palette.Accent
+							}
+							ui.ButtonBase().Label(fmt.Sprintf("Slide %d", n+1)).Style(
+								style.Width(w), style.Height(6), style.Radius(999),
+								style.Background(bg), style.Cursor(style.CursorPointer),
+								style.Hover(style.Opacity(0.85)),
+							).OnClick(func() { selected.Set(n) })
 						}
-						return "Pause carousel"
-					}).OnClick(func() { paused.Set(!paused.Get()) })
-				})
-			})
-		}
+					})
+					ui.Row().Style(style.Align(style.Center), style.Gap(6)).Children(func() {
+						aetherCircleIconButton(iconChevronLeft, "Previous featured title", nil, func() { step(-1) })
+						aetherCircleIconButton(iconChevronRight, "Next featured title", nil, func() { step(1) })
+					})
+				}
+			}
+			a.catalogFullBleedHero(m, kicker, 500, false, nil, func() {
+				a.catalogHeroPlayButton(m)
+				aetherButton(btnGlass, "Details & Streams", nil, func() { a.router.Push(m.detailPath()) })
+			}, bottomRight)
+		})
 	})
 }
 
@@ -137,17 +160,20 @@ func (a *app) catalogHomeLibrary(home *oas.HomeHubResponse) {
 	a.catalogPosterRail("Recently Added Series", "", "/tv", catalogMap(home.RecentlyAddedSeries, catalogFromMedia))
 	a.catalogPosterRail("Top Rated", "", "", catalogMap(home.TopRated, catalogFromMedia))
 	if !home.Hero.Set && len(home.ContinueWatching)+len(home.NextUp)+len(home.RecentlyAddedMovies)+len(home.RecentlyAddedSeries)+len(home.TopRated) == 0 {
-		catalogMessage("Your library is empty. Add a media folder or browse available titles.")
-		catalogRow(func() {
-			ui.Button("Manage libraries").OnClick(func() { a.router.Push("/library-mgmt") })
-			ui.Button("Explore Discover").OnClick(func() { a.router.Push("/discover") })
-			ui.Button("Configure sources").OnClick(func() { a.router.Push("/sources") })
+		aetherCard(func() {
+			ui.Text("Your library is empty").Style(style.FontSize(16), style.FontWeight(style.Bold), style.TextColor(ink))
+			ui.Text("Add a local media folder, connect streaming sources, or explore the catalog.").Style(style.FontSize(13), style.TextColor(muted))
+			ui.Row().Style(style.Wrap(true), style.Gap(8), style.Padding(6, 0, 0, 0)).Children(func() {
+				aetherButton(btnAccent, "Explore Discover", iconSparkles, func() { a.router.Push("/discover") })
+				aetherButton(btnSurface, "Configure Sources", iconServer, func() { a.router.Push("/sources") })
+				aetherButton(btnSurface, "Manage Libraries", iconLibrary, func() { a.router.Push("/library-mgmt") })
+			})
 		})
 	}
 }
 
 func (a *app) catalogSearch(initial, initialMode string) {
-	page("Search", "Find a title or describe what you want to watch", func() {
+	page("Search", "Find titles across your library and catalogs, or search by vibe", func() {
 		if initialMode != "vibe" {
 			initialMode = "keyword"
 		}
@@ -170,22 +196,42 @@ func (a *app) catalogSearch(initial, initialMode string) {
 			}
 			cancel = c.After(250*time.Millisecond, func() { submitted.Set(key) })
 		})
-		catalogRow(func() {
-			ui.TextInput(query).Placeholder("Title, ID, or a description").OnSubmit(change).Style(style.Grow(1), style.MinWidth(150))
-			catalogSelect(mode, "Search mode", []catalogOption{{"keyword", "Keyword"}, {"vibe", "Vibe search"}})
-			ui.PrimaryButton("Search").OnClick(change)
+
+		// Search bar + Keyword/Vibe segmented tabs
+		ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.Center), style.Gap(12)).Children(func() {
+			ui.TextInput(query).Placeholder("Search movies, series, anime, or describe a vibe…").OnSubmit(change).Style(
+				style.Grow(1), style.MinWidth(260), style.Height(42),
+				style.Radius(999), style.Padding(0, 18),
+				style.Background(surface), style.BorderWidth(1), style.BorderColor(lineStrong),
+				style.TextColor(ink), style.FontSize(13),
+			)
+			aetherSegmentedTabs([]segTab{
+				{key: "keyword", label: "Keyword", icon: iconSearch},
+				{key: "vibe", label: "Vibe AI", icon: iconSparkles},
+			}, mode, false, surface)
+			aetherButton(btnAccent, "Search", iconSearch, change)
 		})
-		catalogRow(func() {
-			catalogSelect(kind, "Media kind", catalogKinds)
-			catalogSelect(rating, "Minimum rating", catalogRatings)
+
+		// Filter pill bar
+		ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.Center), style.Gap(8)).Children(func() {
+			for _, opt := range catalogKinds {
+				o := opt
+				aetherFilterPill(o.label, func() bool { return kind.Get() == o.value }, func() { kind.Set(o.value) })
+			}
+			ui.Box().Style(style.Width(1), style.Height(18), style.Background(line))
+			for _, opt := range catalogRatings {
+				o := opt
+				aetherFilterPill(o.label, func() bool { return rating.Get() == o.value }, func() { rating.Set(o.value) })
+			}
 		})
+
 		ui.DynamicOn(submitted.Get, func(key searchKey) {
 			show := func(items []catalogMedia, empty string) {
 				ui.Dynamic(func() { a.catalogGrid(catalogFilter(items, "", rating.Get()), empty) })
 			}
 			if key.mode == "vibe" {
 				if len([]rune(key.text)) < 2 {
-					catalogMessage("Describe what you’re in the mood for to search by vibe.")
+					catalogMessage("Describe what you're in the mood for to search by vibe.")
 					return
 				}
 				catalogStatic(a, "embedding-status", a.client.GetEmbeddingStatus, func(status *oas.EmbeddingStatus) {
@@ -206,7 +252,7 @@ func (a *app) catalogSearch(initial, initialMode string) {
 				return
 			}
 			if key.text == "" {
-				section("Recently added", func() {
+				section("Recently Added", func() {
 					catalogViewQuery(a, "media", func() oas.ListMediaParams {
 						return oas.ListMediaParams{Kind: catalogKind(kind.Get()), Sort: catalogString("newest"), Limit: oas.NewOptInt32(24)}
 					}, catalogCall[*oas.MediaListResponse](a.client.ListMedia), func(data *oas.MediaListResponse) {
@@ -215,7 +261,7 @@ func (a *app) catalogSearch(initial, initialMode string) {
 				})
 				return
 			}
-			section("Library results", func() {
+			section("Library Results", func() {
 				catalogViewQuery(a, "search", func() oas.SearchMediaParams {
 					return oas.SearchMediaParams{Q: key.text, Kind: catalogKind(kind.Get()), Limit: oas.NewOptInt32(48)}
 				}, catalogCall[*oas.SearchResponse](a.client.SearchMedia), func(data *oas.SearchResponse) {
@@ -223,7 +269,7 @@ func (a *app) catalogSearch(initial, initialMode string) {
 				})
 			})
 			if len([]rune(key.text)) >= 2 {
-				section("Catalog results", func() {
+				section("Catalog Results", func() {
 					catalogLoad(func() string { return kind.Get() }, func(ctx context.Context, kind string) (*oas.CatalogBrowseResponse, error) {
 						if kind == "" {
 							return catalogQuery(ctx, a, key.text)
@@ -278,26 +324,38 @@ func (a *app) catalogBrowse(title, fixedKind string, library bool) {
 
 func (a *app) catalogMediaBrowser(fixedKind string, library bool) {
 	kind, genre, libraryID, sort := ui.NewSignal(fixedKind), ui.NewSignal(""), ui.NewSignal(""), ui.NewSignal("newest")
-	list := ui.NewSignal(false)
-	catalogRow(func() {
-		if fixedKind == "" {
-			catalogSelect(kind, "Media kind", catalogKinds)
-		}
-		a.catalogGenres(genre)
-		catalogSelect(sort, "Sort titles", catalogSorts)
+	viewMode := ui.NewSignal("grid")
+
+	ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.Center), style.Justify(style.SpaceBetween), style.Gap(10)).Children(func() {
+		ui.Row().Style(style.Wrap(true), style.Align(style.Center), style.Gap(8)).Children(func() {
+			if fixedKind == "" {
+				for _, opt := range catalogKinds {
+					o := opt
+					aetherFilterPill(o.label, func() bool { return kind.Get() == o.value }, func() { kind.Set(o.value) })
+				}
+			}
+			a.catalogGenres(genre)
+			catalogSelect(sort, "Sort titles", catalogSorts)
+			if library {
+				catalogStatic(a, "libraries", a.client.ListLibraries, func(data *oas.LibraryListResponse) {
+					options := []catalogOption{{"", "All libraries"}}
+					for _, lib := range data.Items {
+						options = append(options, catalogOption{uuid.UUID(lib.ID).String(), lib.Name + " (" + string(lib.Kind) + ")"})
+					}
+					if len(options) > 1 {
+						catalogSelect(libraryID, "Library folder", options)
+					}
+				})
+			}
+		})
 		if library {
-			catalogStatic(a, "libraries", a.client.ListLibraries, func(data *oas.LibraryListResponse) {
-				options := []catalogOption{{"", "All libraries"}}
-				for _, lib := range data.Items {
-					options = append(options, catalogOption{uuid.UUID(lib.ID).String(), lib.Name + " (" + string(lib.Kind) + ")"})
-				}
-				if len(options) > 1 {
-					catalogSelect(libraryID, "Library folder", options)
-				}
-			})
-			ui.Checkbox(list, "List view")
+			aetherSegmentedTabs([]segTab{
+				{key: "grid", label: "Grid"},
+				{key: "list", label: "List", icon: iconList},
+			}, viewMode, false, surface)
 		}
 	})
+
 	const limit = 48
 	ui.DynamicOn(func() oas.ListMediaParams {
 		return oas.ListMediaParams{Kind: catalogKind(kind.Get()), Genre: catalogString(genre.Get()), LibraryId: catalogOptionalID(libraryID.Get()), Sort: catalogString(sort.Get()), Limit: oas.NewOptInt32(limit)}
@@ -307,26 +365,39 @@ func (a *app) catalogMediaBrowser(fixedKind string, library bool) {
 			start := data.Offset
 			if data.Total > limit {
 				catalogRow(func() {
-					ui.Button("Previous page").Disabled(start == 0).OnClick(func() { offset.Set(max(0, start-limit)) })
-					ui.Text(fmt.Sprintf("%d–%d of %d", start+1, int(start)+len(data.Items), data.Total)).Style(style.TextColor(muted))
-					ui.Button("Next page").Disabled(int64(start)+limit >= data.Total).OnClick(func() { offset.Set(start + limit) })
+					aetherButton(btnSurface, "Previous", iconChevronLeft, func() { offset.Set(max(0, start-limit)) })
+					ui.Text(fmt.Sprintf("%d–%d of %d", start+1, int(start)+len(data.Items), data.Total)).Style(style.FontSize(12), style.TextColor(muted))
+					aetherButton(btnSurface, "Next", iconChevronRight, func() {
+						if int64(start)+limit < data.Total {
+							offset.Set(start + limit)
+						}
+					})
 				})
 			} else if data.Total > 0 {
-				catalogMessage(fmt.Sprintf("%d titles", data.Total))
+				ui.Text(fmt.Sprintf("%d titles", data.Total)).Style(style.FontSize(12), style.TextColor(inkSubtle))
 			}
 			items := catalogMap(data.Items, catalogFromMedia)
 			ui.Dynamic(func() {
-				if !list.Get() || len(items) == 0 {
+				if viewMode.Get() != "list" || len(items) == 0 {
 					a.catalogGrid(items, "No titles match these filters.")
 					return
 				}
 				ui.Column().Style(style.Gap(8), style.Width(style.Fill)).Children(func() {
 					for _, m := range items {
-						catalogRow(func() {
-							a.catalogArt(m.PosterURL, m.Title, 46, 68)
-							ui.Column().Style(style.Grow(1), style.MinWidth(120)).Children(func() { ui.Text(m.Title).Style(style.FontWeight(style.Bold)); catalogMessage(m.meta()) })
-							ui.Button("Details").Label("Details: " + m.Title).OnClick(func() { a.router.Push(m.detailPath()) })
-							a.catalogQuickPlay(m)
+						item := m
+						ui.Row().Style(
+							style.Width(style.Fill), style.Align(style.Center), style.Gap(14),
+							style.Padding(10, 14), style.Radius(14),
+							style.Background(surface), style.BorderWidth(1), style.BorderColor(line),
+							style.Hover(style.BorderColor(lineStrong)),
+						).Children(func() {
+							a.catalogArtRounded(item.PosterURL, item.Title, 44, 66, 8)
+							ui.Column().Style(style.Grow(1), style.MinWidth(120), style.Gap(3)).Children(func() {
+								ui.Text(item.Title).Style(style.FontSize(14), style.FontWeight(style.Bold), style.TextColor(ink), style.SingleLine(true), style.Ellipsis("…"))
+								ui.Text(item.meta()).Style(style.FontSize(12), style.TextColor(muted), style.SingleLine(true))
+							})
+							aetherButton(btnGlass, "Details", nil, func() { a.router.Push(item.detailPath()) })
+							a.catalogQuickPlay(item)
 						})
 					}
 				})
@@ -349,7 +420,7 @@ func (f discoverFilters) params() oas.ExploreDiscoveryParams {
 }
 
 func (a *app) catalogDiscover() {
-	page("Discover", "Explore recommendations, catalogs, and your library", func() {
+	page("Discover", "Explore curated shelves, anime seasons, add-on catalogs, and your library", func() {
 		provider, kind, genre, rating, sort := ui.NewSignal(""), ui.NewSignal(""), ui.NewSignal(""), ui.NewSignal(""), ui.NewSignal("")
 		season := ui.NewSignal([]string{"WINTER", "SPRING", "SUMMER", "FALL"}[(int(time.Now().UTC().Month())-1)/3])
 		byCatalog := ui.NewSignal("")
@@ -360,9 +431,28 @@ func (a *app) catalogDiscover() {
 			}
 			return f
 		}
-		catalogRow(func() {
-			catalogSelect(provider, "Discovery source", []catalogOption{{"", "Explore all"}, {"catalog", "Catalog"}, {"anilist", "AniList"}, {"local", "Library"}, {"addons", "Add-on catalogs"}})
-			catalogSelect(kind, "Media kind", catalogKinds)
+
+		// Source filter pills
+		ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.Center), style.Gap(8)).Children(func() {
+			providers := []catalogOption{
+				{"", "Explore All"},
+				{"catalog", "Catalog"},
+				{"anilist", "AniList"},
+				{"local", "Local Library"},
+				{"addons", "Add-ons"},
+			}
+			for _, opt := range providers {
+				o := opt
+				aetherFilterPill(o.label, func() bool { return provider.Get() == o.value }, func() { provider.Set(o.value) })
+			}
+		})
+
+		// Secondary filters (kind pills + genre/rating/sort/season selects)
+		ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.Center), style.Gap(8)).Children(func() {
+			for _, opt := range catalogKinds {
+				o := opt
+				aetherFilterPill(o.label, func() bool { return kind.Get() == o.value }, func() { kind.Set(o.value) })
+			}
 			a.catalogGenres(genre, "Action", "Sci-Fi", "Drama", "Comedy", "Thriller", "Fantasy", "Animation")
 			catalogSelect(rating, "Minimum rating", catalogRatings)
 			catalogSelect(sort, "Sort discovery", append([]catalogOption{{"", "Featured"}}, catalogSorts...))
@@ -370,6 +460,7 @@ func (a *app) catalogDiscover() {
 				catalogSelect(season, "Anime season", []catalogOption{{"WINTER", "Winter"}, {"SPRING", "Spring"}, {"SUMMER", "Summer"}, {"FALL", "Fall"}})
 			})
 		})
+
 		ui.Show(func() bool { return provider.Get() == "addons" }, func() {
 			catalogViewQuery(a, "catalog-browse", func() oas.BrowseCatalogsParams { return oas.BrowseCatalogsParams{} }, catalogCall[*oas.CatalogBrowseResponse](a.client.BrowseCatalogs), func(data *oas.CatalogBrowseResponse) {
 				if len(data.Catalogs) == 0 {
@@ -408,7 +499,7 @@ func (a *app) catalogDiscover() {
 			})
 		})
 		ui.Show(func() bool { return provider.Get() == "" || provider.Get() == "local" }, func() {
-			section("From your library", func() {
+			section("From Your Library", func() {
 				catalogViewQuery(a, "media", func() oas.ListMediaParams {
 					return oas.ListMediaParams{Kind: catalogKind(kind.Get()), Genre: catalogString(genre.Get()), Sort: catalogString(firstCatalogText(sort.Get(), "rating")), Limit: oas.NewOptInt32(48)}
 				}, catalogCall[*oas.MediaListResponse](a.client.ListMedia), func(data *oas.MediaListResponse) {
@@ -418,7 +509,7 @@ func (a *app) catalogDiscover() {
 			})
 		})
 		ui.Show(func() bool { return provider.Get() == "" }, func() {
-			section("Add-on catalogs", func() { a.catalogAddonGrid(oas.CatalogSourceSummary{}, filters) })
+			section("Add-on Catalogs", func() { a.catalogAddonGrid(oas.CatalogSourceSummary{}, filters) })
 		})
 	})
 }
@@ -472,7 +563,14 @@ func (a *app) catalogDiscoveryRail(shelf oas.DiscoveryShelf, f discoverFilters) 
 }
 
 func (a *app) catalogShelf(id string, r *ui.Route) {
-	page("Discovery Shelf", "Browse every title on this shelf", func() {
+	page("", "", func() {
+		aetherButton(btnGhost, "Back to Discover", iconArrowLeft, func() {
+			if a.router.CanGoBack() {
+				a.router.Back()
+			} else {
+				a.router.Push("/discover")
+			}
+		})
 		catalogViewQuery(a, "/discover/explore", func() oas.ExploreDiscoveryParams {
 			_, query, _ := strings.Cut(r.Location(), "?")
 			q, _ := url.ParseQuery(query)
@@ -482,16 +580,12 @@ func (a *app) catalogShelf(id string, r *ui.Route) {
 				if shelf.ID != id {
 					continue
 				}
-				section(shelf.Title, func() {
-					if shelf.Subtitle.Set {
-						catalogMessage(shelf.Subtitle.Value)
-					}
-					a.catalogGrid(catalogMap(shelf.Items, catalogFromDiscovery), "This shelf is empty.")
-				})
+				aetherPageHeader(shelf.Title, shelf.Subtitle.Value, nil)
+				a.catalogGrid(catalogMap(shelf.Items, catalogFromDiscovery), "This shelf is empty.")
 				return
 			}
 			catalogMessage("This shelf is no longer available.")
-			ui.Button("Back to Discover").OnClick(func() { a.router.Push("/discover") })
+			aetherButton(btnSurface, "Back to Discover", iconArrowLeft, func() { a.router.Push("/discover") })
 		})
 	})
 }
@@ -499,11 +593,20 @@ func (a *app) catalogShelf(id string, r *ui.Route) {
 func (a *app) catalogCalendar() {
 	page("Release Calendar", "Upcoming movies, series episodes, and anime broadcasts", func() {
 		days, kind, tracked := ui.NewSignal("14"), ui.NewSignal(""), ui.NewSignal(false)
-		catalogRow(func() {
-			catalogSelect(days, "Calendar window", []catalogOption{{"7", "7 days"}, {"14", "14 days"}, {"30", "30 days"}})
-			catalogSelect(kind, "Media kind", catalogKinds)
-			ui.Checkbox(tracked, "Tracked only")
+		ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.Center), style.Gap(8)).Children(func() {
+			for _, opt := range []catalogOption{{"7", "7 days"}, {"14", "14 days"}, {"30", "30 days"}} {
+				o := opt
+				aetherFilterPill(o.label, func() bool { return days.Get() == o.value }, func() { days.Set(o.value) })
+			}
+			ui.Box().Style(style.Width(1), style.Height(18), style.Background(line))
+			for _, opt := range catalogKinds {
+				o := opt
+				aetherFilterPill(o.label, func() bool { return kind.Get() == o.value }, func() { kind.Set(o.value) })
+			}
+			ui.Box().Style(style.Width(1), style.Height(18), style.Background(line))
+			aetherFilterPill("Tracked Only", tracked.Get, func() { tracked.Set(!tracked.Get()) })
 		})
+
 		catalogViewQuery(a, "/discover/calendar", func() oas.GetReleaseCalendarParams {
 			p := oas.GetReleaseCalendarParams{Kind: catalogKind(kind.Get())}
 			if d, _ := strconv.Atoi(days.Get()); d != 14 {

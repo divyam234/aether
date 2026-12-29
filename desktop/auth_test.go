@@ -82,10 +82,10 @@ func TestNativeAuthModes(t *testing.T) {
 	if _, ok := tt.Find("Email"); !ok {
 		t.Fatalf("registration form not visible: %v", tt.Texts())
 	}
-	if err := tt.Click("Link device"); err != nil {
+	if err := tt.Click("TV Code"); err != nil {
 		t.Fatal(err)
 	}
-	if !tt.HasText("Generate pairing code") {
+	if !tt.HasText("Generate Pairing Code") {
 		t.Fatalf("device flow not visible: %v", tt.Texts())
 	}
 	if _, ok := tt.Find("Password"); ok {

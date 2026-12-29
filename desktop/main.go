@@ -114,16 +114,26 @@ func (a *app) shell() {
 	}
 	openPalette := a.commandPalette()
 	ui.Shortcut(mods, ui.KeyK, openPalette)
-	ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch), s.Padding(14), s.Gap(14)).Children(func() {
-		a.rail(openPalette)
-		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.MinHeight(0)).Children(func() {
+	ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(canvas)).Children(func() {
+		ui.Column().Style(
+			s.Width(s.Fill), s.Height(s.Fill), s.MinWidth(0), s.MinHeight(0),
+			s.PaddingLeft(func() float32 {
+				if a.railPinned.Get() {
+					return 246
+				}
+				return 82
+			}),
+		).Children(func() {
 			a.router.View(func(r *ui.Route) {
-				r.Page().Style(s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0), s.Align(s.Stretch))
+				r.Page().Style(s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0), s.Align(s.Stretch), s.Background(canvas))
 				if a.playerRoute(r) || a.catalogRoute(r) || a.managementRoute(r) {
 					return
 				}
-				page("Page not found", "", func() { ui.Button("Go to Home").OnClick(func() { a.router.Push("/") }) })
+				page("Page not found", "", func() {
+					aetherButton(btnAccent, "Go to Home", iconCompass, func() { a.router.Push("/") })
+				})
 			})
 		})
+		a.rail(openPalette)
 	})
 }

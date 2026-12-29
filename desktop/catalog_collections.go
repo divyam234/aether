@@ -13,9 +13,14 @@ import (
 )
 
 func (a *app) catalogLibrary() {
-	page("Library", "Your watchlist and local media", func() {
+	page("", "", func() {
 		tab := ui.NewSignal("watchlist")
-		catalogSelect(tab, "Library view", []catalogOption{{"watchlist", "Watchlist"}, {"local", "Local Files"}})
+		aetherPageHeader("Library", "Your saved watchlist and local media files", func() {
+			aetherSegmentedTabs([]segTab{
+				{key: "watchlist", label: "Watchlist", icon: iconBookmark},
+				{key: "local", label: "Local Files", icon: iconLibrary},
+			}, tab, false, surface)
+		})
 		ui.DynamicOn(tab.Get, func(tab string) {
 			if tab == "local" {
 				a.catalogMediaBrowser("", true)
@@ -62,12 +67,16 @@ func (a *app) catalogWatchlist(onlyWatchlist bool) {
 					return available[0].ID
 				}
 				if !onlyWatchlist && len(available) > 1 {
-					options := make([]catalogOption, 0, len(available))
-					for _, c := range available {
-						options = append(options, catalogOption{catalogCollectionPath(c.ID), fmt.Sprintf("%s (%d)", c.Name, c.ItemCount)})
-					}
 					selection := ui.NewSignal(catalogCollectionPath(choice()))
-					catalogSelect(selection, "Select collection", options)
+					ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Gap(8)).Children(func() {
+						for _, col := range available {
+							c := col
+							key := catalogCollectionPath(c.ID)
+							aetherFilterPill(fmt.Sprintf("%s (%d)", c.Name, c.ItemCount),
+								func() bool { return selection.Get() == key },
+								func() { selection.Set(key) })
+						}
+					})
 					ui.DynamicOn(selection.Get, func(raw string) {
 						if id, err := uuid.Parse(raw); err == nil {
 							a.catalogCollection(oas.UUID(id), false, func() { selected.Set(raw); changed() })
@@ -103,12 +112,18 @@ func (a *app) catalogCollection(id oas.UUID, onlyWatchlist bool, changed func())
 			ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.Start), style.Gap(18)).Children(func() {
 				for _, item := range data.Items {
 					m := catalogFromMedia(item)
-					ui.Column().Style(style.Width(138), style.NoShrink(true), style.Gap(6)).Children(func() {
+					ui.Column().Style(style.Width(168), style.NoShrink(true), style.Gap(6)).Children(func() {
 						a.catalogPoster(m, "")
 						if c.Kind != oas.CollectionKindSmart {
 							busy, notice, run := catalogAction()
-							ui.Button("Remove").Label("Remove " + m.Title + " from " + c.Name).Disabled(busy).OnClick(func() {
+							ui.ButtonBase().Label("Remove " + m.Title + " from " + c.Name).Disabled(busy).Style(
+								style.AlignSelf(style.Start), style.Padding(4, 10), style.Radius(999),
+								style.Background(surfaceSubtle), style.BorderWidth(1), style.BorderColor(line),
+								style.Cursor(style.CursorPointer), style.Hover(style.BorderColor(colDangerBorder)),
+							).OnClick(func() {
 								run(func(ctx context.Context) error { return a.catalogRemove(ctx, c.ID, m.mediaID()) }, changed)
+							}).Children(func() {
+								ui.Text("Remove").Style(style.FontSize(11), style.FontWeight(style.Medium), style.TextColor(muted))
 							})
 							catalogNotice(notice)
 						}
@@ -121,17 +136,23 @@ func (a *app) catalogCollection(id oas.UUID, onlyWatchlist bool, changed func())
 
 func (a *app) catalogCreateCollection(done func(oas.UUID)) {
 	open := ui.NewSignal(false)
-	ui.Button("New collection").OnClick(func() { open.Set(true) }).Style(style.AlignSelf(style.Start))
+	aetherButton(btnAccent, "New Collection", iconFolderPlus, func() { open.Set(true) })
 	ui.Dialog(open, func(panel ui.Element) {
-		panel.Style(style.Width(490), style.MaxWidth(style.Fill), style.Gap(12), style.Padding(20)).Children(func() {
+		panel.Style(
+			style.Width(490), style.MaxWidth(style.Fill), style.Gap(12), style.Padding(24),
+			style.Radius(20), style.Background(surface), style.BorderWidth(1), style.BorderColor(lineStrong),
+		).Children(func() {
 			name, description, kind := ui.NewSignal(""), ui.NewSignal(""), ui.NewSignal("custom")
 			mediaKind, rating, genre, sort := ui.NewSignal(""), ui.NewSignal(""), ui.NewSignal(""), ui.NewSignal("newest")
 			unwatched := ui.NewSignal(false)
 			busy, notice, run := catalogAction()
-			ui.Text("New collection").Style(style.FontSize(22), style.FontWeight(style.Bold))
-			ui.TextInput(name).Placeholder("Name").Label("Collection name")
-			ui.TextInput(description).Placeholder("Description (optional)").Label("Collection description")
-			catalogSelect(kind, "Collection type", []catalogOption{{"custom", "Custom collection"}, {"smart", "Smart collection"}})
+			ui.Text("New Collection").Style(style.FontSize(20), style.FontWeight(style.Bold), style.TextColor(ink))
+			ui.TextInput(name).Placeholder("Name").Label("Collection name").Style(style.Background(canvas), style.Radius(12), style.BorderWidth(1), style.BorderColor(line))
+			ui.TextInput(description).Placeholder("Description (optional)").Label("Collection description").Style(style.Background(canvas), style.Radius(12), style.BorderWidth(1), style.BorderColor(line))
+			aetherSegmentedTabs([]segTab{
+				{key: "custom", label: "Custom"},
+				{key: "smart", label: "Smart"},
+			}, kind, true, canvas)
 			ui.Show(func() bool { return kind.Get() == "smart" }, func() {
 				catalogRow(func() {
 					catalogSelect(mediaKind, "Media kind", catalogKinds)
@@ -142,8 +163,11 @@ func (a *app) catalogCreateCollection(done func(oas.UUID)) {
 			})
 			catalogNotice(notice)
 			catalogRow(func() {
-				ui.Button("Cancel").OnClick(func() { open.Set(false) })
-				ui.PrimaryButton("Create").Disabled(func() bool { return busy.Get() || strings.TrimSpace(name.Get()) == "" }).OnClick(func() {
+				aetherButton(btnGhost, "Cancel", nil, func() { open.Set(false) })
+				aetherButton(btnAccent, "Create", nil, func() {
+					if busy.Get() || strings.TrimSpace(name.Get()) == "" {
+						return
+					}
 					req := oas.CreateCollectionRequest{Name: strings.TrimSpace(name.Get()), Description: catalogString(strings.TrimSpace(description.Get())), Kind: oas.CollectionKind(kind.Get())}
 					if req.Kind == oas.CollectionKindSmart {
 						rules := oas.SmartCollectionRules{MediaKind: catalogKind(mediaKind.Get()), SortBy: catalogString(sort.Get()), UnwatchedOnly: oas.NewOptBool(unwatched.Get())}
@@ -172,16 +196,22 @@ func (a *app) catalogCreateCollection(done func(oas.UUID)) {
 
 func (a *app) catalogDeleteCollection(c oas.Collection, changed func()) {
 	open := ui.NewSignal(false)
-	ui.Button("Delete collection").OnClick(func() { open.Set(true) }).Style(style.AlignSelf(style.Start))
+	aetherButton(btnDanger, "Delete Collection", iconTrash, func() { open.Set(true) })
 	ui.Dialog(open, func(panel ui.Element) {
-		panel.Style(style.Width(420), style.MaxWidth(style.Fill), style.Gap(12), style.Padding(20)).Children(func() {
+		panel.Style(
+			style.Width(420), style.MaxWidth(style.Fill), style.Gap(12), style.Padding(24),
+			style.Radius(20), style.Background(surface), style.BorderWidth(1), style.BorderColor(lineStrong),
+		).Children(func() {
 			busy, notice, run := catalogAction()
-			ui.Text("Delete "+c.Name+"?").Style(style.FontSize(20), style.FontWeight(style.Bold))
+			ui.Text("Delete "+c.Name+"?").Style(style.FontSize(18), style.FontWeight(style.Bold), style.TextColor(ink))
 			catalogMessage("This removes the collection, not the titles in it.")
 			catalogNotice(notice)
 			catalogRow(func() {
-				ui.Button("Cancel").OnClick(func() { open.Set(false) })
-				ui.Button("Delete collection").Disabled(busy).OnClick(func() {
+				aetherButton(btnGhost, "Cancel", nil, func() { open.Set(false) })
+				aetherButton(btnDanger, "Delete Collection", iconTrash, func() {
+					if busy.Get() {
+						return
+					}
 					run(func(ctx context.Context) error {
 						_, err := expect[*oas.DeleteCollectionNoContent](a.client.DeleteCollection(ctx, oas.DeleteCollectionParams{CollectionId: c.ID}))
 						if err == nil {
@@ -226,7 +256,7 @@ func (a *app) catalogMembership(mediaID string, media catalogMedia) {
 					custom = append(custom, c)
 				}
 			}
-			catalogRow(func() {
+			ui.Row().Style(style.Align(style.Center), style.Wrap(true), style.Gap(8)).Children(func() {
 				if watchlist.Kind == oas.CollectionKindWatchlist {
 					catalogViewQuery(a, "collection", func() oas.GetCollectionParams { return oas.GetCollectionParams{CollectionId: watchlist.ID} }, catalogCall[*oas.CollectionDetailResponse](a.client.GetCollection), func(data *oas.CollectionDetailResponse) {
 						existing := catalogMembershipID(data.Items, mediaID, media)
@@ -257,11 +287,16 @@ func catalogMembershipID(items []oas.MediaItem, mediaID string, media catalogMed
 
 func (a *app) catalogWatchlistButton(collection oas.Collection, mediaID, existing string, changed func()) {
 	busy, notice, run := catalogAction()
-	label := "Add to Watchlist"
+	label := "Watchlist"
+	ic := iconBookmark
 	if existing != "" {
-		label = "Remove from Watchlist"
+		label = "In Watchlist"
+		ic = iconBookmarkFill
 	}
-	ui.Button(label).Disabled(busy).OnClick(func() {
+	aetherButton(btnGlass, label, ic, func() {
+		if busy.Get() {
+			return
+		}
 		run(func(ctx context.Context) error {
 			id := collection.ID
 			if collection.Kind != oas.CollectionKindWatchlist {
@@ -283,11 +318,14 @@ func (a *app) catalogWatchlistButton(collection oas.Collection, mediaID, existin
 
 func (a *app) catalogAddToCustom(mediaID string, m catalogMedia, collections []oas.Collection) {
 	open := ui.NewSignal(false)
-	ui.Button("Add to collection").OnClick(func() { open.Set(true) })
+	aetherButton(btnGlass, "Collection", iconFolderPlus, func() { open.Set(true) })
 	ui.Dialog(open, func(panel ui.Element) {
-		panel.Style(style.Width(430), style.MaxWidth(style.Fill), style.Gap(12), style.Padding(20)).Children(func() {
-			ui.Text("Add to collection").Style(style.FontSize(20), style.FontWeight(style.Bold))
-			ui.Text(m.Title)
+		panel.Style(
+			style.Width(430), style.MaxWidth(style.Fill), style.Gap(12), style.Padding(24),
+			style.Radius(20), style.Background(surface), style.BorderWidth(1), style.BorderColor(lineStrong),
+		).Children(func() {
+			ui.Text("Add to Collection").Style(style.FontSize(18), style.FontWeight(style.Bold), style.TextColor(ink))
+			ui.Text(m.Title).Style(style.FontSize(13), style.TextColor(muted))
 			busy, notice, run := catalogAction()
 			options := make([]catalogOption, 0, len(collections))
 			for _, c := range collections {
@@ -297,8 +335,11 @@ func (a *app) catalogAddToCustom(mediaID string, m catalogMedia, collections []o
 			catalogSelect(choice, "Select collection", options)
 			catalogNotice(notice)
 			catalogRow(func() {
-				ui.Button("Cancel").OnClick(func() { open.Set(false) })
-				ui.PrimaryButton("Add").Disabled(busy).OnClick(func() {
+				aetherButton(btnGhost, "Cancel", nil, func() { open.Set(false) })
+				aetherButton(btnAccent, "Add", nil, func() {
+					if busy.Get() {
+						return
+					}
 					id := catalogOptionalID(choice.Get()).Value
 					run(func(ctx context.Context) error { return a.catalogAdd(ctx, id, mediaID) }, func() { open.Set(false) })
 				})

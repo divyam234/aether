@@ -26,15 +26,21 @@ func (a *app) managementLibraries() {
 		ui.Show(func() bool { return len(libraries.Get().Items) == 0 }, func() { managementMuted("No local libraries configured.") })
 		ui.ForStore(func() []oas.Library { return libraries.Get().Items }, func(lib oas.Library) oas.UUID { return lib.ID }, func(row *ui.Store[oas.Library]) {
 			managementCard("", func() {
-				ui.Text(func() string { return row.Get().Name }).Style(style.FontSize(16), style.FontWeight(style.Bold))
+				ui.Row().Style(style.Width(style.Fill), style.Align(style.Center), style.Justify(style.SpaceBetween), style.Gap(8)).Children(func() {
+					ui.Text(func() string { return row.Get().Name }).Style(style.FontSize(16), style.FontWeight(style.Bold), style.TextColor(ink))
+					aetherBadge(string(row.Peek().Kind), badgeNeutral)
+				})
 				ui.Text(func() string {
 					lib := row.Get()
-					return fmt.Sprintf("%s · Auto scan: %s · Last scan: %s", lib.Kind, managementState(lib.AutoScan), managementDate(lib.LastScannedAt.Value))
-				}).Style(style.TextColor(muted))
-				ui.Text(func() string { return strings.Join(row.Get().Paths, "\n") })
+					return fmt.Sprintf("Auto scan: %s · Last scan: %s", managementState(lib.AutoScan), managementDate(lib.LastScannedAt.Value))
+				}).Style(style.FontSize(12), style.TextColor(muted))
+				ui.Text(func() string { return strings.Join(row.Get().Paths, "\n") }).Style(style.FontSize(12), style.TextColor(inkSecondary))
 				ui.Show(a.isAdmin, func() {
 					managementRow(func() {
-						ui.Button("Scan Now").Disabled(m.busy).OnClick(func() {
+						aetherButton(btnAccent, "Scan Now", iconRefresh, func() {
+							if m.busy.Get() {
+								return
+							}
 							id := row.Peek().ID
 							managementEnqueue(m, func(ctx context.Context) (*oas.ScanTriggerResponse, error) {
 								return expect[*oas.ScanTriggerResponse](a.client.TriggerLibraryScan(ctx, oas.TriggerLibraryScanParams{LibraryId: id}))
@@ -87,8 +93,9 @@ func (a *app) managementLibraryForm(current func() oas.Library, refresh func()) 
 			managementMuted("Library kind: " + string(lib.Kind))
 		}
 		paths := ui.NewSignal(strings.Join(lib.Paths, "\n"))
-		ui.Field("Server folders (one path per line)", func() {
-			ui.TextArea(paths).Style(style.Height(90))
+		ui.Column().Style(style.Width(style.Fill), style.Gap(5)).Children(func() {
+			ui.Text("Server folders (one path per line)").Style(style.FontSize(11), style.FontWeight(style.Semibold), style.TextColor(muted))
+			ui.TextArea(paths).Style(style.Height(90), style.Background(canvas), style.Radius(12), style.BorderWidth(1), style.BorderColor(line), style.TextColor(ink))
 		})
 		auto := ui.NewSignal(lib.AutoScan)
 		ui.Checkbox(auto, "Auto-scan when folders change")
@@ -112,34 +119,52 @@ func (a *app) managementLibraryForm(current func() oas.Library, refresh func()) 
 }
 
 func (a *app) managementDashboard() {
-	section("Server Resources", func() {
+	managementCard("Server Resources", func() {
 		queryPanel(func() {
 			telemetry := managementLive(5*time.Second, func(ctx context.Context) (*oas.ServerTelemetry, error) {
 				return expect[*oas.ServerTelemetry](a.client.GetServerTelemetry(ctx))
 			})
 			m := a.newManagementAction()
 			refresh := func() { ui.Refresh(telemetry) }
-			ui.Button("Refresh Telemetry").OnClick(refresh)
+			aetherButton(btnSurface, "Refresh Telemetry", iconRefresh, refresh)
 			m.status()
-			ui.Text(func() string {
-				t := telemetry.Get()
-				return fmt.Sprintf("CPU %.1f%%   ·   Memory %.1f%% (%s / %s)   ·   %d active streams", t.CpuPercent, t.MemoryPercent, managementBytes(t.MemoryUsedBytes), managementBytes(t.MemoryTotalBytes), len(t.ActiveStreams))
+
+			// Metric tiles matching ServerDashboardPage
+			ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Gap(12)).Children(func() {
+				metric := func(label string, val func() string) {
+					ui.Column().Style(
+						style.Grow(1), style.MinWidth(160), style.Padding(14, 16), style.Gap(4),
+						style.Radius(14), style.Background(canvas), style.BorderWidth(1), style.BorderColor(lineSubtle),
+					).Children(func() {
+						ui.Text(label).Style(style.FontSize(10), style.FontWeight(style.Bold), style.TextColor(inkSubtle), style.LetterSpacing(0.8))
+						ui.Text(val).Style(style.FontSize(18), style.FontWeight(style.Bold), style.TextColor(ink))
+					})
+				}
+				metric("CPU", func() string { return fmt.Sprintf("%.1f%%", telemetry.Get().CpuPercent) })
+				metric("MEMORY", func() string {
+					t := telemetry.Get()
+					return fmt.Sprintf("%.1f%% (%s)", t.MemoryPercent, managementBytes(t.MemoryUsedBytes))
+				})
+				metric("ACTIVE STREAMS", func() string { return fmt.Sprintf("%d", len(telemetry.Get().ActiveStreams)) })
+				metric("UPTIME", func() string { return (time.Duration(telemetry.Get().UptimeSeconds) * time.Second).String() })
 			})
+
 			ui.Text(func() string {
 				t := telemetry.Get()
-				return fmt.Sprintf("Uptime %s   ·   %d goroutines   ·   Updated %s", time.Duration(t.UptimeSeconds)*time.Second, t.Goroutines, managementDate(t.Timestamp))
-			}).Style(style.TextColor(muted))
+				return fmt.Sprintf("%d goroutines · Total RAM %s · Updated %s", t.Goroutines, managementBytes(t.MemoryTotalBytes), managementDate(t.Timestamp))
+			}).Style(style.FontSize(11), style.TextColor(inkSubtle))
+
 			section("Active Playback Sessions", func() {
 				ui.Show(func() bool { return len(telemetry.Get().ActiveStreams) == 0 }, func() {
 					managementMuted("No active streams right now.")
 				})
 				ui.ForStore(func() []oas.ActiveStream { return telemetry.Get().ActiveStreams }, func(stream oas.ActiveStream) string { return stream.StreamId }, func(row *ui.Store[oas.ActiveStream]) {
 					managementCard("", func() {
-						ui.Text(func() string { return row.Get().Title }).Style(style.FontWeight(style.Bold))
+						ui.Text(func() string { return row.Get().Title }).Style(style.FontSize(14), style.FontWeight(style.Bold), style.TextColor(ink))
 						ui.Text(func() string {
 							stream := row.Get()
 							return fmt.Sprintf("%s · %s · %s served · Started %s", stream.PlaybackMode, stream.ClientIp, managementBytes(stream.BytesServed), managementDate(stream.StartedAt))
-						}).Style(style.TextColor(muted))
+						}).Style(style.FontSize(12), style.TextColor(muted))
 						ui.Show(a.isAdmin, func() {
 							managementConfirm("Stop Stream", "Stop this stream?", "This ends the active playback session.", m.busy, func() {
 								id := row.Peek().StreamId
@@ -153,7 +178,8 @@ func (a *app) managementDashboard() {
 			})
 		})
 	})
-	section("Background Jobs", func() {
+
+	managementCard("Background Jobs", func() {
 		ui.Show(a.isAdmin, func() {
 			queryPanel(func() {
 				jobs := managementLive(5*time.Second, func(ctx context.Context) (*oas.ServerJobListResponse, error) {
@@ -166,7 +192,7 @@ func (a *app) managementDashboard() {
 						managementMuted("The queue is idle.")
 					}
 					for _, job := range data.Items[:min(15, len(data.Items))] {
-						ui.Text(fmt.Sprintf("#%d %s · %s · %s · Attempt %d", job.ID, job.Kind, job.Queue, job.State, job.Attempt))
+						ui.Text(fmt.Sprintf("#%d %s · %s · %s · Attempt %d", job.ID, job.Kind, job.Queue, job.State, job.Attempt)).Style(style.FontSize(12), style.TextColor(inkSecondary))
 					}
 				})
 			})
