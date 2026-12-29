@@ -21,7 +21,7 @@ import (
 	"github.com/divyam234/aether/internal/debrid"
 )
 
-const defaultCacheTTL = 15 * time.Minute
+const defaultCacheTTL = 12 * time.Hour
 
 type cacheEntry[T any] struct {
 	value     T
@@ -318,17 +318,18 @@ func (e *Engine) fetchRemoteShelves(ctx context.Context, states map[string]provi
 		strings.ToUpper(opts.Season), opts.SeasonYear, strings.ToLower(opts.Sort))
 
 	e.mu.RLock()
-	if ent, ok := e.shelfCache[cacheKey]; ok && time.Now().Before(ent.expiresAt) {
-		e.mu.RUnlock()
-		return ent.value
-	}
+	cachedEnt, hasCached := e.shelfCache[cacheKey]
 	e.mu.RUnlock()
+	if hasCached && time.Now().Before(cachedEnt.expiresAt) {
+		return cachedEnt.value
+	}
 
 	type shelfJob struct {
-		order int
-		shelf *Shelf
+		order  int
+		shelf  *Shelf
+		failed bool
 	}
-	var jobs []func() *Shelf
+	var jobs []func() (*Shelf, bool)
 
 	wantCatalog := (opts.Provider == "" || opts.Provider == ProviderCatalog) && e.catalog != nil
 	wantAniList := !e.offline && (opts.Provider == "" || opts.Provider == ProviderAniList) && states[ProviderAniList].Config.Enabled
@@ -340,7 +341,7 @@ func (e *Engine) fetchRemoteShelves(ctx context.Context, states map[string]provi
 	if wantCatalog {
 		if hasFilters {
 			if opts.Kind == "" || opts.Kind == "movie" {
-				jobs = append(jobs, func() *Shelf {
+				jobs = append(jobs, func() (*Shelf, bool) {
 					catItems, err := e.catalog.DiscoverItems(ctx, catalogsync.DiscoverOptions{
 						Kind:      "movie",
 						Genre:     opts.Genre,
@@ -350,18 +351,21 @@ func (e *Engine) fetchRemoteShelves(ctx context.Context, states map[string]provi
 						Sort:      opts.Sort,
 						Limit:     24,
 					})
-					if err != nil || len(catItems) == 0 {
-						return nil
+					if err != nil {
+						return nil, true
+					}
+					if len(catItems) == 0 {
+						return nil, false
 					}
 					items := make([]Item, 0, len(catItems))
 					for _, ci := range catItems {
 						items = append(items, catalogItemToDiscoveryItem(ci, ""))
 					}
-					return &Shelf{ID: "catalog-movies", Title: "Discover Movies", Subtitle: "Filtered from local catalog", Provider: ProviderCatalog, Kind: "movie", Items: items}
+					return &Shelf{ID: "catalog-movies", Title: "Discover Movies", Subtitle: "Filtered from local catalog", Provider: ProviderCatalog, Kind: "movie", Items: items}, false
 				})
 			}
 			if opts.Kind == "" || opts.Kind == "series" {
-				jobs = append(jobs, func() *Shelf {
+				jobs = append(jobs, func() (*Shelf, bool) {
 					catItems, err := e.catalog.DiscoverItems(ctx, catalogsync.DiscoverOptions{
 						Kind:      "series",
 						Genre:     opts.Genre,
@@ -371,14 +375,17 @@ func (e *Engine) fetchRemoteShelves(ctx context.Context, states map[string]provi
 						Sort:      opts.Sort,
 						Limit:     24,
 					})
-					if err != nil || len(catItems) == 0 {
-						return nil
+					if err != nil {
+						return nil, true
+					}
+					if len(catItems) == 0 {
+						return nil, false
 					}
 					items := make([]Item, 0, len(catItems))
 					for _, ci := range catItems {
 						items = append(items, catalogItemToDiscoveryItem(ci, ""))
 					}
-					return &Shelf{ID: "catalog-series", Title: "Discover Series", Subtitle: "Filtered from local catalog", Provider: ProviderCatalog, Kind: "series", Items: items}
+					return &Shelf{ID: "catalog-series", Title: "Discover Series", Subtitle: "Filtered from local catalog", Provider: ProviderCatalog, Kind: "series", Items: items}, false
 				})
 			}
 		} else {
@@ -406,16 +413,19 @@ func (e *Engine) fetchRemoteShelves(ctx context.Context, states map[string]provi
 					continue
 				}
 				d := def
-				jobs = append(jobs, func() *Shelf {
+				jobs = append(jobs, func() (*Shelf, bool) {
 					catItems, _, err := e.catalog.ListShelfPage(ctx, d.key, 1, 60)
-					if err != nil || len(catItems) == 0 {
-						return nil
+					if err != nil {
+						return nil, true
+					}
+					if len(catItems) == 0 {
+						return nil, false
 					}
 					items := make([]Item, 0, len(catItems))
 					for _, ci := range catItems {
 						items = append(items, catalogItemToDiscoveryItem(ci, ""))
 					}
-					return &Shelf{ID: d.id, Title: d.title, Subtitle: d.subtitle, Provider: ProviderCatalog, Kind: d.kind, Items: items}
+					return &Shelf{ID: d.id, Title: d.title, Subtitle: d.subtitle, Provider: ProviderCatalog, Kind: d.kind, Items: items}, false
 				})
 			}
 		}
@@ -428,10 +438,13 @@ func (e *Engine) fetchRemoteShelves(ctx context.Context, states map[string]provi
 			season, year = CurrentAnimeSeason(time.Now())
 		}
 		titleSeason := strings.ToUpper(season[:1]) + strings.ToLower(season[1:])
-		jobs = append(jobs, func() *Shelf {
+		jobs = append(jobs, func() (*Shelf, bool) {
 			items, err := e.anilist.Seasonal(ctx, season, year, opts.Genre, opts.MinRating, opts.Sort)
-			if err != nil || len(items) == 0 {
-				return nil
+			if err != nil {
+				return nil, true
+			}
+			if len(items) == 0 {
+				return nil, false
 			}
 			return &Shelf{
 				ID:       "anilist-seasonal",
@@ -440,12 +453,15 @@ func (e *Engine) fetchRemoteShelves(ctx context.Context, states map[string]provi
 				Provider: ProviderAniList,
 				Kind:     "series",
 				Items:    items,
-			}
+			}, false
 		})
-		jobs = append(jobs, func() *Shelf {
+		jobs = append(jobs, func() (*Shelf, bool) {
 			items, err := e.anilist.Trending(ctx, opts.Genre, opts.MinRating)
-			if err != nil || len(items) == 0 {
-				return nil
+			if err != nil {
+				return nil, true
+			}
+			if len(items) == 0 {
+				return nil, false
 			}
 			return &Shelf{
 				ID:       "anilist-trending",
@@ -454,7 +470,7 @@ func (e *Engine) fetchRemoteShelves(ctx context.Context, states map[string]provi
 				Provider: ProviderAniList,
 				Kind:     "series",
 				Items:    items,
-			}
+			}, false
 		})
 	}
 
@@ -466,19 +482,37 @@ func (e *Engine) fetchRemoteShelves(ctx context.Context, states map[string]provi
 	var wg sync.WaitGroup
 	for idx, fn := range jobs {
 		wg.Add(1)
-		go func(i int, f func() *Shelf) {
+		go func(i int, f func() (*Shelf, bool)) {
 			defer wg.Done()
-			results[i] = shelfJob{order: i, shelf: f()}
+			sh, failed := f()
+			results[i] = shelfJob{order: i, shelf: sh, failed: failed}
 		}(idx, fn)
 	}
 	wg.Wait()
 
 	sort.Slice(results, func(i, j int) bool { return results[i].order < results[j].order })
 	out := make([]Shelf, 0, len(results))
+	anyFailed := false
 	for _, r := range results {
+		if r.failed {
+			anyFailed = true
+		}
 		if r.shelf != nil {
 			out = append(out, *r.shelf)
 		}
+	}
+
+	if ctx.Err() != nil || len(out) == 0 {
+		if hasCached && len(cachedEnt.value) > 0 {
+			return cachedEnt.value
+		}
+		return out
+	}
+	if anyFailed {
+		if hasCached && len(cachedEnt.value) > len(out) {
+			return cachedEnt.value
+		}
+		return out
 	}
 
 	e.mu.Lock()
@@ -1083,11 +1117,13 @@ func (e *Engine) ReleaseCalendar(ctx context.Context, profileID uuid.UUID, maxRa
 		if ok && time.Now().Before(ent.expiresAt) {
 			rawEntries = append(rawEntries, ent.value...)
 		} else if states[ProviderAniList].Config.Enabled {
-			if items, err := e.anilist.AiringSchedule(ctx, time.Now(), days); err == nil {
+			if items, err := e.anilist.AiringSchedule(ctx, time.Now(), days); err == nil && ctx.Err() == nil && len(items) > 0 {
 				e.mu.Lock()
 				e.calCache[cacheKey] = cacheEntry[[]CalendarEntry]{value: items, expiresAt: time.Now().Add(e.cacheTTL)}
 				e.mu.Unlock()
 				rawEntries = append(rawEntries, items...)
+			} else if ok && len(ent.value) > 0 {
+				rawEntries = append(rawEntries, ent.value...)
 			}
 		}
 	}

@@ -176,3 +176,82 @@ func TestRerankCalibratedShelfAndFranchiseCap(t *testing.T) {
 		t.Fatalf("expected genre calibration to include Spirited Away in top 3, got %+v", got)
 	}
 }
+
+func TestShelfCacheTTLAndNoEmptyPoisoning(t *testing.T) {
+	var failUpstream atomic.Bool
+	aniSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if failUpstream.Load() {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"data": map[string]any{
+				"Page": map[string]any{
+					"media": []map[string]any{{
+						"id": 154587, "title": map[string]any{"english": "Frieren"},
+						"averageScore": 92, "seasonYear": 2026, "format": "TV",
+					}},
+				},
+			},
+		})
+	}))
+	defer aniSrv.Close()
+
+	eng, err := NewEngine(nil, "test-jwt-secret")
+	if err != nil {
+		t.Fatalf("NewEngine error: %v", err)
+	}
+	if eng.cacheTTL != 12*time.Hour {
+		t.Fatalf("expected 12h default cache TTL, got %v", eng.cacheTTL)
+	}
+	eng.WithEndpoints(aniSrv.URL)
+
+	// 1. Failed / empty initial fetch must NOT poison shelfCache.
+	failUpstream.Store(true)
+	shelves, _, err := eng.Explore(context.Background(), uuid.Nil, 100, ExploreOptions{})
+	if err != nil {
+		t.Fatalf("Explore error: %v", err)
+	}
+	if len(shelves) != 0 {
+		t.Fatalf("expected 0 shelves when upstream fails initially, got %d", len(shelves))
+	}
+
+	// Next healthy request must immediately fetch and return populated shelves.
+	failUpstream.Store(false)
+	shelves, _, err = eng.Explore(context.Background(), uuid.Nil, 100, ExploreOptions{})
+	if err != nil {
+		t.Fatalf("Explore error after recovery: %v", err)
+	}
+	if len(shelves) != 2 {
+		t.Fatalf("expected 2 shelves after recovery (no empty cache poisoning), got %d", len(shelves))
+	}
+
+	// 2. Canceled request after expiry must fall back to stale shelves and not poison cache.
+	eng.mu.Lock()
+	for k, v := range eng.shelfCache {
+		v.expiresAt = time.Now().Add(-time.Minute)
+		eng.shelfCache[k] = v
+	}
+	eng.mu.Unlock()
+
+	cancelCtx, cancel := context.WithCancel(context.Background())
+	cancel()
+	stale, _, err := eng.Explore(cancelCtx, uuid.Nil, 100, ExploreOptions{})
+	if err != nil {
+		t.Fatalf("Explore with canceled ctx error: %v", err)
+	}
+	if len(stale) != 2 {
+		t.Fatalf("expected 2 stale fallback shelves on canceled refresh, got %d", len(stale))
+	}
+
+	// 3. Upstream failure after expiry must also fall back to stale shelves.
+	failUpstream.Store(true)
+	stale, _, err = eng.Explore(context.Background(), uuid.Nil, 100, ExploreOptions{})
+	if err != nil {
+		t.Fatalf("Explore with failing upstream error: %v", err)
+	}
+	if len(stale) != 2 {
+		t.Fatalf("expected 2 stale fallback shelves on failed refresh, got %d", len(stale))
+	}
+}

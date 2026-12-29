@@ -816,7 +816,7 @@ func (m *Manager) workSyncCatalog(ctx context.Context, _ *river.Job[SyncCatalogA
 	if err != nil {
 		return err
 	}
-	if m.onCatalogSynced != nil {
+	if m.onCatalogSynced != nil && (res.RecordsApplied > 0 || res.Shelves != nil) {
 		m.onCatalogSynced()
 	}
 	m.publish("catalog.synced", map[string]any{
