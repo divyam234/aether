@@ -404,8 +404,9 @@ main,
   border-radius: inherit;
   pointer-events: none;
   z-index: 15;
-  box-shadow: inset 0 0 0 1px var(--color-line);
-  transition: box-shadow var(--duration-ui) var(--ease-silky);
+  box-shadow: inset 0 0 0 1px var(--color-line-hover);
+  opacity: 0.32;
+  transition: opacity var(--duration-ui) var(--ease-silky);
 }
 .aether-poster-glow {
   box-shadow: 0 20px 44px -12px
@@ -445,7 +446,7 @@ main,
     transform: translate3d(0, -2px, 0);
   }
   .group:hover .aether-poster-frame::after {
-    box-shadow: inset 0 0 0 1px var(--color-line-hover);
+    opacity: 1;
   }
   .group:hover .aether-poster-glow {
     opacity: var(--aether-glow-opacity);

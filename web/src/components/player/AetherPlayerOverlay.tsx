@@ -166,7 +166,15 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
   const [buffering, setBuffering] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const hudHoveredRef = useRef(false);
+  const currentTimeRef = useRef(0);
+  const hudVisibleRef = useRef(true);
+  const showStatsRef = useRef(false);
+  const segmentsRef = useRef<MediaSegment[]>([]);
+  const activeEmbeddedSubRef = useRef<number | undefined>(undefined);
+  const activeProfileRef = useRef(activeProfile);
   const [currentTime, setCurrentTime] = useState(0);
+  const [activeSkipSegment, setActiveSkipSegment] =
+    useState<MediaSegment | null>(null);
   const [duration, setDuration] = useState(0);
   const [speed, setSpeed] = useState(1);
   const [showHud, setShowHud] = useState(true);
@@ -198,7 +206,8 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
   useEffect(() => {
     preferredAudioLangRef.current =
       activeProfile?.preferences?.preferredAudioLang || undefined;
-  }, [activeProfile?.preferences?.preferredAudioLang]);
+    activeProfileRef.current = activeProfile;
+  }, [activeProfile]);
 
   useEffect(() => {
     return () => {
@@ -372,7 +381,11 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
     };
     updateSize();
     window.addEventListener("resize", updateSize);
-    return () => window.removeEventListener("resize", updateSize);
+    document.addEventListener("fullscreenchange", updateSize);
+    return () => {
+      window.removeEventListener("resize", updateSize);
+      document.removeEventListener("fullscreenchange", updateSize);
+    };
   }, [nativeVideo, resolvedSrc]);
 
   useEffect(() => {
@@ -484,6 +497,18 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
   const activeEmbeddedSub = nativeVideo
     ? nativeActiveSub
     : embeddedSnapshot?.activeSubtitle;
+  useEffect(() => {
+    segmentsRef.current = segments;
+  }, [segments]);
+  useEffect(() => {
+    activeEmbeddedSubRef.current = activeEmbeddedSub;
+  }, [activeEmbeddedSub]);
+  useEffect(() => {
+    showStatsRef.current = showStats;
+    if (showStats) {
+      setCurrentTime(currentTimeRef.current);
+    }
+  }, [showStats]);
   const embeddedSubtitleStatus = nativeVideo
     ? "ready"
     : (embeddedSnapshot?.subtitleStatus ?? "idle");
@@ -749,51 +774,21 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
     scheduleHudHide();
   }, [paused, popover, showHud, scheduleHudHide]);
 
-  // Auto-skip intro/credits when enabled in active profile preferences
-  useEffect(() => {
-    const seg = segments.find(
-      (s) =>
-        (s.kind === "intro" || s.kind === "credits") &&
-        effectiveCurrentTime >= s.startSeconds &&
-        effectiveCurrentTime < s.endSeconds - 1,
-    );
-    if (!seg || autoSkippedRef.current.has(seg.id)) return;
-
-    const shouldSkip =
-      (seg.kind === "intro" && activeProfile?.preferences?.autoSkipIntro) ||
-      (seg.kind === "credits" && activeProfile?.preferences?.autoSkipCredits);
-    if (!shouldSkip) return;
-
-    const v = videoRef.current;
-    if (!v) return;
-    autoSkippedRef.current.add(seg.id);
-    v.currentTime = seg.endSeconds;
-    setCurrentTime(seg.endSeconds);
-    toast(seg.kind === "intro" ? "Auto-skipped intro" : "Auto-skipped credits");
-  }, [
-    segments,
-    effectiveCurrentTime,
-    activeProfile?.preferences?.autoSkipIntro,
-    activeProfile?.preferences?.autoSkipCredits,
-  ]);
-
-  const activeSkipSegment = segments.find(
-    (seg) =>
-      (seg.kind === "intro" ||
-        seg.kind === "credits" ||
-        seg.kind === "recap") &&
-      effectiveCurrentTime >= seg.startSeconds &&
-      effectiveCurrentTime < seg.endSeconds - 1,
-  );
-
+  // Auto-skip and skip-pill tracking run directly in onTimeUpdate via refs so hidden HUD stays idle.
   const hudVisible = showHud || paused || popover !== null;
+  useEffect(() => {
+    hudVisibleRef.current = hudVisible;
+    if (hudVisible) {
+      setCurrentTime(currentTimeRef.current);
+    }
+  }, [hudVisible]);
 
   const handleClose = () => {
     if (document.fullscreenElement) {
       void document.exitFullscreen().catch(() => undefined);
     }
     if (effectiveDuration > 0) {
-      void syncProgress(effectiveCurrentTime, effectiveDuration);
+      void syncProgress(currentTimeRef.current, effectiveDuration);
     }
     closePlayer();
   };
@@ -801,13 +796,14 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
   const handleTogglePlay = () => {
     const v = videoRef.current;
     if (!v) return;
+    const pos = currentTimeRef.current;
     const willPlay = v.paused;
     if (willPlay) {
       void v.play();
     } else {
       v.pause();
       if (effectiveDuration > 0) {
-        void syncProgress(effectiveCurrentTime, effectiveDuration);
+        void syncProgress(pos, effectiveDuration);
       }
     }
     if (partyState) {
@@ -815,7 +811,7 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
         params: { path: { code: partyState.code } },
         body: {
           isPlaying: willPlay,
-          positionSeconds: effectiveCurrentTime,
+          positionSeconds: pos,
           playbackRate: speed,
         },
       });
@@ -830,6 +826,7 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
     const v = videoRef.current;
     if (!v) return;
     v.currentTime = clamped;
+    currentTimeRef.current = clamped;
     setCurrentTime(clamped);
     tracksRef.current?.setPlayhead(clamped);
     if (partyState) {
@@ -984,8 +981,52 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
     },
     onTimeUpdate: (e: React.SyntheticEvent<HTMLVideoElement>) => {
       const nextTime = e.currentTarget.currentTime;
-      setCurrentTime(nextTime);
+      currentTimeRef.current = nextTime;
       tracksRef.current?.setPlayhead(nextTime);
+      const segs = segmentsRef.current;
+      const autoSeg = segs.find(
+        (s) =>
+          (s.kind === "intro" || s.kind === "credits") &&
+          nextTime >= s.startSeconds &&
+          nextTime < s.endSeconds - 1,
+      );
+      if (autoSeg && !autoSkippedRef.current.has(autoSeg.id)) {
+        const prefs = activeProfileRef.current?.preferences;
+        const shouldSkip =
+          (autoSeg.kind === "intro" && prefs?.autoSkipIntro) ||
+          (autoSeg.kind === "credits" && prefs?.autoSkipCredits);
+        if (shouldSkip) {
+          autoSkippedRef.current.add(autoSeg.id);
+          e.currentTarget.currentTime = autoSeg.endSeconds;
+          currentTimeRef.current = autoSeg.endSeconds;
+          setCurrentTime(autoSeg.endSeconds);
+          toast(
+            autoSeg.kind === "intro"
+              ? "Auto-skipped intro"
+              : "Auto-skipped credits",
+          );
+          return;
+        }
+      }
+      const nextSkip =
+        segs.find(
+          (seg) =>
+            (seg.kind === "intro" ||
+              seg.kind === "credits" ||
+              seg.kind === "recap") &&
+            nextTime >= seg.startSeconds &&
+            nextTime < seg.endSeconds - 1,
+        ) ?? null;
+      setActiveSkipSegment((prev) =>
+        prev?.id === nextSkip?.id ? prev : nextSkip,
+      );
+      if (
+        hudVisibleRef.current ||
+        showStatsRef.current ||
+        (!nativeVideo && activeEmbeddedSubRef.current !== undefined)
+      ) {
+        setCurrentTime(nextTime);
+      }
     },
     onCanPlay: () => {
       setLoadStage(null);
@@ -1347,7 +1388,9 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
                   if (nextStream.id !== player.stream.id) {
                     fallbackResumeRef.current = null;
                     startPositionRef.current =
-                      effectiveCurrentTime > 1 ? effectiveCurrentTime : null;
+                      currentTimeRef.current > 1
+                        ? currentTimeRef.current
+                        : null;
                     switchPlayerStream(nextStream);
                   }
                 }}
@@ -1419,7 +1462,10 @@ function ActivePlayerSession({ player }: { player: PlayerLaunchState }) {
               hudVisible || paused ? "cursor-pointer" : "cursor-none",
             )}
           >
-            <video {...mediaProps} />
+            <video
+              {...mediaProps}
+              className="w-full h-full object-fill bg-canvas"
+            />
           </div>
           {playerHudAndOverlays}
         </div>

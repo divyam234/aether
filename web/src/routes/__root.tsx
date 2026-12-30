@@ -1,3 +1,4 @@
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { createRootRouteWithContext, Outlet } from "@tanstack/react-router";
 import type { QueryClient } from "@tanstack/react-query";
 import { useQuery } from "@tanstack/react-query";
@@ -12,8 +13,34 @@ import { AuthPage } from "@/pages/AuthPage";
 
 function RootLayout() {
   const accessToken = useStore(appStore, (s) => s.accessToken);
+  const playerOpen = useStore(appStore, (s) => Boolean(s.player));
+  const savedScrollTopRef = useRef(0);
 
   useAetherSSE();
+
+  useEffect(() => {
+    if (!accessToken || playerOpen) return undefined;
+    const scroller = document.querySelector<HTMLElement>(
+      '[data-scroll-restoration-id="aether-main-scroll"]',
+    );
+    if (!scroller) return undefined;
+    const onScroll = () => {
+      savedScrollTopRef.current = scroller.scrollTop;
+    };
+    savedScrollTopRef.current = scroller.scrollTop;
+    scroller.addEventListener("scroll", onScroll, { passive: true });
+    return () => scroller.removeEventListener("scroll", onScroll);
+  }, [accessToken, playerOpen]);
+
+  useLayoutEffect(() => {
+    if (playerOpen) return;
+    const scroller = document.querySelector<HTMLElement>(
+      '[data-scroll-restoration-id="aether-main-scroll"]',
+    );
+    if (scroller && savedScrollTopRef.current > 0) {
+      scroller.scrollTop = savedScrollTopRef.current;
+    }
+  }, [playerOpen]);
 
   useQuery({
     queryKey: ["auth", "me", accessToken],
@@ -39,9 +66,11 @@ function RootLayout() {
 
   return (
     <>
-      <SilkyRailShell>
-        <Outlet />
-      </SilkyRailShell>
+      <div className={playerOpen ? "hidden" : undefined}>
+        <SilkyRailShell>
+          <Outlet />
+        </SilkyRailShell>
+      </div>
       <CommandPalette />
       <AetherPlayerOverlay />
     </>
